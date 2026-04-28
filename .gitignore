@@ -1,0 +1,12 @@
+# ==================== 大体积数据文件 ====================
+# 10um Allen CCF 脑图谱数据（体积很大，不适合放 Git）
+annotation_volume_10um_by_index.npy
+template_volume_10um.npy
+
+# 生成的 3D 模型文件（体积大，可由脚本重新生成）
+brain_1x.obj
+brain_10x.obj
+
+# 如果以后还有更多类似文件，可以用通配符忽略整个文件夹
+# Data/*.npy
+# Data/*.obj

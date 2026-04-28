@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAMCS</title>
+    <link rel="stylesheet" href="./css/styles.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script type="importmap">
+      { "imports": {
+          "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }}
+    </script>
+</head>
+
+<body>
+    <div id="sidebar">
+        <h3 class="panel-title">SAMCS 导航台</h3>
+        <div id="dictStatus" class="dict-status">系统初始化中...</div>
+
+        <div id="status-box">
+            <div class="status-header">操纵器遥测反馈</div>
+            <div class="status-row">连线状态 <span class="status-ready">虚拟就绪</span></div>
+            <div class="status-row">缩放比例 <span id="scaleRatio">100.0%</span><span style="display:none;"
+                    id="blDisplay"></span></div>
+            <div class="status-row">靶点位置 <span class="status-highlight" id="tipCoord"></span></div>
+            <div class="status-row">进针点 <span class="status-highlight" id="entryCoord"></span></div>
+
+            <div id="regionName">计算中...</div>
+            <div class="region-meta">CCF: <span id="voxelCoord">-</span> | 索引: <span id="regionId">-</span></div>
+        </div>
+
+        <div class="section-title">1. 个体差异匹配 Scaling</div>
+        <div class="control-group">
+            <label for="sliderBL">Bregma-Lambda (mm) <span id="valBL" class="val">4.10</span></label>
+            <input type="range" id="sliderBL" min="3.0" max="5.0" step="0.01" value="4.1">
+        </div>
+
+        <div class="section-title">2. 靶点坐标 Coordinates</div>
+        <div class="control-group">
+            <label for="sliderAP">AP (前后) <span id="valAP" class="val">-2.00</span></label>
+            <input type="range" id="sliderAP" min="-8.0" max="4.0" step="0.01" value="-2.0">
+            <label for="sliderML">ML (左右) <span id="valML" class="val">2.50</span></label>
+            <input type="range" id="sliderML" min="-5.0" max="5.0" step="0.01" value="2.5">
+            <label for="sliderDV">DV (深度) <span id="valDV" class="val">4.50</span></label>
+            <input type="range" id="sliderDV" min="0.0" max="8.0" step="0.01" value="4.5">
+        </div>
+
+        <div class="section-title">3. 进针姿态 Angles</div>
+        <div class="control-group">
+            <label for="sliderPitch">俯仰角 Pitch <span id="valPitch" class="val">0.0</span></label>
+            <input type="range" id="sliderPitch" min="0" max="90" step="0.5" value="0">
+            <label for="sliderYaw">方位角 Yaw <span id="valYaw" class="val">0.0</span></label>
+            <input type="range" id="sliderYaw" min="-180" max="180" step="0.5" value="0">
+        </div>
+
+        <div class="section-title">4. 轨迹步进 Control</div>
+        <div class="control-group">
+            <label for="sliderTrajectory" style="text-align: center; color: var(--accent-blue); margin-bottom: 5px;">←
+                退针 | 拖拽微调 | 进针 →</label>
+            <input type="range" id="sliderTrajectory" min="-1.0" max="1.0" step="0.05" value="0"
+                title="Trajectory Jogger">
+        </div>
+
+        <div class="section-title">5. 图层验证 Overlay</div>
+        <div class="control-group">
+            <label style="color: var(--accent-blue);">
+                <input type="checkbox" id="showOverlay" checked> 开启彩色脑区覆盖
+            </label>
+            <label for="sliderAlpha" style="margin-top:12px;">图层透明度 <span id="valAlpha" class="val">0.35</span></label>
+            <input type="range" id="sliderAlpha" min="0.0" max="1.0" step="0.05" value="0.35">
+        </div>
+    </div>
+
+    <div id="workspace">
+        <div id="pane-2d" class="glass-pane">
+            <div class="pane-header">CORONAL MPR (OVERLAY VERIFICATION)</div>
+            <div id="canvas-wrapper">
+                <canvas id="sliceCanvas" width="1140" height="800"></canvas>
+            </div>
+        </div>
+        <div id="pane-3d" class="glass-pane">
+            <div class="pane-header">3D TRAJECTORY VIEW</div>
+            <div id="threejs-container"></div>
+        </div>
+    </div>
+
+    <script type="module" src="./js/app.js"></script>
+</body>
+
+</html>
