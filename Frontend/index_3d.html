@@ -35,8 +35,7 @@
         <div id="status-box">
             <div class="status-header">操纵器遥测反馈</div>
             <div class="status-row">连线状态 <span class="status-ready">虚拟就绪</span></div>
-            <div class="status-row">缩放比例 <span id="scaleRatio">100.0%</span><span style="display:none;"
-                    id="blDisplay"></span></div>
+            <div class="status-row">缩放比例 <span id="scaleRatio">100.0%</span></div>
             <div class="status-row">靶点位置 <span class="status-highlight" id="tipCoord"></span></div>
             <div class="status-row">进针点 <span class="status-highlight" id="entryCoord"></span></div>
             <!-- 当前探针尖所在的脑区名称和颜色 -->
@@ -100,6 +99,7 @@
         <div id="pane-2d" class="glass-pane">
             <div class="pane-header">CORONAL MPR (OVERLAY VERIFICATION)</div>
             <div id="canvas-wrapper">
+                <div id="sliceStatus" class="slice-status">等待数据加载...</div>
                 <canvas id="sliceCanvas" width="1140" height="800"></canvas>
             </div>
         </div>

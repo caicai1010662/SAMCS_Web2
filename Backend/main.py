@@ -58,6 +58,8 @@ try:
     print(f">>> 映射成功！图谱维度: {template_mmap.shape}")
 except Exception as e:
     print(f">>> 致命错误：读取大文件失败！报错详情: {e}")
+    import sys
+    sys.exit(1)
 
 # =============================================================================
 # API 接口定义

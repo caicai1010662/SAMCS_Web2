@@ -111,6 +111,7 @@ async function autoLoadDictionary() {
                 });
                 statusEl.innerText = "解剖字典与坐标系已就绪";
                 statusEl.className = "dict-status dict-success";
+                document.getElementById('sliceStatus').innerText = "字典就绪，正在请求切片数据...";
                 updateKinematics();   // 字典就绪后立即刷新一次运动学
             }
         });
@@ -413,8 +414,10 @@ async function updateKinematics() {
             else
                 currentAnnotationData = new Uint8Array(annoBuffer);
 
+            document.getElementById('sliceStatus').innerText = "切片数据加载成功";
         } catch (e) {
             console.error("网络请求失败", e);
+            document.getElementById('sliceStatus').innerText = "切片请求失败: " + e.message;
         }
     }
 
@@ -430,8 +433,7 @@ async function updateKinematics() {
             const queryIndex = data.region_id;
             document.getElementById('regionId').innerText = queryIndex;
 
-            // 字典索引从 0 开始，region_id 从 1 开始
-            const info = brainDict[queryIndex - 1];
+            const info = brainDict[queryIndex];
 
             if (info) {
                 nameDisp.innerText = `${info.acronym} - ${info.name}`;
@@ -462,6 +464,8 @@ async function updateKinematics() {
  */
 function draw2DCanvas(vML, vDV) {
     if (!currentSliceData) return;
+
+    document.getElementById('sliceStatus').innerText = "";
 
     const imgData = ctx2d.createImageData(1140, 800);
 
