@@ -1,16 +1,66 @@
 # =============================================================================
-# SAMCS 项目 .gitignore
+# SAMCS .gitignore
 # =============================================================================
 
-# ---- 脑图谱大体积数据（每个约 2+GB，不适合 Git）----
-Data/annotation_volume_10um_by_index.npy
-Data/template_volume_10um.npy
+# ---- Python caches / runtime artifacts ----
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# ---- IDE 和操作系统无关文件 ----
+# ---- Python virtual environments ----
+.venv/
+venv/
+env/
+ENV/
+
+# ---- Local environment / secrets ----
+.env
+.env.*
+!.env.example
+
+# ---- IDE / assistant local state ----
 .vscode/
+.idea/
 .claude/
+.agents/
+.codex/
 
-# ---- Node.js（非项目依赖，仅调试工具）----
+# ---- OS metadata ----
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ---- Node / frontend local tooling ----
 node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# This project currently imports browser CDN modules directly. If a real
+# package-managed frontend is added later, remove these two ignore rules.
 package.json
 package-lock.json
+
+# ---- Large Allen CCF atlas volumes ----
+Data/*.npy
+
+# ---- Generated / heavy atlas assets ----
+Data/*.obj
+Data/*.stl
+Data/*.ply
+Data/*.glb
+Data/*.gltf
+
+# ---- Reference PDFs / papers ----
+Data/*.pdf
+
+# ---- Local outputs ----
+logs/
+*.log
+tmp/
+temp/
+outputs/
