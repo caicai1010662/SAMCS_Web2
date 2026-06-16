@@ -67,7 +67,7 @@ function getTransformMatrices(bl_distance) {
     // 三个轴的缩放系数不同（解剖学上的各向异性），并除以 100 将 μm 转为 mm
     const matScale = new THREE.Matrix4().makeScale(
         (-1.031 / 100) * scaleFactor,  // X 轴取反：CCF 前=正，Bregma 前=负
-        (-0.885 / 100) * scaleFactor,  // Y 轴取反
+        (0.885 / 100) * scaleFactor,   // Y 轴: DV 正值=腹侧（与 MATLAB 一致）
         (0.952 / 100) * scaleFactor
     );
 
@@ -128,14 +128,14 @@ autoLoadDictionary();
 
 const threeContainer = document.getElementById('threejs-container');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xe5e5e5);
+scene.background = null;  // 透明背景
 
 // 透视相机：50° 视场角，近裁面 0.1，远裁面 1000
 const camera = new THREE.PerspectiveCamera(50, threeContainer.clientWidth / threeContainer.clientHeight, 0.1, 1000);
 camera.position.set(-15, 10, 15);
 
 // WebGL 渲染器：开启抗锯齿
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setSize(threeContainer.clientWidth, threeContainer.clientHeight);
 threeContainer.appendChild(renderer.domElement);
 
@@ -195,10 +195,12 @@ function loadBrainModel(resolution) {
             if (brainMesh) scene.remove(brainMesh);
             const material = new THREE.MeshStandardMaterial({
                 color: 0x808080,
+                roughness: 0.7,
+                metalness: 0.05,
                 transparent: true,
-                opacity: 0.1,
-                depthWrite: true,
-                side: THREE.FrontSide
+                opacity: 0.25,
+                depthWrite: false,
+                side: THREE.FrontSide,
             });
             object.traverse(child => {
                 if (child.isMesh) {
@@ -206,6 +208,7 @@ function loadBrainModel(resolution) {
                 }
             });
             brainMesh = object;
+            brainMesh.renderOrder = 1;
             brainMesh.position.set(0, 0, 0);
 
             // 计算模型包围盒中心，用于 OrbitControls 注视点
@@ -283,6 +286,7 @@ const guideMat = new THREE.LineDashedMaterial({
 const guideLine = new THREE.Line(guideGeom, guideMat);
 guideLine.computeLineDistances();
 probeGroup.add(guideLine);
+probeGroup.renderOrder = 0;
 
 scene.add(probeGroup);
 
@@ -399,11 +403,13 @@ async function updateKinematics() {
     // ---- Step 2: 更新大脑 3D 模型的个体差异缩放 ----
     applyBrainScale();
 
-    // ---- Step 3: 探针尖位置（Bregma 空间：AP=x, ML=z, DV=-y）----
+    // ---- Step 3: 探针位置 ----
+    // tipPoint: Three.js 坐标 (Y-up, 腹侧=-Y)
     const tipPoint = new THREE.Vector3(ap, -dv, ml);
+    // bregmaPoint: Bregma mm 坐标 (DV 正值=腹侧)
+    const bregmaPoint = new THREE.Vector3(ap, dv, ml);
 
     // ---- Step 4: 计算进针方向 ----
-    // 默认方向朝 DV 负方向，经 pitch(绕Z) + yaw(绕Y) 旋转
     const direction = new THREE.Vector3(0, -1, 0);
     direction.applyAxisAngle(new THREE.Vector3(0, 0, 1), THREE.MathUtils.degToRad(pitch));
     direction.applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(yaw));
@@ -415,7 +421,7 @@ async function updateKinematics() {
 
     // ---- Step 6: Bregma → CCF 体素坐标反算 ----
     const { bregmaToCcf } = getTransformMatrices(bl);
-    const tipVoxel = tipPoint.clone().applyMatrix4(bregmaToCcf);
+    const tipVoxel = bregmaPoint.clone().applyMatrix4(bregmaToCcf);
 
     const vAP = Math.round(tipVoxel.x);
     const vDV = Math.round(tipVoxel.y);
@@ -513,20 +519,23 @@ async function updateProbeAreas() {
         const rsp = await fetch(`/get_probe_areas?${params}`);
         const data = await rsp.json();
         const segments = data.segments || [];
+        const insertionDepth = data.insertion_depth || 0;
 
         const W = canvas.width, H = canvas.height;
         ctx.clearRect(0, 0, W, H);
 
-        const maxDepth = 6.0;
+        const maxDepth = 3.0;
         const scaleL = 22, barL = 24, barW = 10, padT = 4, padB = 4;
         const plotH = H - padT - padB;
 
-        // 深度标尺
+        // 深度标尺（相对于入脑点）
         ctx.fillStyle = '#999';
         ctx.font = '8px "Consolas", monospace';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
-        for (let d = 0; d <= maxDepth; d += 1) {
+        const brainMax = segments.length > 0 ? segments[segments.length - 1].depth_end : maxDepth;
+        const nTicks = Math.ceil(brainMax);
+        for (let d = 0; d <= nTicks; d += 1) {
             const y = padT + (d / maxDepth) * plotH;
             ctx.fillText(d.toFixed(1), scaleL - 2, y);
         }
@@ -543,23 +552,25 @@ async function updateProbeAreas() {
             ctx.fillRect(barL, y1, barW, h);
         }
 
-        // 针尖标记（红色横线 + 三角）
-        const tipY = padT + (dv / maxDepth) * plotH;
-        const tipYC = Math.max(padT, Math.min(padT + plotH, tipY));
-        ctx.strokeStyle = '#a1260d';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(barL - 2, tipYC);
-        ctx.lineTo(barL + barW + 2, tipYC);
-        ctx.stroke();
-        // 三角箭头
-        ctx.fillStyle = '#a1260d';
-        ctx.beginPath();
-        ctx.moveTo(barL + barW + 4, tipYC - 4);
-        ctx.lineTo(barL + barW + 4, tipYC + 4);
-        ctx.lineTo(barL + barW - 1, tipYC);
-        ctx.closePath();
-        ctx.fill();
+        // 针尖标记（红色横线 + 三角，位于入脑点上方 insertionDepth mm 处）
+        const tipY = padT - (insertionDepth / maxDepth) * plotH;
+        const tipYC = Math.max(0, Math.min(H, tipY));
+        if (tipY >= -10) {  // 针尖在可见范围内才画
+            ctx.strokeStyle = '#a1260d';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(barL - 2, tipYC);
+            ctx.lineTo(barL + barW + 2, tipYC);
+            ctx.stroke();
+            // 三角箭头
+            ctx.fillStyle = '#a1260d';
+            ctx.beginPath();
+            ctx.moveTo(barL + barW + 4, tipYC - 4);
+            ctx.lineTo(barL + barW + 4, tipYC + 4);
+            ctx.lineTo(barL + barW - 1, tipYC);
+            ctx.closePath();
+            ctx.fill();
+        }
 
     } catch (err) {
         // 后端未就绪，静默

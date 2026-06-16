@@ -26,7 +26,7 @@ BREGMA_CCF = np.array([520.0, 44.0, 570.5])
 
 # 各向异性缩放系数（含坐标轴翻转）→ 体素 → mm
 SCALE = np.array([-1.031 / 100,   # X: AP, 取反
-                  -0.885 / 100,   # Y: DV, 取反
+                   0.885 / 100,   # Y: DV, 正值=腹侧
                    0.952 / 100])  # Z: ML
 
 # Z 轴偏转角（解剖学偏转）
@@ -136,7 +136,7 @@ for step, label in RESOLUTIONS:
         f.write(f"# Resolution: {step * 10}um  |  Vertices: {len(verts_bregma)}  |  Faces: {len(faces)}\n")
         f.write("# Coordinate system: X=AP(mm) Y=-DV(mm) Z=ML(mm)\n\n")
         for v in verts_bregma:
-            f.write(f"v {v[0]:.4f} {v[1]:.4f} {v[2]:.4f}\n")
+            f.write(f"v {v[0]:.4f} {-v[1]:.4f} {v[2]:.4f}\n")  # Y = -DV: 腹侧→负Y(向下)
         for face in faces:
             f.write(f"f {face[0]+1} {face[1]+1} {face[2]+1}\n")
 

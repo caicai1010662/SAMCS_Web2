@@ -123,7 +123,7 @@ def get_annotation_slice(ap: int):
 
 # Bregma 坐标变换参数（与前端 getTransformMatrices 一致）
 BREGMA_CCF = np.array([520.0, 44.0, 570.5])
-SCALE_MM = np.array([-1.031 / 100, -0.885 / 100, 0.952 / 100])
+SCALE_MM = np.array([-1.031 / 100, 0.885 / 100, 0.952 / 100])  # DV 正值=腹侧，与 MATLAB 一致
 ROTATION_DEG = 5
 
 
@@ -178,12 +178,13 @@ def get_probe_areas(ap: float, ml: float, dv: float,
     yaw_rad = math.radians(yaw)
 
     # 探针方向向量（Bregma 空间，针尖 → 针尾）
+    # DV 正值=腹侧，探针从针尖向腹侧深入
     dx_ap = math.sin(yaw_rad)
-    dy_dv = -math.cos(pitch_rad) * math.cos(yaw_rad)
+    dy_dv = math.cos(pitch_rad) * math.cos(yaw_rad)
     dz_ml = math.sin(pitch_rad) * math.cos(yaw_rad)
 
-    # 采样 6mm 长度，每 0.02mm 一个点
-    max_depth = 6.0
+    # 采样 3mm 长度，每 0.02mm 一个点
+    max_depth = 3.0
     step_mm = 0.02
     depths = np.arange(0, max_depth + step_mm, step_mm)
 
@@ -207,21 +208,31 @@ def get_probe_areas(ap: float, ml: float, dv: float,
     # 查询标注
     region_ids = annotation_mmap[ccf_ap, ccf_dv, ccf_ml].astype(int)
 
-    # 压缩为分段（连续相同 ID 合并）
-    segments = []
-    curr_id = region_ids[0]
-    curr_start = float(depths_valid[0])
-    curr_end = float(depths_valid[0])
+    # 过滤脑外背景 (region_id <= 1)，与 MATLAB 参考一致
+    in_brain = region_ids > 1
+    if not in_brain.any():
+        return {"segments": []}
 
-    for i in range(1, len(region_ids)):
-        rid = region_ids[i]
-        d = float(depths_valid[i])
+    # 找到第一个入脑点，以此为深度零点（与 MATLAB 参考一致）
+    brain_depths = depths_valid[in_brain]
+    brain_regions = region_ids[in_brain]
+    insertion_depth = float(brain_depths[0])
+
+    # 压缩为分段（连续相同 ID 合并），深度相对于入脑点
+    segments = []
+    curr_id = brain_regions[0]
+    curr_start = 0.0
+    curr_end = 0.0
+
+    for i in range(1, len(brain_regions)):
+        rid = brain_regions[i]
+        d = round(float(brain_depths[i] - insertion_depth), 3)
         if rid == curr_id:
             curr_end = d
         else:
             segments.append({
-                "depth_start": round(curr_start, 3),
-                "depth_end": round(curr_end, 3),
+                "depth_start": curr_start,
+                "depth_end": curr_end,
                 "region_id": int(curr_id),
             })
             curr_id = rid
@@ -230,12 +241,12 @@ def get_probe_areas(ap: float, ml: float, dv: float,
 
     # 最后一段
     segments.append({
-        "depth_start": round(curr_start, 3),
-        "depth_end": round(curr_end, 3),
+        "depth_start": curr_start,
+        "depth_end": round(float(brain_depths[-1] - insertion_depth), 3),
         "region_id": int(curr_id),
     })
 
-    return {"segments": segments}
+    return {"segments": segments, "insertion_depth": insertion_depth}
 
 
 # ---------------------------------------------------------------------------
