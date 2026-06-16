@@ -24,7 +24,9 @@ let lastVoxelML = -1, lastVoxelDV = -1;  // 当前探针在 CCF 中的 ML/DV 体
 
 let showTemplate = true;                 // 是否显示灰度模板底图
 let showOverlay = true;                // 是否显示彩色脑区覆盖层
-let overlayAlpha = 0.35;               // 覆盖层透明度 (0=完全透明, 1=完全不透明)
+let showOutline = false;               // 是否显示脑区边界轮廓描边
+let showLabels = false;                // 是否显示脑区文字标注
+let overlayAlpha = 0.750;              // 覆盖层透明度 (0=完全透明, 1=完全不透明)
 
 // =============================================================================
 // 坐标系基准常量 - Allen CCF v3 坐标系核心参数
@@ -124,7 +126,7 @@ autoLoadDictionary();
 
 const threeContainer = document.getElementById('threejs-container');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xffffff);
+scene.background = new THREE.Color(0xe8e8e8);
 
 // 透视相机：50° 视场角，近裁面 0.1，远裁面 1000
 const camera = new THREE.PerspectiveCamera(50, threeContainer.clientWidth / threeContainer.clientHeight, 0.1, 1000);
@@ -225,29 +227,51 @@ scene.add(dirLight);
  * 切换精度时先移除旧模型，再加载新模型
  */
 function loadBrainModel(resolution) {
-    new OBJLoader().load(`/models/brain_${resolution}.obj`, function (object) {
-        if (brainMesh) scene.remove(brainMesh);
-        const material = new THREE.MeshStandardMaterial({
-            color: 0x4fc3f7,
-            transparent: true,
-            opacity: 0.1,
-            depthWrite: false,
-            side: THREE.DoubleSide
-        });
-        object.traverse(child => { if (child.isMesh) child.material = material; });
-        brainMesh = object;
-        brainMesh.position.set(0, 0, 0);
-        applyBrainScale();
-        scene.add(brainMesh);
-    });
+    const infoEl = document.getElementById('modelInfo');
+    if (infoEl) infoEl.innerText = '加载中...';
+    new OBJLoader().load(
+        `/models/brain_${resolution}.obj`,
+        function (object) {
+            if (brainMesh) scene.remove(brainMesh);
+            const material = new THREE.MeshStandardMaterial({
+                color: 0x4fc3f7,
+                transparent: true,
+                opacity: 0.1,
+                depthWrite: false,
+                side: THREE.DoubleSide
+            });
+            let totalVerts = 0, totalFaces = 0;
+            object.traverse(child => {
+                if (child.isMesh) {
+                    child.material = material;
+                    totalVerts += child.geometry.attributes.position.count;
+                    totalFaces += child.geometry.index ? child.geometry.index.count / 3 : 0;
+                }
+            });
+            brainMesh = object;
+            brainMesh.position.set(0, 0, 0);
+            applyBrainScale();
+            scene.add(brainMesh);
+            console.log(`脑模型 [${resolution}]: ${totalVerts.toLocaleString()} 顶点, ${totalFaces.toLocaleString()} 面`);
+            if (infoEl) infoEl.innerText = `${(totalVerts/1000).toFixed(0)}K 顶点`;
+        },
+        undefined,
+        function (err) {
+            console.error(`脑模型加载失败 [${resolution}]:`, err);
+            if (infoEl) infoEl.innerText = '加载失败';
+        }
+    );
 }
 
 // 默认加载 100μm 模型
 loadBrainModel('100um');
 
-// 精度选择器事件
-document.getElementById('modelResolution').addEventListener('change', (e) => {
-    loadBrainModel(e.target.value);
+// 精度按钮组事件
+document.getElementById('resoGroup').addEventListener('click', (e) => {
+    if (e.target.tagName !== 'BUTTON') return;
+    document.querySelectorAll('#resoGroup button').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    loadBrainModel(e.target.dataset.reso);
 });
 
 /**
@@ -329,10 +353,22 @@ document.getElementById('showOverlay').addEventListener('change', (e) => {
     draw2DFromCurrentCoords();
 });
 
+// 轮廓描边开关
+document.getElementById('showOutline').addEventListener('change', (e) => {
+    showOutline = e.target.checked;
+    draw2DFromCurrentCoords();
+});
+
+// 文字标注开关
+document.getElementById('showLabels').addEventListener('change', (e) => {
+    showLabels = e.target.checked;
+    draw2DFromCurrentCoords();
+});
+
 // 图层透明度滑块
 document.getElementById('sliderAlpha').addEventListener('input', (e) => {
     overlayAlpha = parseFloat(e.target.value);
-    document.getElementById('valAlpha').innerText = overlayAlpha.toFixed(2);
+    document.getElementById('valAlpha').innerText = overlayAlpha.toFixed(3);
     draw2DFromCurrentCoords();
 });
 
@@ -466,11 +502,13 @@ async function updateKinematics() {
 /**
  * 在 Canvas 上绘制当前冠状面切片
  *
- * 绘制内容：
+ * 绘制内容（按图层顺序）：
  *  1. 灰度底图（Nissl 模板，亮度×0.15）
- *  2. 彩色脑区覆盖层（与灰度混合，透明度可调）
- *  3. 青色十字线定位（标示当前 ML/DV 坐标）
- *  4. 红色圆点标记（精确探针位置）
+ *  2. 彩色脑区填充（与灰度混合，透明度可调）
+ *  3. 脑区边界轮廓（深色描边，图谱化线框）
+ *  4. 脑区文字标注（缩写，白色描边 + 深色填充）
+ *  5. 青色十字线定位（标示当前 ML/DV 坐标）
+ *  6. 红色圆点标记（精确探针位置）
  *
  * @param {number} vML - 当前探针的 ML 体素坐标
  * @param {number} vDV - 当前探针的 DV 体素坐标
@@ -478,10 +516,12 @@ async function updateKinematics() {
 function draw2DCanvas(vML, vDV) {
     if (!currentSliceData) return;
 
+    const W = 1140, H = 800;
     document.getElementById('sliceStatus').innerText = "";
 
-    const imgData = ctx2d.createImageData(1140, 800);
+    const imgData = ctx2d.createImageData(W, H);
 
+    // ---- Pass 1: 渲染模板底图 + 彩色脑区填充 ----
     for (let i = 0; i < currentSliceData.length; i++) {
         let r = 0, g = 0, b = 0;
 
@@ -499,12 +539,10 @@ function draw2DCanvas(vML, vDV) {
                 const info = brainDict[regionIndex];
                 if (info && info.rgb) {
                     if (showTemplate) {
-                        // 有模板底图：Alpha 混合
                         r = r * (1 - overlayAlpha) + info.rgb[0] * overlayAlpha;
                         g = g * (1 - overlayAlpha) + info.rgb[1] * overlayAlpha;
                         b = b * (1 - overlayAlpha) + info.rgb[2] * overlayAlpha;
                     } else {
-                        // 无底图：纯色 × 透明度
                         r = info.rgb[0] * overlayAlpha;
                         g = info.rgb[1] * overlayAlpha;
                         b = info.rgb[2] * overlayAlpha;
@@ -513,26 +551,90 @@ function draw2DCanvas(vML, vDV) {
             }
         }
 
-        // 写入 ImageData（RGBA 格式）
         const idx = i * 4;
         imgData.data[idx] = r;
         imgData.data[idx + 1] = g;
         imgData.data[idx + 2] = b;
-        imgData.data[idx + 3] = 255;    // Alpha = 完全不透明
+        imgData.data[idx + 3] = 255;
     }
+
+    // ---- Pass 2: 轮廓描边 — 检测脑区边界像素，覆盖为暗色线框 ----
+    if (showOutline && currentAnnotationData) {
+        for (let i = 0; i < currentAnnotationData.length; i++) {
+            const ri = currentAnnotationData[i];
+            if (ri <= 1) continue;
+
+            const col = i % W;
+            let isBoundary = false;
+            // 右侧邻域
+            if (col + 1 < W && currentAnnotationData[i + 1] !== ri) isBoundary = true;
+            // 下方邻域
+            const btm = i + W;
+            if (btm < currentAnnotationData.length && currentAnnotationData[btm] !== ri) isBoundary = true;
+
+            if (isBoundary) {
+                const idx = i * 4;
+                imgData.data[idx] = 35;
+                imgData.data[idx + 1] = 35;
+                imgData.data[idx + 2] = 35;
+                // Alpha 保持 255
+            }
+        }
+    }
+
     ctx2d.putImageData(imgData, 0, 0);
 
-    // 绘制青色十字线（标示当前探针的 ML 和 DV 位置）
+    // ---- Pass 3: 文字标注 — 网格采样脑区，在质心叠加缩写 ----
+    if (showLabels && currentAnnotationData) {
+        const GRID = 32;
+        const labelMap = {};   // regionIndex → { sumX, sumY, count, acronym }
+
+        for (let y = GRID >> 1; y < H; y += GRID) {
+            for (let x = GRID >> 1; x < W; x += GRID) {
+                const i = y * W + x;
+                const ri = currentAnnotationData[i];
+                if (ri <= 1) continue;
+
+                if (!labelMap[ri]) {
+                    const info = brainDict[ri];
+                    labelMap[ri] = { sumX: 0, sumY: 0, count: 0,
+                                     acronym: info ? info.acronym : '' };
+                }
+                labelMap[ri].sumX += x;
+                labelMap[ri].sumY += y;
+                labelMap[ri].count++;
+            }
+        }
+
+        ctx2d.font = 'bold 9px "Segoe UI", sans-serif';
+        ctx2d.textAlign = 'center';
+        ctx2d.textBaseline = 'middle';
+
+        for (const [, data] of Object.entries(labelMap)) {
+            if (data.count < 4 || data.acronym.length === 0) continue;
+            const cx = data.sumX / data.count;
+            const cy = data.sumY / data.count;
+
+            // 白色描边确保文字在任何背景上都可读
+            ctx2d.strokeStyle = '#ffffff';
+            ctx2d.lineWidth = 3;
+            ctx2d.strokeText(data.acronym, cx, cy);
+            // 深色填充
+            ctx2d.fillStyle = '#1e1e1e';
+            ctx2d.fillText(data.acronym, cx, cy);
+        }
+    }
+
+    // ---- 探针十字线 + 尖点标记 ----
     ctx2d.strokeStyle = 'rgba(0, 255, 255, 0.8)';
     ctx2d.lineWidth = 3;
     ctx2d.beginPath();
     ctx2d.moveTo(vML, 0);
-    ctx2d.lineTo(vML, 800);            // 竖线：ML 位置
+    ctx2d.lineTo(vML, H);
     ctx2d.moveTo(0, vDV);
-    ctx2d.lineTo(1140, vDV);           // 横线：DV 位置
+    ctx2d.lineTo(W, vDV);
     ctx2d.stroke();
 
-    // 绘制红色圆点（精确标记探针尖位置）
     ctx2d.fillStyle = 'red';
     ctx2d.beginPath();
     ctx2d.arc(vML, vDV, 5, 0, Math.PI * 2);

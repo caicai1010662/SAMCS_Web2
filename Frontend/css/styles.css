@@ -1,23 +1,26 @@
 /* ==========================================================================
-   SAMCS 样式表 - Apple 风格暗色主题
-   设计语言：iOS/macOS 风格，毛玻璃面板，高对比度暗背景
-   色彩系统：亮蓝 #0a84ff (强调) + 红 #ff453a (警告) + 绿 #32d74b (成功)
+   SAMCS 样式表 - VS Code Light+ 主题
+   设计语言：Visual Studio Code 默认亮色模式
+   色彩系统：#007acc (强调蓝) / #388a34 (绿) / #a1260d (红)
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
    CSS 变量 - 全局设计令牌
    -------------------------------------------------------------------------- */
 :root {
-    --bg-color: #000000;                                /* 页面底色：纯黑 */
-    --sidebar-bg: rgba(28, 28, 30, 0.85);               /* 侧边栏：深灰半透明 + 毛玻璃 */
-    --pane-bg: #1c1c1e;                                 /* 面板底色：iOS 深色模式背景 */
-    --text-main: #f5f5f7;                               /* 主文字：近白色 */
-    --text-muted: #86868b;                              /* 次要文字：中灰色 */
-    --accent-blue: #0a84ff;                             /* iOS 系统蓝 */
-    --accent-red: #ff453a;                              /* iOS 系统红 */
-    --accent-green: #32d74b;                            /* iOS 系统绿 */
-    --border-radius: 16px;                              /* 统一圆角 */
-    --border-color: rgba(255, 255, 255, 0.1);           /* 半透明边框 */
+    --bg-page: #f8f8f8;
+    --bg-sidebar: #f3f3f3;
+    --bg-card: #ffffff;
+    --bg-input: #ffffff;
+    --border-main: #e0e0e0;
+    --border-light: #ececec;
+    --text-main: #1f1f1f;
+    --text-muted: #616161;
+    --accent-blue: #007acc;
+    --accent-blue-hover: #106ebe;
+    --accent-green: #388a34;
+    --accent-red: #a1260d;
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
 }
 
 /* --------------------------------------------------------------------------
@@ -25,290 +28,315 @@
    -------------------------------------------------------------------------- */
 body {
     margin: 0;
-    background: var(--bg-color);
+    background: var(--bg-page);
     color: var(--text-main);
-    /* 优先使用系统字体，确保在 Windows/macOS 上都能获得原生体验 */
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    font-size: 13px;
     display: flex;
-    height: 100vh;          /* 全屏高度，无滚动 */
-    overflow: hidden;       /* 禁止页面级滚动，各面板内部自行管理 */
+    height: 100vh;
+    overflow: hidden;
 }
 
 /* --------------------------------------------------------------------------
-   左侧控制面板 - 毛玻璃侧边栏
+   左侧控制面板
    -------------------------------------------------------------------------- */
 #sidebar {
-    width: 360px;
-    background: var(--sidebar-bg);
-    padding: 24px;
+    width: 340px;
+    background: var(--bg-sidebar);
+    padding: 18px 20px;
     display: flex;
     flex-direction: column;
-    overflow-y: auto;       /* 内容过多时面板内部滚动 */
-    /* 毛玻璃效果：背景模糊 + 饱和度增强 */
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    backdrop-filter: blur(20px) saturate(180%);
-    border-right: 1px solid var(--border-color);
+    overflow-y: auto;
+    border-right: 1px solid var(--border-main);
     box-sizing: border-box;
 }
-/* 隐藏滚动条，保持界面干净 */
-#sidebar::-webkit-scrollbar { display: none; }
-#sidebar { -ms-overflow-style: none; scrollbar-width: none; }
 
-/* 主标题 */
-.panel-title {
-    margin: 0 0 10px 0;
-    font-size: 22px;
-    font-weight: 600;
-    letter-spacing: -0.5px;
+/* VSCode 风格滚动条 */
+#sidebar::-webkit-scrollbar { width: 6px; }
+#sidebar::-webkit-scrollbar-track { background: transparent; }
+#sidebar::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 3px;
 }
+#sidebar::-webkit-scrollbar-thumb:hover { background: #a1a1a1; }
+#sidebar { scrollbar-width: thin; scrollbar-color: #c1c1c1 transparent; }
 
-/* 分区标题：小写转大写 + 灰色 + 紧凑间距 */
+/* 分区标题 */
 .section-title {
-    color: var(--text-muted);
-    font-size: 12px;
+    color: var(--text-main);
+    font-size: 11px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    margin-top: 18px;
-    margin-bottom: 8px;
+    margin-top: 16px;
+    margin-bottom: 6px;
 }
 
 /* --------------------------------------------------------------------------
-   控制组 - 每个滑块的半透明容器
+   控制组 - 白色卡片
    -------------------------------------------------------------------------- */
 .control-group {
-    background: rgba(255, 255, 255, 0.05);    /* 浅色半透明背景 */
-    border-radius: 12px;
-    padding: 12px 16px;
-    margin-bottom: 5px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-light);
+    border-radius: 6px;
+    padding: 12px 14px;
+    margin-bottom: 4px;
 }
 
-/* 参数面板内的信息行（缩放比例、针尖坐标） */
+/* 参数面板内的信息行 */
 .param-info {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 4px;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
     padding-bottom: 10px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    font-size: 13px;
+    border-bottom: 1px solid var(--border-light);
+    font-size: 12px;
+    color: var(--text-main);
+    font-family: "Consolas", "Cascadia Code", "Courier New", monospace;
 }
 .param-label {
     color: var(--text-muted);
-    font-size: 12px;
+    font-size: 11px;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--text-muted);
+    font-size: 11px;
 }
 
 /* 标签 */
 label {
     display: block;
     margin-top: 8px;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 500;
     cursor: pointer;
-    color: #ccc;
+    color: var(--text-main);
 }
 label:first-child { margin-top: 0; }
 
-/* 数值显示：蓝色 + 右对齐 + 等宽数字 */
+/* 数值显示 */
 .val {
     color: var(--accent-blue);
-    font-weight: 600;
+    font-weight: 700;
     float: right;
-    font-variant-numeric: tabular-nums;     /* 等宽数字，防止数值变化时抖动 */
+    font-family: "Consolas", "Cascadia Code", "Courier New", monospace;
 }
 
 /* 复选框 */
 input[type="checkbox"] {
-    margin-right: 8px;
+    margin-right: 6px;
     cursor: pointer;
+    accent-color: var(--accent-blue);
 }
 
 /* --------------------------------------------------------------------------
-   自定义滑块样式 - 覆盖浏览器默认外观
+   自定义滑块
    -------------------------------------------------------------------------- */
 input[type="range"] {
     -webkit-appearance: none;
     width: 100%;
-    margin-top: 10px;
-    margin-bottom: 5px;
+    margin-top: 8px;
+    margin-bottom: 4px;
     background: transparent;
 }
 /* 滑轨 */
 input[type="range"]::-webkit-slider-runnable-track {
     width: 100%;
-    height: 4px;
-    background: rgba(255, 255, 255, 0.2);
+    height: 3px;
+    background: #d4d4d4;
     border-radius: 2px;
 }
 /* 滑块手柄 */
 input[type="range"]::-webkit-slider-thumb {
     -webkit-appearance: none;
-    height: 18px;
-    width: 18px;
+    height: 14px;
+    width: 14px;
     border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
-    margin-top: -7px;       /* 将手柄垂直居中于滑轨 */
-    cursor: grab;
+    background: var(--accent-blue);
+    border: 2px solid #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+    margin-top: -5.5px;
+    cursor: pointer;
 }
-/* 拖拽中的手柄：稍放大 + 颜色变化，提供触觉反馈 */
 input[type="range"]:active::-webkit-slider-thumb {
-    cursor: grabbing;
-    background: #f0f0f0;
-    transform: scale(1.1);
-    transition: 0.1s;
+    background: var(--accent-blue-hover);
+    transform: scale(1.15);
 }
 
 /* --------------------------------------------------------------------------
-   状态指示器 - 字典加载状态
-   -------------------------------------------------------------------------- */
-.dict-status {
-    font-size: 12px;
-    font-weight: 500;
-}
-.dict-success { color: var(--accent-green); }
-.dict-error   { color: var(--accent-red); }
-
-/* --------------------------------------------------------------------------
-   遥测反馈面板 - 探针状态显示
+   状态面板
    -------------------------------------------------------------------------- */
 #status-box {
     margin-bottom: 10px;
-    padding: 16px;
-    background: rgba(44, 44, 46, 0.6);
-    border-radius: 14px;
-    font-size: 13px;
-    line-height: 1.8;
+    padding: 14px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-light);
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.7;
 }
-.status-header {
-    color: var(--text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    margin-bottom: 8px;
-    text-transform: uppercase;
-}
+
 .status-row {
     display: flex;
     justify-content: space-between;
+    font-size: 12px;
 }
+.status-highlight {
+    color: var(--text-main);
+    font-weight: 600;
+    font-family: "Consolas", "Cascadia Code", "Courier New", monospace;
+}
+
 .overlay-row {
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-top: 1px solid var(--border-light);
     padding-top: 8px;
     margin-top: 8px;
 }
 .overlay-row label {
-    color: #ccc;
-    font-size: 13px;
+    color: var(--text-main);
+    font-size: 12px;
     font-weight: 500;
 }
 .overlay-row input[type="range"] {
     margin-top: 4px;
     margin-bottom: 0;
 }
-.overlay-row select {
-    width: 100%;
-    margin-top: 6px;
-    padding: 6px 10px;
-    background: rgba(255, 255, 255, 0.08);
-    color: var(--text-main);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 6px;
-    font-size: 13px;
+
+/* 切片控制：Nissl | 脑区标注 | 轮廓描边 | 文字标注 */
+.overlay-inline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.overlay-inline > label {
+    margin: 0;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+/* 透明度整行 */
+.alpha-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+}
+.alpha-row .val {
+    float: none;
+    min-width: 32px;
+    text-align: right;
+}
+.alpha-row input[type="range"] {
+    flex: 1;
+    margin: 0;
+}
+
+/* 精度按钮组 */
+.reso-group {
+    display: flex;
+    gap: 3px;
+    margin-top: 4px;
+}
+.reso-group button {
+    flex: 1;
+    padding: 3px 0;
+    background: var(--bg-card);
+    color: var(--text-muted);
+    border: 1px solid var(--border-main);
+    border-radius: 4px;
+    font-size: 10px;
     font-family: inherit;
     cursor: pointer;
-    outline: none;
-    -webkit-appearance: none;
-    appearance: none;
+    transition: all 0.12s;
 }
-.overlay-row select:focus {
-    border-color: var(--accent-blue);
-}
-.overlay-row select option {
-    background: #1c1c1e;
+.reso-group button:hover {
+    background: #e8e8e8;
     color: var(--text-main);
 }
-.status-ready    { color: var(--accent-green); font-weight: 500; }
-.status-highlight { color: var(--text-main); font-weight: 600; font-family: monospace; }
-
-/* 脑区名称显示 */
-#regionName {
-    font-size: 15px;
-    font-weight: 600;
-    margin-top: 12px;
-    color: var(--accent-blue);
-    padding-top: 12px;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+.reso-group button.active {
+    background: var(--accent-blue);
+    color: #fff;
+    border-color: var(--accent-blue);
 }
-/* CCF 坐标与索引 */
-.region-meta {
-    font-size: 11px;
+
+/* 脑区名称 - 面板底部 */
+#regionName {
+    font-size: 14px;
+    font-weight: 600;
+    padding-top: 10px;
+    margin-top: 10px;
+    border-top: 1px solid var(--border-light);
+    color: var(--accent-blue);
+}
+#modelInfo {
+    font-size: 10px;
     color: var(--text-muted);
-    margin-top: 4px;
-    font-family: monospace;
 }
 
 /* --------------------------------------------------------------------------
-   右侧工作区 - 双面板 Flex 布局
+   右侧工作区
    -------------------------------------------------------------------------- */
 #workspace {
     flex: 1;
     display: flex;
-    padding: 16px;
-    gap: 16px;
-    background: #000;
+    padding: 12px;
+    gap: 12px;
+    background: var(--bg-page);
 }
 
-/* 单个玻璃面板 */
+/* 单个面板 */
 .glass-pane {
     flex: 1;
     display: flex;
     flex-direction: column;
-    background: var(--pane-bg);
-    border-radius: var(--border-radius);
-    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    border: 1px solid var(--border-main);
+    border-radius: 6px;
     overflow: hidden;
     position: relative;
 }
 
-/* 面板标题栏 */
+/* 面板标题栏 — VSCode 编辑器标签页风格 */
 .pane-header {
-    padding: 12px;
-    font-size: 11px;
+    padding: 8px 12px;
+    font-size: 10px;
     font-weight: 600;
     color: var(--text-muted);
     text-align: center;
-    letter-spacing: 1px;
-    background: transparent;
-    z-index: 10;
+    letter-spacing: 0.6px;
+    background: #f0f0f0;
+    border-bottom: 1px solid var(--border-light);
+    text-transform: uppercase;
 }
 
 /* --------------------------------------------------------------------------
-   2D 画布容器 - 冠状面切片显示
+   2D 画布
    -------------------------------------------------------------------------- */
 #canvas-wrapper {
     flex: 1;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 16px;
+    padding: 12px;
     overflow: hidden;
-    background: #000;
+    background: #f0f0f0;
 }
 #sliceCanvas {
     max-width: 100%;
     max-height: 100%;
-    object-fit: contain;        /* 保持比例缩放 */
-    border-radius: 8px;
+    object-fit: contain;
+    border-radius: 4px;
 }
 
 /* --------------------------------------------------------------------------
-   3D 视图容器 - Three.js 渲染目标
+   3D 视图
    -------------------------------------------------------------------------- */
 #threejs-container {
     flex: 1;
-    background: #000;
-    border-radius: 0 0 var(--border-radius) var(--border-radius);
+    background: #e8e8e8;
+    border-radius: 0 0 6px 6px;
     overflow: hidden;
     position: relative;
 }
@@ -317,8 +345,8 @@ input[type="range"]:active::-webkit-slider-thumb {
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    color: #86868b;
-    font-size: 14px;
+    color: var(--text-muted);
+    font-size: 12px;
     pointer-events: none;
     z-index: 5;
 }

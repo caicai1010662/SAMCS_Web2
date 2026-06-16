@@ -28,30 +28,33 @@
     <div id="sidebar">
         <!-- 探针状态面板 -->
         <div id="status-box">
+            <!-- 1. 脑模型精度 -->
+            <div class="overlay-row" style="border-top: none; padding-top: 0; margin-top: 0;">
+                <label style="font-size: 12px; color: var(--text-muted); margin-bottom: 4px;">脑模型精度</label>
+                <div class="reso-group" id="resoGroup">
+                    <button data-reso="50um">50</button>
+                    <button data-reso="60um">60</button>
+                    <button data-reso="70um">70</button>
+                    <button data-reso="80um">80</button>
+                    <button data-reso="90um">90</button>
+                    <button data-reso="100um" class="active">100</button>
+                </div>
+                <span id="modelInfo" style="font-size: 11px; color: var(--text-muted);"></span>
+            </div>
+            <!-- 2. 切片 -->
+            <div class="overlay-row overlay-inline">
+                <label><input type="checkbox" id="showTemplate" checked> Nissl</label>
+                <label><input type="checkbox" id="showOverlay" checked> 脑区标注</label>
+                <label><input type="checkbox" id="showOutline"> 轮廓描边</label>
+                <label><input type="checkbox" id="showLabels"> 文字标注</label>
+            </div>
+            <div class="overlay-row alpha-row">
+                <span>透明度</span>
+                <span id="valAlpha" class="val">0.750</span>
+                <input type="range" id="sliderAlpha" min="0.700" max="0.800" step="0.001" value="0.750">
+            </div>
+            <!-- 3. 脑区简称 -->
             <div id="regionName">计算中...</div>
-            <div class="overlay-row" style="border-top: none; padding-top: 0; margin-top: 4px;">
-                <label for="modelResolution" style="font-size: 12px; color: var(--text-muted);">脑模型精度</label>
-                <select id="modelResolution">
-                    <option value="50um">50μm</option>
-                    <option value="60um">60μm</option>
-                    <option value="70um">70μm</option>
-                    <option value="80um">80μm</option>
-                    <option value="90um">90μm</option>
-                    <option value="100um" selected>100μm</option>
-                </select>
-            </div>
-            <div class="overlay-row">
-                <label style="color: var(--text-muted);">
-                    <input type="checkbox" id="showTemplate" checked> 模板
-                </label>
-            </div>
-            <div class="overlay-row">
-                <label style="color: var(--accent-blue);">
-                    <input type="checkbox" id="showOverlay" checked> 彩色覆盖
-                </label>
-                <label for="sliderAlpha">透明度 <span id="valAlpha" class="val">0.35</span></label>
-                <input type="range" id="sliderAlpha" min="0.0" max="1.0" step="0.05" value="0.35">
-            </div>
         </div>
 
         <!-- 第 1 区：立体定位参数 - 个体差异匹配 + 靶点坐标 + 进针姿态 -->
