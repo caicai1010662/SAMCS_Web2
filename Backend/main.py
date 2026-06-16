@@ -100,7 +100,7 @@ def get_slice(plane: str = "coronal", ap: int = 0, ml: int = 0, dv: int = 0):
         if plane == "coronal":
             slice_2d = template_mmap[ap, :, :]
         elif plane == "sagittal":
-            slice_2d = template_mmap[:, :, ml]
+            slice_2d = template_mmap[:, :, ml].T
         else:  # horizontal
             slice_2d = template_mmap[:, dv, :]
         return Response(content=slice_2d.tobytes(), media_type="application/octet-stream")
@@ -117,7 +117,7 @@ def get_annotation_slice(plane: str = "coronal", ap: int = 0, ml: int = 0, dv: i
         if plane == "coronal":
             anno_slice = annotation_mmap[ap, :, :]
         elif plane == "sagittal":
-            anno_slice = annotation_mmap[:, :, ml]
+            anno_slice = annotation_mmap[:, :, ml].T
         else:  # horizontal
             anno_slice = annotation_mmap[:, dv, :]
         return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")

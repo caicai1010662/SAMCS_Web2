@@ -576,10 +576,13 @@ function draw2DCanvas(W, H, crossX, crossY) {
             }
         }
 
+        const annVal = currentAnnotationData ? currentAnnotationData[i] : 0;
+        const isBrain = annVal > 1 || currentSliceData[i] > 10;  // 简单阈值判断是否为脑组织像素
+
         const idx = i * 4;
-        imgData.data[idx] = r;
-        imgData.data[idx + 1] = g;
-        imgData.data[idx + 2] = b;
+        imgData.data[idx] = isBrain ? r : 255;
+        imgData.data[idx + 1] = isBrain ? g : 255;
+        imgData.data[idx + 2] = isBrain ? b : 255;
         imgData.data[idx + 3] = 255;
     }
 
