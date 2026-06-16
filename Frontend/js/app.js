@@ -18,7 +18,9 @@ const ctx2d = canvas2d.getContext('2d');
 
 let currentSliceData = null;           // 当前 AP 位置的灰度切片数据 (Uint16Array)
 let currentAnnotationData = null;      // 当前 AP 位置的标注切片数据 (Uint32Array/Uint16Array/Uint8Array)
-let lastVoxelAP = -1;                  // 上一次请求的 AP 坐标，用于减少不必要的网络请求
+let lastVoxelAP = -1;                  // 上一次请求的切片坐标，用于减少不必要的网络请求
+let currentPlane = 'coronal';          // 当前切面: coronal / sagittal / horizontal
+let lastSliceCoord = -1;               // 当前切面上次请求的坐标值
 let brainMesh = null;                  // Three.js 中大脑 3D 模型的引用
 const brainCenter = new THREE.Vector3(0, -3.5, 0);  // 包围盒中心，模型加载后自动更新
 let lastVoxelML = -1, lastVoxelDV = -1;  // 当前探针在 CCF 中的 ML/DV 体素坐标（替代 DOM 查询）
@@ -319,6 +321,16 @@ document.getElementById('viewBtns').addEventListener('click', (e) => {
     controls.update();
 });
 
+// 切面切换按钮
+document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
+    if (e.target.tagName !== 'BUTTON') return;
+    document.querySelectorAll('#sliceViewBtns button').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+    currentPlane = e.target.dataset.plane;
+    lastSliceCoord = -1;  // 强制重新加载
+    updateKinematics();
+});
+
 // =============================================================================
 // UI 事件绑定 - 滑块同步与运动学更新
 // =============================================================================
@@ -373,8 +385,8 @@ document.getElementById('sliderAlpha').addEventListener('input', (e) => {
  * 根据当前体素坐标重绘 2D 切片
  */
 function draw2DFromCurrentCoords() {
-    if (lastVoxelML < 0 || lastVoxelDV < 0) return;
-    draw2DCanvas(lastVoxelML, lastVoxelDV);
+    if (lastVoxelML < 0 || lastVoxelDV < 0 || lastVoxelAP < 0) return;
+    drawSliceForPlane(lastVoxelAP, lastVoxelML, lastVoxelDV);
 }
 
 // =============================================================================
@@ -427,7 +439,7 @@ async function updateKinematics() {
     const vDV = Math.round(tipVoxel.y);
     const vML = Math.round(tipVoxel.z);
 
-    lastVoxelML = vML; lastVoxelDV = vDV;
+    lastVoxelML = vML; lastVoxelDV = vDV; lastVoxelAP = vAP;
     const acronymEl = document.getElementById('regionAcronym');
     const fullNameEl = document.getElementById('regionFullName');
 
@@ -440,38 +452,33 @@ async function updateKinematics() {
         return;
     }
 
-    // ---- Step 7: 仅在 AP 坐标变化时请求新的切片数据（减少网络开销）----
-    if (vAP !== lastVoxelAP) {
-        lastVoxelAP = vAP;
+    // ---- Step 7: 根据切面类型请求切片数据 ----
+    const planeCoord = currentPlane === 'coronal' ? vAP : (currentPlane === 'sagittal' ? vML : vDV);
+    if (planeCoord !== lastSliceCoord) {
+        lastSliceCoord = planeCoord;
+        const params = new URLSearchParams({ plane: currentPlane, ap: vAP, ml: vML, dv: vDV });
         try {
-            // 并发请求灰度切片和标注切片
             const [resGray, resAnno] = await Promise.all([
-                fetch(`/get_slice?ap=${vAP}`),
-                fetch(`/get_annotation_slice?ap=${vAP}`)
+                fetch(`/get_slice?${params}`),
+                fetch(`/get_annotation_slice?${params}`)
             ]);
-
-            // 灰度数据：1140×800 的 uint16 矩阵
             currentSliceData = new Uint16Array(await resGray.arrayBuffer());
-
-            // 标注数据：根据字节长度自动推断数据类型
             const annoBuffer = await resAnno.arrayBuffer();
-            const numPixels = 1140 * 800;
+            const numPixels = currentSliceData.length;
             if (annoBuffer.byteLength === numPixels * 4)
                 currentAnnotationData = new Uint32Array(annoBuffer);
             else if (annoBuffer.byteLength === numPixels * 2)
                 currentAnnotationData = new Uint16Array(annoBuffer);
             else
                 currentAnnotationData = new Uint8Array(annoBuffer);
-
             document.getElementById('sliceStatus').innerText = "切片数据加载成功";
         } catch (e) {
             console.error("网络请求失败", e);
-            document.getElementById('sliceStatus').innerText = "切片请求失败: " + e.message;
         }
     }
 
-    // ---- Step 8: 渲染 2D 冠状面切片（灰度底图 + 彩色脑区覆盖 + 十字线）----
-    draw2DCanvas(vML, vDV);
+    // ---- Step 8: 渲染 2D 切片（灰度底图 + 彩色脑区覆盖 + 十字线）----
+    drawSliceForPlane(vAP, vML, vDV);
 
     // ---- Step 9: 查询体素所属脑区 ----
     if (Object.keys(brainDict).length > 0) {
@@ -493,88 +500,6 @@ async function updateKinematics() {
             }
         } catch (err) { /* 静默处理 */ }
     }
-
-    // ---- Step 10: 更新探针路径脑区色带 ----
-    updateProbeAreas();
-}
-
-// =============================================================================
-// 探针路径脑区色带
-// =============================================================================
-
-async function updateProbeAreas() {
-    const canvas = document.getElementById('probeAreasCanvas');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-
-    const ap  = parseFloat(document.getElementById('sliderAP').value);
-    const ml  = parseFloat(document.getElementById('sliderML').value);
-    const dv  = parseFloat(document.getElementById('sliderDV').value);
-    const pitch = parseFloat(document.getElementById('sliderPitch').value);
-    const yaw   = parseFloat(document.getElementById('sliderYaw').value);
-    const bl    = parseFloat(document.getElementById('sliderBL').value);
-
-    try {
-        const params = new URLSearchParams({ ap, ml, dv, pitch, yaw, bl });
-        const rsp = await fetch(`/get_probe_areas?${params}`);
-        const data = await rsp.json();
-        const segments = data.segments || [];
-        const insertionDepth = data.insertion_depth || 0;
-
-        const W = canvas.width, H = canvas.height;
-        ctx.clearRect(0, 0, W, H);
-
-        const maxDepth = 3.0;
-        const scaleL = 22, barL = 24, barW = 10, padT = 4, padB = 4;
-        const plotH = H - padT - padB;
-
-        // 深度标尺（相对于入脑点）
-        ctx.fillStyle = '#999';
-        ctx.font = '8px "Consolas", monospace';
-        ctx.textAlign = 'right';
-        ctx.textBaseline = 'middle';
-        const brainMax = segments.length > 0 ? segments[segments.length - 1].depth_end : maxDepth;
-        const nTicks = Math.ceil(brainMax);
-        for (let d = 0; d <= nTicks; d += 1) {
-            const y = padT + (d / maxDepth) * plotH;
-            ctx.fillText(d.toFixed(1), scaleL - 2, y);
-        }
-
-        // 脑区色带
-        for (const seg of segments) {
-            const y1 = padT + (seg.depth_start / maxDepth) * plotH;
-            const y2 = padT + (seg.depth_end   / maxDepth) * plotH;
-            const h = Math.max(y2 - y1, 1);
-
-            const info = brainDict[seg.region_id];
-            const hex = info ? info.color_hex_triplet : '888888';
-            ctx.fillStyle = `#${hex}`;
-            ctx.fillRect(barL, y1, barW, h);
-        }
-
-        // 针尖标记（红色横线 + 三角，位于入脑点上方 insertionDepth mm 处）
-        const tipY = padT - (insertionDepth / maxDepth) * plotH;
-        const tipYC = Math.max(0, Math.min(H, tipY));
-        if (tipY >= -10) {  // 针尖在可见范围内才画
-            ctx.strokeStyle = '#a1260d';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(barL - 2, tipYC);
-            ctx.lineTo(barL + barW + 2, tipYC);
-            ctx.stroke();
-            // 三角箭头
-            ctx.fillStyle = '#a1260d';
-            ctx.beginPath();
-            ctx.moveTo(barL + barW + 4, tipYC - 4);
-            ctx.lineTo(barL + barW + 4, tipYC + 4);
-            ctx.lineTo(barL + barW - 1, tipYC);
-            ctx.closePath();
-            ctx.fill();
-        }
-
-    } catch (err) {
-        // 后端未就绪，静默
-    }
 }
 
 // =============================================================================
@@ -594,10 +519,29 @@ async function updateProbeAreas() {
  * @param {number} vML - 当前探针的 ML 体素坐标
  * @param {number} vDV - 当前探针的 DV 体素坐标
  */
-function draw2DCanvas(vML, vDV) {
+function drawSliceForPlane(vAP, vML, vDV) {
     if (!currentSliceData) return;
 
-    const W = 1140, H = 800;
+    // 根据切面确定画布尺寸和十字线位置
+    let W, H, crossX, crossY;
+    switch (currentPlane) {
+        case 'coronal':
+        default:
+            W = 1140; H = 800; crossX = vML; crossY = vDV; break;
+        case 'sagittal':
+            W = 1320; H = 800; crossX = vAP; crossY = vDV; break;
+        case 'horizontal':
+            W = 1140; H = 1320; crossX = vML; crossY = vAP; break;
+    }
+    if (canvas2d.width !== W) canvas2d.width = W;
+    if (canvas2d.height !== H) canvas2d.height = H;
+    console.log(`drawSlice: plane=${currentPlane} W=${W} H=${H} dataLen=${currentSliceData.length} cross=(${crossX},${crossY})`);
+    draw2DCanvas(W, H, crossX, crossY);
+}
+
+function draw2DCanvas(W, H, crossX, crossY) {
+    if (!currentSliceData) return;
+
     document.getElementById('sliceStatus').innerText = "";
 
     const imgData = ctx2d.createImageData(W, H);
@@ -754,15 +698,15 @@ function draw2DCanvas(vML, vDV) {
     ctx2d.strokeStyle = 'rgba(0, 255, 255, 0.8)';
     ctx2d.lineWidth = 3;
     ctx2d.beginPath();
-    ctx2d.moveTo(vML, 0);
-    ctx2d.lineTo(vML, H);
-    ctx2d.moveTo(0, vDV);
-    ctx2d.lineTo(W, vDV);
+    ctx2d.moveTo(crossX, 0);
+    ctx2d.lineTo(crossX, H);
+    ctx2d.moveTo(0, crossY);
+    ctx2d.lineTo(W, crossY);
     ctx2d.stroke();
 
     ctx2d.fillStyle = 'red';
     ctx2d.beginPath();
-    ctx2d.arc(vML, vDV, 5, 0, Math.PI * 2);
+    ctx2d.arc(crossX, crossY, 5, 0, Math.PI * 2);
     ctx2d.fill();
 }
 

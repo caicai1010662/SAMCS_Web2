@@ -400,22 +400,7 @@ input[type="range"]::-moz-range-thumb {
     max-height: 100%;
     object-fit: contain;
     image-rendering: auto;
-}
-
-/* --------------------------------------------------------------------------
-   探针路径脑区色带 — 2D 切片右侧窄条
-   -------------------------------------------------------------------------- */
-#probeAreasPanel {
-    display: flex;
-    align-items: stretch;
     background: transparent;
-    border-left: 1px solid var(--border-main);
-    padding: 4px 4px 4px 2px;
-}
-#probeAreasCanvas {
-    width: 42px;
-    height: 100%;
-    object-fit: contain;
 }
 
 /* --------------------------------------------------------------------------
@@ -454,6 +439,36 @@ input[type="range"]::-moz-range-thumb {
     color: var(--text-main);
 }
 #viewBtns button.active {
+    background: var(--accent-blue);
+    color: #fff;
+    border-color: var(--accent-blue);
+}
+
+/* 切面切换按钮 — 2D 视图左下角 */
+#sliceViewBtns {
+    position: absolute;
+    bottom: 8px;
+    left: 8px;
+    display: flex;
+    gap: 2px;
+    z-index: 10;
+}
+#sliceViewBtns button {
+    padding: 3px 8px;
+    background: rgba(255, 255, 255, 0.85);
+    color: var(--text-muted);
+    border: 1px solid var(--border-main);
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+#sliceViewBtns button:hover {
+    background: var(--bg-hover);
+    color: var(--text-main);
+}
+#sliceViewBtns button.active {
     background: var(--accent-blue);
     color: #fff;
     border-color: var(--accent-blue);

@@ -90,28 +90,36 @@ def get_voxel(x: int, y: int, z: int):
 
 
 @app.get("/get_slice")
-def get_slice(ap: int):
+def get_slice(plane: str = "coronal", ap: int = 0, ml: int = 0, dv: int = 0):
     """
-    灰度切面接口：返回指定 AP 位置的一整张冠状面切片（Nissl 模板图像）
-    用于前端 2D 面板渲染背景灰度图
-    返回原始字节流（uint16），前端按 Uint16Array 解析
+    灰度切面接口：根据 plane 参数返回不同切面（Nissl 模板图像）
+    plane=coronal: AP切面  plane=sagittal: ML切面  plane=horizontal: DV切面
+    返回原始字节流（uint16）
     """
     try:
-        slice_2d = template_mmap[ap, :, :]
+        if plane == "coronal":
+            slice_2d = template_mmap[ap, :, :]
+        elif plane == "sagittal":
+            slice_2d = template_mmap[:, :, ml]
+        else:  # horizontal
+            slice_2d = template_mmap[:, dv, :]
         return Response(content=slice_2d.tobytes(), media_type="application/octet-stream")
     except Exception:
         return Response(content=b"", status_code=500)
 
 
 @app.get("/get_annotation_slice")
-def get_annotation_slice(ap: int):
+def get_annotation_slice(plane: str = "coronal", ap: int = 0, ml: int = 0, dv: int = 0):
     """
-    彩色标注切面接口：返回指定 AP 位置的脑区标签矩阵切片
-    每个体素的值 = 脑区索引 ID，前端据此叠加彩色覆盖层
-    返回值可能是 uint32/uint16/uint8，前端通过字节长度自动判断类型
+    彩色标注切面接口：根据 plane 参数返回不同切面的脑区标签矩阵
     """
     try:
-        anno_slice = annotation_mmap[ap, :, :]
+        if plane == "coronal":
+            anno_slice = annotation_mmap[ap, :, :]
+        elif plane == "sagittal":
+            anno_slice = annotation_mmap[:, :, ml]
+        else:  # horizontal
+            anno_slice = annotation_mmap[:, dv, :]
         return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
     except Exception:
         return Response(content=b"", status_code=500)
