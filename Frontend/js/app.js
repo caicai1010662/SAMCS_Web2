@@ -25,7 +25,7 @@ let lastVoxelML = -1, lastVoxelDV = -1;  // 当前探针在 CCF 中的 ML/DV 体
 
 let showTemplate = true;                 // 是否显示灰度模板底图
 let showOverlay = true;                // 是否显示彩色脑区覆盖层
-let showGrid = true;                   // 是否显示 3D 坐标轴
+
 let showOutline = true;                // 是否显示脑区边界轮廓描边（默认开启）
 let showLabels = false;                // 是否显示脑区文字标注
 let overlayAlpha = 0.750;              // 覆盖层透明度 (0=完全透明, 1=完全不透明)
@@ -246,7 +246,6 @@ function applyBrainScale() {
     // (AP=-1.031/100, DV=-0.885/100, ML=0.952/100 已在 CCF→Bregma 变换中处理)
     const scaleFactor = bl / STD_BL_DIST;
     brainMesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
-    document.getElementById('scaleRatio').innerText = (scaleFactor * 100).toFixed(1) + '%';
 }
 
 // =============================================================================
@@ -347,12 +346,6 @@ document.getElementById('showOverlay').addEventListener('change', (e) => {
     draw2DFromCurrentCoords();
 });
 
-// 坐标轴开关
-document.getElementById('showGrid').addEventListener('change', (e) => {
-    showGrid = e.target.checked;
-    gridGroup.visible = showGrid;
-});
-
 // 轮廓描边开关
 document.getElementById('showOutline').addEventListener('change', (e) => {
     showOutline = e.target.checked;
@@ -420,10 +413,7 @@ async function updateKinematics() {
     const quaternion = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), direction);
     probeGroup.setRotationFromQuaternion(quaternion);
 
-    // ---- Step 6: 更新 UI 遥测数据 ----
-    document.getElementById('tipCoord').innerText = `[${ap.toFixed(2)}, ${ml.toFixed(2)}, ${dv.toFixed(2)}]`;
-
-    // ---- Step 7: Bregma → CCF 体素坐标反算 ----
+    // ---- Step 6: Bregma → CCF 体素坐标反算 ----
     const { bregmaToCcf } = getTransformMatrices(bl);
     const tipVoxel = tipPoint.clone().applyMatrix4(bregmaToCcf);
 
@@ -444,7 +434,7 @@ async function updateKinematics() {
         return;
     }
 
-    // ---- Step 8: 仅在 AP 坐标变化时请求新的切片数据（减少网络开销）----
+    // ---- Step 7: 仅在 AP 坐标变化时请求新的切片数据（减少网络开销）----
     if (vAP !== lastVoxelAP) {
         lastVoxelAP = vAP;
         try {
@@ -474,10 +464,10 @@ async function updateKinematics() {
         }
     }
 
-    // ---- Step 9: 渲染 2D 冠状面切片（灰度底图 + 彩色脑区覆盖 + 十字线）----
+    // ---- Step 8: 渲染 2D 冠状面切片（灰度底图 + 彩色脑区覆盖 + 十字线）----
     draw2DCanvas(vML, vDV);
 
-    // ---- Step 10: 查询体素所属脑区 ----
+    // ---- Step 9: 查询体素所属脑区 ----
     if (Object.keys(brainDict).length > 0) {
         try {
             const response = await fetch(`/get_voxel?x=${vAP}&y=${vDV}&z=${vML}`);
@@ -498,7 +488,7 @@ async function updateKinematics() {
         } catch (err) { /* 静默处理 */ }
     }
 
-    // ---- Step 11: 更新探针路径脑区色带 ----
+    // ---- Step 10: 更新探针路径脑区色带 ----
     updateProbeAreas();
 }
 

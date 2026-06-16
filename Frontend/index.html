@@ -67,7 +67,6 @@
             <div class="overlay-row">
                 <span class="field-label">2. 切片图层</span>
                 <div class="overlay-inline">
-                    <label><input type="checkbox" id="showGrid" checked> 坐标轴</label>
                     <label><input type="checkbox" id="showTemplate" checked> Nissl</label>
                     <label><input type="checkbox" id="showOverlay" checked> 脑区标注</label>
                     <label><input type="checkbox" id="showOutline" checked> 轮廓描边</label>
@@ -90,12 +89,6 @@
 
         <div class="section-title">脑立体定位</div>
         <div class="control-group">
-            <div class="param-info">
-                <span class="param-label">缩放</span>
-                <span id="scaleRatio">100.000%</span>
-                <span class="param-label param-label-indent">针尖</span>
-                <span class="status-highlight" id="tipCoord"></span>
-            </div>
             <label for="sliderBL">B-L Distance <span id="valBL" class="val">4.100</span></label>
             <input type="range" id="sliderBL" min="3.9" max="4.3" step="0.001" value="4.1">
             <label for="sliderYaw">Rot <span id="valYaw" class="val">0.000</span></label>
