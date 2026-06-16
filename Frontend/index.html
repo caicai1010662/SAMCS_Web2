@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SAMCS</title>
+
+    <!-- 自定义样式表 -->
+    <link rel="stylesheet" href="./css/styles.css">
+
+    <!-- PapaParse：前端 CSV 解析库，用于加载脑区字典 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+
+    <!-- Three.js 导入映射：使用 ES Module 方式加载 Three.js 及其扩展 -->
+    <script type="importmap">
+      { "imports": {
+          "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }}
+    </script>
+</head>
+
+<body>
+    <!-- ============================================================ -->
+    <!-- 左侧控制面板 - SAMCS 导航台 -->
+    <!-- ============================================================ -->
+    <div id="sidebar">
+        <!-- 探针状态面板 -->
+        <div id="status-box">
+            <div id="regionName">计算中...</div>
+            <div class="overlay-row" style="border-top: none; padding-top: 0; margin-top: 4px;">
+                <label for="modelResolution" style="font-size: 12px; color: var(--text-muted);">脑模型精度</label>
+                <select id="modelResolution">
+                    <option value="50um">50μm</option>
+                    <option value="60um">60μm</option>
+                    <option value="70um">70μm</option>
+                    <option value="80um">80μm</option>
+                    <option value="90um">90μm</option>
+                    <option value="100um" selected>100μm</option>
+                </select>
+            </div>
+            <div class="overlay-row">
+                <label style="color: var(--text-muted);">
+                    <input type="checkbox" id="showTemplate" checked> 模板
+                </label>
+            </div>
+            <div class="overlay-row">
+                <label style="color: var(--accent-blue);">
+                    <input type="checkbox" id="showOverlay" checked> 彩色覆盖
+                </label>
+                <label for="sliderAlpha">透明度 <span id="valAlpha" class="val">0.35</span></label>
+                <input type="range" id="sliderAlpha" min="0.0" max="1.0" step="0.05" value="0.35">
+            </div>
+        </div>
+
+        <!-- 第 1 区：立体定位参数 - 个体差异匹配 + 靶点坐标 + 进针姿态 -->
+        <div class="section-title">1. 立体定位参数</div>
+        <div class="control-group">
+            <div class="param-info">
+                <span class="param-label">缩放</span>
+                <span id="scaleRatio">100.0%</span>
+                <span class="param-label" style="margin-left: 12px;">针尖</span>
+                <span class="status-highlight" id="tipCoord"></span>
+            </div>
+            <label for="sliderBL">B-L Distance <span id="valBL" class="val">4.100</span></label>
+            <input type="range" id="sliderBL" min="3.9" max="4.3" step="0.001" value="4.1">
+            <label for="sliderYaw">Rot <span id="valYaw" class="val">0.0</span></label>
+            <input type="range" id="sliderYaw" min="-180" max="180" step="0.5" value="0">
+            <label for="sliderPitch">Pit <span id="valPitch" class="val">0.0</span></label>
+            <input type="range" id="sliderPitch" min="0" max="90" step="0.5" value="0">
+            <label for="sliderAP">AP <span id="valAP" class="val">-2.00</span></label>
+            <input type="range" id="sliderAP" min="-8.0" max="4.0" step="0.01" value="-2.0">
+            <label for="sliderML">ML <span id="valML" class="val">2.50</span></label>
+            <input type="range" id="sliderML" min="-5.0" max="5.0" step="0.01" value="2.5">
+            <label for="sliderDV">DV <span id="valDV" class="val">4.50</span></label>
+            <input type="range" id="sliderDV" min="0.0" max="8.0" step="0.01" value="4.5">
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- 右侧工作区 - 双面板布局 -->
+    <!-- ============================================================ -->
+    <div id="workspace">
+        <!-- 左面板：2D 冠状面 MPR 查看器（灰度底图 + 彩色脑区叠加） -->
+        <div id="pane-2d" class="glass-pane">
+            <div class="pane-header">CORONAL MPR (OVERLAY VERIFICATION)</div>
+            <div id="canvas-wrapper">
+                <div id="sliceStatus" class="slice-status">等待数据加载...</div>
+                <canvas id="sliceCanvas" width="1140" height="800"></canvas>
+            </div>
+        </div>
+
+        <!-- 右面板：3D 轨迹视图（脑模型 + 探针可视化） -->
+        <div id="pane-3d" class="glass-pane">
+            <div class="pane-header">3D TRAJECTORY VIEW</div>
+            <div id="threejs-container"></div>
+        </div>
+    </div>
+
+    <!-- 主应用脚本：Three.js 3D 引擎 + 2D Canvas 渲染 + 运动学计算 -->
+    <script type="module" src="./js/app.js"></script>
+</body>
+
+</html>

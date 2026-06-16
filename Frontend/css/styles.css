@@ -83,6 +83,22 @@ body {
     margin-bottom: 5px;
 }
 
+/* 参数面板内的信息行（缩放比例、针尖坐标） */
+.param-info {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 13px;
+}
+.param-label {
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
 /* 标签 */
 label {
     display: block;
@@ -175,6 +191,42 @@ input[type="range"]:active::-webkit-slider-thumb {
 .status-row {
     display: flex;
     justify-content: space-between;
+}
+.overlay-row {
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    padding-top: 8px;
+    margin-top: 8px;
+}
+.overlay-row label {
+    color: #ccc;
+    font-size: 13px;
+    font-weight: 500;
+}
+.overlay-row input[type="range"] {
+    margin-top: 4px;
+    margin-bottom: 0;
+}
+.overlay-row select {
+    width: 100%;
+    margin-top: 6px;
+    padding: 6px 10px;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-main);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+.overlay-row select:focus {
+    border-color: var(--accent-blue);
+}
+.overlay-row select option {
+    background: #1c1c1e;
+    color: var(--text-main);
 }
 .status-ready    { color: var(--accent-green); font-weight: 500; }
 .status-highlight { color: var(--text-main); font-weight: 600; font-family: monospace; }

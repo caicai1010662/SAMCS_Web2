@@ -11,6 +11,7 @@ from fastapi.responses import Response, FileResponse
 from fastapi.staticfiles import StaticFiles
 import uvicorn
 import os
+import socket
 
 # ---------------------------------------------------------------------------
 # FastAPI 应用初始化
@@ -71,7 +72,7 @@ def serve_frontend():
     根路径：返回前端主页面 index_3d.html
     解决了直接双击打开 HTML 导致 ES Module 加载失败的问题
     """
-    return FileResponse(os.path.join(FRONTEND_DIR, "index_3d.html"))
+    return FileResponse(os.path.join(FRONTEND_DIR, "index.html"))
 
 
 @app.get("/get_voxel")
@@ -116,7 +117,78 @@ def get_annotation_slice(ap: int):
 
 
 # ---------------------------------------------------------------------------
-# 启动入口：本地开发模式，监听 127.0.0.1:8000
+# 端口安全启动：自动检测并释放被占用的端口，防止启动冲突
 # ---------------------------------------------------------------------------
+def _ensure_port_free(host: str, port: int):
+    """
+    确保目标端口可用。
+    如果端口已被占用，自动查找并终止占用进程（Windows / Linux / macOS 通用）。
+    如果无法释放端口，打印明确的处理指南。
+    """
+    import subprocess
+    import platform
+    import time
+
+    # 先用 socket 快速探测端口是否空闲
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.settimeout(1)
+    port_in_use = sock.connect_ex((host, port)) == 0
+    sock.close()
+
+    if not port_in_use:
+        return  # 端口空闲，无需处理
+
+    print(f"\n>>> ⚠ 端口 {port} 已被占用，尝试自动释放...")
+
+    try:
+        system = platform.system()
+        if system == "Windows":
+            # Windows：通过 netstat 找到占用端口的 PID，然后 taskkill
+            result = subprocess.run(
+                ["netstat", "-ano"], capture_output=True, text=True, timeout=10
+            )
+            for line in result.stdout.splitlines():
+                if f"{host}:{port}" in line or f"127.0.0.1:{port}" in line or f"0.0.0.0:{port}" in line:
+                    parts = line.strip().split()
+                    pid = parts[-1]
+                    if pid.isdigit():
+                        subprocess.run(["taskkill", "/PID", pid, "/F"], capture_output=True, timeout=10)
+                        print(f">>> ✓ 已终止占用端口 {port} 的进程 (PID: {pid})")
+                        time.sleep(1)
+                        return
+        else:
+            # Linux / macOS：通过 lsof 找到 PID，然后 kill
+            result = subprocess.run(
+                ["lsof", "-ti", f"tcp:{port}"], capture_output=True, text=True, timeout=10
+            )
+            pid = result.stdout.strip()
+            if pid:
+                subprocess.run(["kill", "-9", pid], capture_output=True, timeout=10)
+                print(f">>> ✓ 已终止占用端口 {port} 的进程 (PID: {pid})")
+                time.sleep(1)
+                return
+
+        print(f">>> ✗ 未能自动释放端口 {port}")
+    except Exception as e:
+        print(f">>> ✗ 自动释放失败: {e}")
+
+    print(f">>> 请手动执行以下命令后重试：")
+    print(f">>>   Windows: netstat -ano | findstr :{port}  →  taskkill /PID <PID> /F")
+    print(f">>>   Mac/Linux: lsof -ti tcp:{port} | xargs kill -9")
+
+
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=8000)
+    HOST = "127.0.0.1"
+    PORT = 8000
+
+    _ensure_port_free(HOST, PORT)
+
+    try:
+        uvicorn.run(app, host=HOST, port=PORT)
+    except Exception as e:
+        error_msg = str(e)
+        if "10048" in error_msg or "address already in use" in error_msg.lower():
+            print(f"\n>>> ❌ 端口 {PORT} 仍然被占用，自动释放未成功。")
+            print(f">>> 请手动关闭占用程序后重试。")
+        else:
+            raise

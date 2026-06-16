@@ -1,117 +1,148 @@
 # =====================================================================
-# 第一部分：引入必备的工具包
+# make_3d_model.py — 多精度脑模型批量导出工具（Bregma mm 坐标烘焙版）
+#
+# 从 Allen CCF v3 标注矩阵提取大脑 3D 表面网格，
+# 直接在 Python 端将坐标从 CCF 体素空间转换到 Bregma 毫米空间，
+# 写入 .obj 文件。前端不再需要 ccfToBregma 矩阵变换。
+#
+# 输出：50μm / 60μm / 70μm / 80μm / 90μm / 100μm 六档
 # =====================================================================
-import numpy as np  
-# 导入 numpy 并简称为 np。
 
-from skimage.measure import marching_cubes  
-# 从 skimage (scikit-image 图像处理库) 中只提取 marching_cubes 算法。
-# Marching Cubes (移动立方体) 是计算机图形学中大名鼎鼎的算法，它的唯一工作就是从 3D 像素块中“抠”出平滑的 3D 表面网格。
+import numpy as np
+from skimage.measure import marching_cubes
+import os
+import time
+import sys
+import math
 
-import os  
-# 导入 os (操作系统接口) 库。
+# =====================================================================
+# Allen CCF v3 → Bregma 坐标变换参数
+# 与前端 getTransformMatrices() 完全一致，标准 B-L = 4.1mm
+# =====================================================================
+
+# Bregma 点在 CCF 体素空间中的坐标 (10μm 分辨率)
+BREGMA_CCF = np.array([520.0, 44.0, 570.5])
+
+# 各向异性缩放系数（含坐标轴翻转）→ 体素 → mm
+SCALE = np.array([-1.031 / 100,   # X: AP, 取反
+                  -0.885 / 100,   # Y: DV, 取反
+                   0.952 / 100])  # Z: ML
+
+# Z 轴偏转角（解剖学偏转）
+THETA = math.radians(5)
+COS_T = math.cos(THETA)
+SIN_T = math.sin(THETA)
+
+
+def ccf_to_bregma(verts):
+    """
+    将顶点从 CCF 体素坐标批量转换为 Bregma 毫米坐标。
+
+    变换链：平移(Bregma原点) → 各向异性缩放 → Z轴旋转5°
+    与前端 getTransformMatrices() 数学上完全等价。
+    """
+    # Step 1: 平移到 Bregma 原点
+    t = verts - BREGMA_CCF
+
+    # Step 2: 各向异性缩放
+    s = t * SCALE
+
+    # Step 3: Z 轴旋转 5°
+    rx = s[:, 0] * COS_T - s[:, 1] * SIN_T
+    ry = s[:, 0] * SIN_T + s[:, 1] * COS_T
+    rz = s[:, 2]
+
+    return np.column_stack([rx, ry, rz])
 
 
 # =====================================================================
-# 第二部分：精准定位文件路径
+# 精度档位定义（仅 50μm - 100μm）
+# =====================================================================
+RESOLUTIONS = [
+    (5,  "50um"),
+    (6,  "60um"),
+    (7,  "70um"),
+    (8,  "80um"),
+    (9,  "90um"),
+    (10, "100um"),
+]
+
+# =====================================================================
+# 路径解析
 # =====================================================================
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# 1. __file__ 代表当前这个 python 脚本自己。
-# 2. abspath(__file__) 拿到这个脚本的绝对路径 (例如 D:\SAMCS\Backend\make_3d_model.py)。
-# 3. 第一个 dirname 把文件名去掉，拿到 Backend 文件夹的路径。
-# 4. 第二个 dirname 再往上一级，拿到了整个项目的根目录 (SAMCS_Project)。
-
 DATA_DIR = os.path.join(BASE_DIR, "Data")
-# 使用 os.path.join 把根目录和 "Data" 拼接起来，精准找到存放数据的 Data 文件夹。
-
 ANNOTATION_PATH = os.path.join(DATA_DIR, "annotation_volume_10um_by_index.npy")
-# 拼接出 2.24GB 脑区标签文件的完整绝对路径。
 
-OBJ_PATH = os.path.join(DATA_DIR, "brain.obj")
-# 拼接出等下要生成的 3D 模型文件的保存路径。
+if not os.path.exists(ANNOTATION_PATH):
+    print(f">>> 错误：找不到标注文件 {ANNOTATION_PATH}")
+    sys.exit(1)
 
 # =====================================================================
-# 第三部分：加载数据 (零内存消耗)
+# 内存映射加载
 # =====================================================================
-print("1. 正在加载脑图谱数据...")
+print("=" * 60)
+print(">>> SAMCS 多精度脑模型批量生成（Bregma mm 坐标）")
+print(f">>> 数据源: {ANNOTATION_PATH}")
+print("=" * 60)
+
 av = np.load(ANNOTATION_PATH, mmap_mode='r')
-# np.load 用来读取 .npy 文件。
-# 【绝对核心】：mmap_mode='r' (Memory-mapped read-only)。
-# 它告诉电脑：“不要把这 2.24GB 的数据读进运行内存，就让它呆在硬盘上，我需要哪个坐标，你直接去硬盘那个位置找给我看”。
+print(f">>> 图谱维度: {av.shape}  (AP × DV × ML)")
 
 # =====================================================================
-# 第四部分：数据预处理 (降采样与提纯)
+# 逐档位生成
 # =====================================================================
-print("2. 正在进行降采样与类型转换...")
+total_start = time.time()
 
-step = 10
-# 【高能预警】：把 step 改成了 1（之前是 10）。
-# step=1 意味着不进行任何降采样，完全使用 10微米 的最高精度。
-# 这将生成一个极其庞大且精密的 3D 模型（包含上千万甚至上亿个三角面片），文件高达600MB。
-# 如果你的电脑内存或显卡较弱，这一步极其容易导致程序崩溃（Out of Memory）。如果报错，请乖乖改回 step=10。
+for step, label in RESOLUTIONS:
+    obj_path = os.path.join(DATA_DIR, f"brain_{label}.obj")
+    t0 = time.time()
 
-# mask = (av[::step, ::step, ::step] > 1).astype(np.uint8) 拆解说明：
-# 1. av[::step, ::step, ::step]：这是切片语法。意思是在 X、Y、Z 三个维度上，每隔 step 个像素抽一个点。
-# 2. > 1：在艾伦图谱中，0和1通常是背景或无效区域。这一步是把矩阵变成 True/False 的判断题：大于1的地方是真脑子(True)，否则是空气(False)。
-# 3. .astype(np.uint8)：把 True/False 强制转换成数字 1 和 0。因为后续的 3D 算法处理数字比处理布尔值更稳定。
-mask = (av[::step, ::step, ::step] > 1).astype(np.uint8)
+    print(f"\n{'─' * 40}")
+    print(f">>> [{label}] 等效分辨率 {step * 10}μm  |  降采样步长 step={step}")
 
-# 这是一个安全检查机制。如果提取完发现最大值是 0（全是空气，没有脑子），就说明数据读错了，直接退出程序。
-if np.max(mask) == 0:
-    print("错误：读取到的数据全为空(0)")
-    exit()
+    # ---- 降采样 + 二值化 ----
+    mask = (av[::step, ::step, ::step] > 1).astype(np.uint8)
+    if np.max(mask) == 0:
+        print(f">>> [{label}] 错误：mask 为空，跳过")
+        continue
 
+    # ---- 包裹边界 ----
+    mask_padded = np.pad(mask, pad_width=1, mode='constant', constant_values=0)
 
-# =====================================================================
-# 第五部分：包裹边界
-# =====================================================================
-print("3. 正在给三维空间包裹背景边界...")
-mask_padded = np.pad(mask, pad_width=1, mode='constant', constant_values=0)
-# np.pad 是填充函数。
-# 为什么要做这一步？想象一下，如果小鼠脑子的边缘紧贴着 3D 矩阵的最外围墙壁，算法在寻找边缘时就会“碰壁”报错。
-# pad_width=1 表示在矩阵的上下左右前后，全部额外包裹一层厚度为 1 的“空气”（constant_values=0）。
-# 这样大脑就完全悬浮在了一个更大的矩阵中央，确保能提取出一个绝对闭合的 3D 外壳。
+    # ---- Marching Cubes 提取表面（体素坐标）----
+    print(f">>> [{label}] 正在计算表面网格...")
+    verts_voxel, faces, normals, values = marching_cubes(mask_padded, level=0.5)
 
+    # ---- 坐标还原：去包裹偏移，乘回步长 → CCF 体素坐标 ----
+    verts_voxel = (verts_voxel - 1) * step
 
-# =====================================================================
-# 第六部分：核心算法：提取 3D 网格
-# =====================================================================
-print("4. 正在计算真实 3D 轮廓...")
-verts, faces, normals, values = marching_cubes(mask_padded, level=0.5)
-# marching_cubes 算法开始发力。
-# level=0.5 是等值面的阈值。因为我们的实体是 1，空气是 0，那么大脑的“表皮”就存在于 0 和 1 的交界处，也就是 0.5。
-# 算法跑完会返回四个东西，我们主要用前两个：
-# 1. verts (Vertices): 所有的顶点 3D 坐标。
-# 2. faces: 所有的三角面片（规定了哪三个顶点连在一起组成一个三角形）。
+    # ---- ★ 烘焙：CCF 体素坐标 → Bregma 毫米坐标 ----
+    print(f">>> [{label}] 正在烘焙 Bregma 坐标...")
+    verts_bregma = ccf_to_bregma(verts_voxel)
 
+    # ---- 写入 .obj 文件（顶点已是 Bregma mm）----
+    with open(obj_path, 'w') as f:
+        # 文件头标注坐标系
+        f.write("# SAMCS brain model — Bregma mm coordinates\n")
+        f.write(f"# Resolution: {step * 10}um  |  Vertices: {len(verts_bregma)}  |  Faces: {len(faces)}\n")
+        f.write("# Coordinate system: X=AP(mm) Y=-DV(mm) Z=ML(mm)\n\n")
+        for v in verts_bregma:
+            f.write(f"v {v[0]:.4f} {v[1]:.4f} {v[2]:.4f}\n")
+        for face in faces:
+            f.write(f"f {face[0]+1} {face[1]+1} {face[2]+1}\n")
 
-# =====================================================================
-# 第七部分：坐标还原 (把缩小和偏移的模型拉回原样)
-# =====================================================================
-verts = (verts - 1) * step
-# 1. (verts - 1)：因为我们在第五步额外包裹了一层厚度为 1 的空气，导致所有坐标都向右下角偏移了 1，现在要减去 1 纠正回来。
-# 2. * step：如果你设置了 step=10，抠出来的模型其实是缩小了 10 倍的。现在要乘回 step，把它放大回图谱真实的物理尺寸。
-
+    file_size_mb = os.path.getsize(obj_path) / (1024 * 1024)
+    elapsed = time.time() - t0
+    print(f">>> [{label}] OK 顶点: {len(verts_bregma):,}  面: {len(faces):,}  "
+          f"文件: {file_size_mb:.1f}MB  耗时: {elapsed:.1f}s")
 
 # =====================================================================
-# 第八部分：写入标准的 .obj 3D 文件
+# 汇总
 # =====================================================================
-print(f"5. 计算完成！顶点数: {len(verts)}, 面数: {len(faces)}")
-print("6. 正在生成 3D 模型文件 (brain.obj)...")
-
-# 打开刚才设置好的 OBJ_PATH，'w' 代表 Write（写入模式）。
-with open(OBJ_PATH, 'w') as f:
-    
-    # 写入所有的顶点 (Vertices)
-    for v in verts:
-        # OBJ 格式规定，每一行如果是顶点，必须以字母 'v' 开头，后面跟着 X Y Z 坐标。
-        f.write(f"v {v[0]} {v[1]} {v[2]}\n")
-        
-    # 写入所有的三角面片 (Faces)
-    for face in faces:
-        # OBJ 格式规定，每一行如果是面，必须以字母 'f' 开头。
-        # 【极其关键】：Python 里的数组索引是从 0 开始的，但 OBJ 3D 模型的索引是从 1 开始的！
-        # 所以必须把面片里记录的顶点序号全部 + 1，否则 3D 软件读取时会报错崩溃。
-        f.write(f"f {face[0]+1} {face[1]+1} {face[2]+1}\n")
-
-print(" 3D 小鼠大脑模型生成！")
+total_elapsed = time.time() - total_start
+print(f"\n{'=' * 60}")
+print(f">>> 全部完成！共生成 {len(RESOLUTIONS)} 个模型，总耗时 {total_elapsed:.1f}s")
+print(f">>> 输出目录: {DATA_DIR}")
+print(f">>> 坐标体系: Bregma mm (X=AP, Y=-DV, Z=ML)")
+print(f"{'=' * 60}")

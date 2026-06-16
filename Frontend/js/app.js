@@ -20,7 +20,9 @@ let currentSliceData = null;           // 当前 AP 位置的灰度切片数据 
 let currentAnnotationData = null;      // 当前 AP 位置的标注切片数据 (Uint32Array/Uint16Array/Uint8Array)
 let lastVoxelAP = -1;                  // 上一次请求的 AP 坐标，用于减少不必要的网络请求
 let brainMesh = null;                  // Three.js 中大脑 3D 模型的引用
+let lastVoxelML = -1, lastVoxelDV = -1;  // 当前探针在 CCF 中的 ML/DV 体素坐标（替代 DOM 查询）
 
+let showTemplate = true;                 // 是否显示灰度模板底图
 let showOverlay = true;                // 是否显示彩色脑区覆盖层
 let overlayAlpha = 0.35;               // 覆盖层透明度 (0=完全透明, 1=完全不透明)
 
@@ -90,15 +92,13 @@ function getTransformMatrices(bl_distance) {
  * 这是因为 annotation 矩阵中存储的标签值对应的是排列序号而非原始 id
  */
 async function autoLoadDictionary() {
-    const statusEl = document.getElementById('dictStatus');
     try {
         const response = await fetch('/models/structure_tree_safe_2017.csv');
         Papa.parse(await response.text(), {
-            header: true,          // 首行为列名
+            header: true,
             skipEmptyLines: true,
             complete: function(results) {
                 results.data.forEach((row, index) => {
-                    // 解析十六进制颜色码 → RGB 数组
                     if (row.color_hex_triplet) {
                         row.rgb = [
                             parseInt(row.color_hex_triplet.substring(0, 2), 16) || 0,
@@ -106,18 +106,14 @@ async function autoLoadDictionary() {
                             parseInt(row.color_hex_triplet.substring(4, 6), 16) || 0
                         ];
                     }
-                    // 关键：用 CSV 物理行号 index 作为键，与 annotation 体素值一一对应
                     brainDict[index] = row;
                 });
-                statusEl.innerText = "解剖字典与坐标系已就绪";
-                statusEl.className = "dict-status dict-success";
-                document.getElementById('sliceStatus').innerText = "字典就绪，正在请求切片数据...";
-                updateKinematics();   // 字典就绪后立即刷新一次运动学
+                console.log('脑区字典加载完成，共', Object.keys(brainDict).length, '条记录');
+                updateKinematics();
             }
         });
     } catch (e) {
-        statusEl.innerText = "字典加载失败，请检查后端";
-        statusEl.className = "dict-status dict-error";
+        console.error('脑区字典加载失败:', e);
     }
 }
 autoLoadDictionary();
@@ -150,8 +146,71 @@ const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);          // 平行�
 dirLight.position.set(20, 20, 20);
 scene.add(dirLight);
 
-// 坐标轴辅助线 (红=X, 绿=Y, 蓝=Z)，长度 10mm
-scene.add(new THREE.AxesHelper(10));
+// ================================================================
+// 自定义坐标轴：黑色、双向、每 1mm 刻度标记
+// 坐标系：X=AP(前后), Y=-DV(背腹反向), Z=ML(左右)，单位 mm
+// ================================================================
+(function () {
+    const AXIS_RANGE = 10;       // 轴半长 mm，总长 20mm
+    const TICK_HALF_LEN = 0.2;  // 刻度半长 mm，全长 0.4mm
+    const AXIS_COLOR = 0x000000; // 黑色
+
+    const axesGroup = new THREE.Group();
+
+    // ---- X 轴 (AP) ----
+    let geom = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-AXIS_RANGE, 0, 0),
+        new THREE.Vector3( AXIS_RANGE, 0, 0)
+    ]);
+    axesGroup.add(new THREE.Line(geom, new THREE.LineBasicMaterial({ color: AXIS_COLOR })));
+
+    // ---- Y 轴 (-DV) ----
+    geom = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, -AXIS_RANGE, 0),
+        new THREE.Vector3(0,  AXIS_RANGE, 0)
+    ]);
+    axesGroup.add(new THREE.Line(geom, new THREE.LineBasicMaterial({ color: AXIS_COLOR })));
+
+    // ---- Z 轴 (ML) ----
+    geom = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, -AXIS_RANGE),
+        new THREE.Vector3(0, 0,  AXIS_RANGE)
+    ]);
+    axesGroup.add(new THREE.Line(geom, new THREE.LineBasicMaterial({ color: AXIS_COLOR })));
+
+    // ---- 刻度线：三条轴合并到一个 LineSegments ----
+    // 每刻度 2 顶点，顶点对构成一个短线段
+    const maxTicks = (AXIS_RANGE * 2 + 1) * 3;  // 上界，含原点
+    const tickVerts = new Float32Array(maxTicks * 2 * 3);
+    let vi = 0;
+
+    // X 轴刻度：线段沿 Y 方向
+    for (let p = -AXIS_RANGE; p <= AXIS_RANGE; p++) {
+        if (p === 0) continue;
+        tickVerts[vi++] = p; tickVerts[vi++] = -TICK_HALF_LEN; tickVerts[vi++] = 0;
+        tickVerts[vi++] = p; tickVerts[vi++] =  TICK_HALF_LEN; tickVerts[vi++] = 0;
+    }
+    // Y 轴刻度：线段沿 X 方向
+    for (let p = -AXIS_RANGE; p <= AXIS_RANGE; p++) {
+        if (p === 0) continue;
+        tickVerts[vi++] = -TICK_HALF_LEN; tickVerts[vi++] = p; tickVerts[vi++] = 0;
+        tickVerts[vi++] =  TICK_HALF_LEN; tickVerts[vi++] = p; tickVerts[vi++] = 0;
+    }
+    // Z 轴刻度：线段沿 X 方向
+    for (let p = -AXIS_RANGE; p <= AXIS_RANGE; p++) {
+        if (p === 0) continue;
+        tickVerts[vi++] = -TICK_HALF_LEN; tickVerts[vi++] = 0; tickVerts[vi++] = p;
+        tickVerts[vi++] =  TICK_HALF_LEN; tickVerts[vi++] = 0; tickVerts[vi++] = p;
+    }
+
+    // 裁剪实际使用的长度
+    const trimmed = new Float32Array(tickVerts.buffer, 0, vi);
+    const tickGeom = new THREE.BufferGeometry();
+    tickGeom.setAttribute('position', new THREE.BufferAttribute(trimmed, 3));
+    axesGroup.add(new THREE.LineSegments(tickGeom, new THREE.LineBasicMaterial({ color: AXIS_COLOR })));
+
+    scene.add(axesGroup);
+})();
 
 // =============================================================================
 // 大脑 3D 模型加载 - OBJ 格式
@@ -161,31 +220,47 @@ scene.add(new THREE.AxesHelper(10));
  * 从后端静态文件服务加载大脑 .obj 模型
  * 模型由 make_3d_model.py 使用 Marching Cubes 算法从 annotation 矩阵生成
  */
-new OBJLoader().load('/models/brain.obj', function (object) {
-    // 半透明材质：浅蓝色，透明度 0.15，双面渲染，禁用深度写入
-    const material = new THREE.MeshStandardMaterial({
-        color: 0x4fc3f7,
-        transparent: true,
-        opacity: 0.1,
-        depthWrite: false,          // 半透明物体禁用深度写入，避免遮挡排序问题
-        side: THREE.DoubleSide       // 双面渲染，防止从内部看模型消失
+/**
+ * 加载指定精度的脑模型 OBJ 文件
+ * 切换精度时先移除旧模型，再加载新模型
+ */
+function loadBrainModel(resolution) {
+    new OBJLoader().load(`/models/brain_${resolution}.obj`, function (object) {
+        if (brainMesh) scene.remove(brainMesh);
+        const material = new THREE.MeshStandardMaterial({
+            color: 0x4fc3f7,
+            transparent: true,
+            opacity: 0.1,
+            depthWrite: false,
+            side: THREE.DoubleSide
+        });
+        object.traverse(child => { if (child.isMesh) child.material = material; });
+        brainMesh = object;
+        brainMesh.position.set(0, 0, 0);
+        applyBrainScale();
+        scene.add(brainMesh);
     });
-    object.traverse(child => { if (child.isMesh) child.material = material; });
-    brainMesh = object;
-    applyBrainTransform();           // 加载完成后立即应用 CCF→Bregma 变换
-    scene.add(brainMesh);
+}
+
+// 默认加载 100μm 模型
+loadBrainModel('100um');
+
+// 精度选择器事件
+document.getElementById('modelResolution').addEventListener('change', (e) => {
+    loadBrainModel(e.target.value);
 });
 
 /**
- * 将大脑模型按当前 B-L 距离缩放因子应用 CCF→Bregma 坐标变换
+ * 按当前 B-L 距离均匀缩放大脑模型。
+ * 模型坐标已在 Python 端烘焙为 Bregma mm（标准 B-L=4.1mm），
+ * 前端只需对个体差异做围绕 Bregma 原点的均匀缩放。
  */
-function applyBrainTransform() {
+function applyBrainScale() {
     if (!brainMesh) return;
     const bl = parseFloat(document.getElementById('sliderBL').value);
-    const { ccfToBregma } = getTransformMatrices(bl);
-    brainMesh.matrixAutoUpdate = false;       // 禁用自动更新，手动设置变换矩阵
-    brainMesh.matrix.copy(ccfToBregma);
-    document.getElementById('scaleRatio').innerText = ((bl / STD_BL_DIST) * 100).toFixed(1) + '%';
+    const scaleFactor = bl / STD_BL_DIST;
+    brainMesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
+    document.getElementById('scaleRatio').innerText = (scaleFactor * 100).toFixed(1) + '%';
 }
 
 // =============================================================================
@@ -233,16 +308,22 @@ animate();
  */
 ['sliderBL', 'sliderAP', 'sliderML', 'sliderDV', 'sliderPitch', 'sliderYaw'].forEach(id => {
     document.getElementById(id).addEventListener('input', (e) => {
-        // 将滑块 id 中的 'slider' 替换为 'val'，找到对应的数值显示 span
         const valId = id.replace('slider', 'val');
         if (document.getElementById(valId)) {
-            document.getElementById(valId).innerText = parseFloat(e.target.value).toFixed(2);
+            const digits = (id === 'sliderBL') ? 3 : 2;
+            document.getElementById(valId).innerText = parseFloat(e.target.value).toFixed(digits);
         }
         updateKinematics();
     });
 });
 
-// 图层覆盖开关
+// 模板开关
+document.getElementById('showTemplate').addEventListener('change', (e) => {
+    showTemplate = e.target.checked;
+    draw2DFromCurrentCoords();
+});
+
+// 彩色覆盖开关
 document.getElementById('showOverlay').addEventListener('change', (e) => {
     showOverlay = e.target.checked;
     draw2DFromCurrentCoords();
@@ -259,72 +340,8 @@ document.getElementById('sliderAlpha').addEventListener('input', (e) => {
  * 根据当前体素坐标重绘 2D 切片
  */
 function draw2DFromCurrentCoords() {
-    const text = document.getElementById('voxelCoord').innerText;
-    if (text === "-") return;
-    const parts = text.split(', ');
-    draw2DCanvas(parseInt(parts[2]), parseInt(parts[1]));
-}
-
-// =============================================================================
-// 轨迹步进控制器 - 弹簧摇杆逻辑
-//
-// 用法：用户拖动滑块改变探针沿进针方向的位移
-// 松开鼠标后滑块自动回弹到中心（0 位置），实现类似操纵杆的手感
-// =============================================================================
-
-let lastTrajectoryVal = 0;
-const sliderTrajectory = document.getElementById('sliderTrajectory');
-
-sliderTrajectory.addEventListener('input', (e) => {
-    const currentVal = parseFloat(e.target.value);
-    const diff = currentVal - lastTrajectoryVal;       // 计算增量
-    stepProbe(diff);                                    // 沿进针方向步进
-    lastTrajectoryVal = currentVal;
-});
-
-// 鼠标松开后自动回弹归零
-sliderTrajectory.addEventListener('change', (e) => {
-    e.target.value = 0;
-    lastTrajectoryVal = 0;
-});
-
-/**
- * 沿当前进针方向移动探针
- *
- * 进针方向 = (0, -1, 0) 绕 Z 轴旋转 pitch 度，再绕 Y 轴旋转 yaw 度
- * 即：默认朝 DV 负方向（从背侧向腹侧），然后根据角度偏转
- *
- * @param {number} distanceMm - 沿进针方向移动的距离 (mm)，正=进针，负=退针
- */
-function stepProbe(distanceMm) {
-    const pitch = parseFloat(document.getElementById('sliderPitch').value);
-    const yaw = parseFloat(document.getElementById('sliderYaw').value);
-
-    // 计算进针方向向量
-    const direction = new THREE.Vector3(0, -1, 0);                         // 默认朝下 (DV-)
-    direction.applyAxisAngle(new THREE.Vector3(0, 0, 1), THREE.MathUtils.degToRad(pitch));  // 俯仰旋转
-    direction.applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(yaw));    // 方位旋转
-
-    // 读取当前靶点坐标
-    let ap = parseFloat(document.getElementById('sliderAP').value);
-    let ml = parseFloat(document.getElementById('sliderML').value);
-    let dv = parseFloat(document.getElementById('sliderDV').value);
-
-    // 在 Bregma 空间中：AP=x, DV=-y, ML=z
-    const currentTip = new THREE.Vector3(ap, -dv, ml);
-    currentTip.add(direction.multiplyScalar(distanceMm));
-
-    // 回写滑块值
-    document.getElementById('sliderAP').value = currentTip.x.toFixed(2);
-    document.getElementById('sliderDV').value = (-currentTip.y).toFixed(2);  // Y 取反还原为 DV
-    document.getElementById('sliderML').value = currentTip.z.toFixed(2);
-
-    // 同步文字显示
-    document.getElementById('valAP').innerText = currentTip.x.toFixed(2);
-    document.getElementById('valDV').innerText = (-currentTip.y).toFixed(2);
-    document.getElementById('valML').innerText = currentTip.z.toFixed(2);
-
-    updateKinematics();
+    if (lastVoxelML < 0 || lastVoxelDV < 0) return;
+    draw2DCanvas(lastVoxelML, lastVoxelDV);
 }
 
 // =============================================================================
@@ -350,18 +367,17 @@ async function updateKinematics() {
     const pitch = parseFloat(document.getElementById('sliderPitch').value);
     const yaw = parseFloat(document.getElementById('sliderYaw').value);
 
-    // ---- Step 2: 更新大脑 3D 模型的缩放 ----
-    applyBrainTransform();
+    // ---- Step 2: 更新大脑 3D 模型的个体差异缩放 ----
+    applyBrainScale();
 
     // ---- Step 3: 探针尖位置（Bregma 空间：AP=x, ML=z, DV=-y）----
     const tipPoint = new THREE.Vector3(ap, -dv, ml);
 
-    // ---- Step 4: 计算进针方向与进针点 ----
+    // ---- Step 4: 计算进针方向 ----
     // 默认方向朝 DV 负方向，经 pitch(绕Z) + yaw(绕Y) 旋转
     const direction = new THREE.Vector3(0, -1, 0);
     direction.applyAxisAngle(new THREE.Vector3(0, 0, 1), THREE.MathUtils.degToRad(pitch));
     direction.applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(yaw));
-    const entryPoint = tipPoint.clone().add(direction.clone().multiplyScalar(-10));  // 沿反方向回溯 10mm
 
     // ---- Step 5: 更新探针 3D 模型的位置和姿态 ----
     probeGroup.position.copy(tipPoint);
@@ -370,7 +386,6 @@ async function updateKinematics() {
 
     // ---- Step 6: 更新 UI 遥测数据 ----
     document.getElementById('tipCoord').innerText = `[${ap.toFixed(2)}, ${ml.toFixed(2)}, ${dv.toFixed(2)}]`;
-    document.getElementById('entryCoord').innerText = `[${entryPoint.x.toFixed(2)}, ${entryPoint.z.toFixed(2)}, ${(-entryPoint.y).toFixed(2)}]`;
 
     // ---- Step 7: Bregma → CCF 体素坐标反算 ----
     const { bregmaToCcf } = getTransformMatrices(bl);
@@ -380,7 +395,7 @@ async function updateKinematics() {
     const vDV = Math.round(tipVoxel.y);
     const vML = Math.round(tipVoxel.z);
 
-    document.getElementById('voxelCoord').innerText = `${vAP}, ${vDV}, ${vML}`;
+    lastVoxelML = vML; lastVoxelDV = vDV;
     const nameDisp = document.getElementById('regionName');
 
     // 越界检查：CCF 矩阵维度为 1320×800×1140
@@ -431,12 +446,10 @@ async function updateKinematics() {
             const data = await response.json();
 
             const queryIndex = data.region_id;
-            document.getElementById('regionId').innerText = queryIndex;
-
             const info = brainDict[queryIndex];
 
             if (info) {
-                nameDisp.innerText = `${info.acronym} - ${info.name}`;
+                nameDisp.innerText = info.acronym;
                 nameDisp.style.color = `#${info.color_hex_triplet}`;
             } else {
                 nameDisp.innerText = "背景区域 / 未标注";
@@ -470,22 +483,32 @@ function draw2DCanvas(vML, vDV) {
     const imgData = ctx2d.createImageData(1140, 800);
 
     for (let i = 0; i < currentSliceData.length; i++) {
-        // 灰度值：原始强度 × 0.15（降低亮度以获得更好的对比度）
-        let gray = currentSliceData[i] * 0.15;
-        if (gray > 255) gray = 255;
+        let r = 0, g = 0, b = 0;
 
-        let r = gray, g = gray, b = gray;
+        // 灰度模板底图
+        if (showTemplate) {
+            let gray = currentSliceData[i] * 0.15;
+            if (gray > 255) gray = 255;
+            r = gray; g = gray; b = gray;
+        }
 
-        // 彩色脑区覆盖：将灰度值与脑区 RGB 颜色按透明度混合
+        // 彩色脑区覆盖：在底图上叠加
         if (showOverlay && currentAnnotationData) {
             const regionIndex = currentAnnotationData[i];
-            if (regionIndex > 1) {                      // 0 和 1 是背景/无效区域，跳过
-                const info = brainDict[regionIndex];    // 用体素值直接作为字典键
+            if (regionIndex > 1) {
+                const info = brainDict[regionIndex];
                 if (info && info.rgb) {
-                    // Alpha 混合：output = gray × (1-α) + color × α
-                    r = gray * (1 - overlayAlpha) + info.rgb[0] * overlayAlpha;
-                    g = gray * (1 - overlayAlpha) + info.rgb[1] * overlayAlpha;
-                    b = gray * (1 - overlayAlpha) + info.rgb[2] * overlayAlpha;
+                    if (showTemplate) {
+                        // 有模板底图：Alpha 混合
+                        r = r * (1 - overlayAlpha) + info.rgb[0] * overlayAlpha;
+                        g = g * (1 - overlayAlpha) + info.rgb[1] * overlayAlpha;
+                        b = b * (1 - overlayAlpha) + info.rgb[2] * overlayAlpha;
+                    } else {
+                        // 无底图：纯色 × 透明度
+                        r = info.rgb[0] * overlayAlpha;
+                        g = info.rgb[1] * overlayAlpha;
+                        b = info.rgb[2] * overlayAlpha;
+                    }
                 }
             }
         }
