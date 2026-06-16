@@ -23,8 +23,7 @@ let brainMesh = null;                  // Three.js 中大脑 3D 模型的引用
 let lastVoxelML = -1, lastVoxelDV = -1;  // 当前探针在 CCF 中的 ML/DV 体素坐标（替代 DOM 查询）
 
 let showTemplate = true;                 // 是否显示灰度模板底图
-let showOverlay = true;                // 是否显示彩色脑区覆盖层
-let showOutline = false;               // 是否显示脑区边界轮廓描边
+let showOverlay = true;                // 是否显示彩色脑区覆盖层（含轮廓描边）
 let showLabels = false;                // 是否显示脑区文字标注
 let overlayAlpha = 0.750;              // 覆盖层透明度 (0=完全透明, 1=完全不透明)
 
@@ -353,12 +352,6 @@ document.getElementById('showOverlay').addEventListener('change', (e) => {
     draw2DFromCurrentCoords();
 });
 
-// 轮廓描边开关
-document.getElementById('showOutline').addEventListener('change', (e) => {
-    showOutline = e.target.checked;
-    draw2DFromCurrentCoords();
-});
-
 // 文字标注开关
 document.getElementById('showLabels').addEventListener('change', (e) => {
     showLabels = e.target.checked;
@@ -504,11 +497,10 @@ async function updateKinematics() {
  *
  * 绘制内容（按图层顺序）：
  *  1. 灰度底图（Nissl 模板，亮度×0.15）
- *  2. 彩色脑区填充（与灰度混合，透明度可调）
- *  3. 脑区边界轮廓（深色描边，图谱化线框）
- *  4. 脑区文字标注（缩写，白色描边 + 深色填充）
- *  5. 青色十字线定位（标示当前 ML/DV 坐标）
- *  6. 红色圆点标记（精确探针位置）
+ *  2. 彩色脑区填充 + 轮廓描边（四邻域边界，柔和深灰线框）
+ *  3. 脑区文字标注（像素统计真实质心 + 碰撞检测 + 面积优先排序）
+ *  4. 青色十字线定位（标示当前 ML/DV 坐标）
+ *  5. 红色圆点标记（精确探针位置）
  *
  * @param {number} vML - 当前探针的 ML 体素坐标
  * @param {number} vDV - 当前探针的 DV 体素坐标
@@ -558,70 +550,114 @@ function draw2DCanvas(vML, vDV) {
         imgData.data[idx + 3] = 255;
     }
 
-    // ---- Pass 2: 轮廓描边 — 检测脑区边界像素，覆盖为暗色线框 ----
-    if (showOutline && currentAnnotationData) {
-        for (let i = 0; i < currentAnnotationData.length; i++) {
+    // ---- Pass 2: 轮廓描边 — 四邻域边界检测，Nissl 与脑区标注均自带线框 ----
+    if ((showTemplate || showOverlay) && currentAnnotationData) {
+        const total = currentAnnotationData.length;
+        for (let i = 0; i < total; i++) {
             const ri = currentAnnotationData[i];
             if (ri <= 1) continue;
 
             const col = i % W;
-            let isBoundary = false;
-            // 右侧邻域
-            if (col + 1 < W && currentAnnotationData[i + 1] !== ri) isBoundary = true;
-            // 下方邻域
-            const btm = i + W;
-            if (btm < currentAnnotationData.length && currentAnnotationData[btm] !== ri) isBoundary = true;
+            const left  = col > 0       && currentAnnotationData[i - 1] !== ri;
+            const right = col + 1 < W   && currentAnnotationData[i + 1] !== ri;
+            const up    = i - W >= 0    && currentAnnotationData[i - W] !== ri;
+            const down  = i + W < total && currentAnnotationData[i + W] !== ri;
 
-            if (isBoundary) {
+            if (left || right || up || down) {
                 const idx = i * 4;
-                imgData.data[idx] = 35;
-                imgData.data[idx + 1] = 35;
-                imgData.data[idx + 2] = 35;
-                // Alpha 保持 255
+                imgData.data[idx]     = 45;
+                imgData.data[idx + 1] = 45;
+                imgData.data[idx + 2] = 45;
             }
         }
     }
 
     ctx2d.putImageData(imgData, 0, 0);
 
-    // ---- Pass 3: 文字标注 — 网格采样脑区，在质心叠加缩写 ----
+    // ---- Pass 3: 文字标注 — 像素统计质心 + 碰撞检测 + 面积优先 ----
     if (showLabels && currentAnnotationData) {
-        const GRID = 32;
-        const labelMap = {};   // regionIndex → { sumX, sumY, count, acronym }
+        const MIN_AREA = 500;           // 最小像素面积（太小不标注）
+        const FONT_SIZE = 10;           // px
+        const STROKE_W = 2;             // 描边宽度
 
-        for (let y = GRID >> 1; y < H; y += GRID) {
-            for (let x = GRID >> 1; x < W; x += GRID) {
-                const i = y * W + x;
-                const ri = currentAnnotationData[i];
-                if (ri <= 1) continue;
+        // Step A: 遍历全图，统计每个脑区的真实面积、质心、边界框
+        const stats = {};   // ri → { area, sumX, sumY, minX, maxX, minY, maxY }
+        const total = currentAnnotationData.length;
+        for (let i = 0; i < total; i++) {
+            const ri = currentAnnotationData[i];
+            if (ri <= 1) continue;
 
-                if (!labelMap[ri]) {
-                    const info = brainDict[ri];
-                    labelMap[ri] = { sumX: 0, sumY: 0, count: 0,
-                                     acronym: info ? info.acronym : '' };
-                }
-                labelMap[ri].sumX += x;
-                labelMap[ri].sumY += y;
-                labelMap[ri].count++;
+            const x = i % W;
+            const y = (i / W) | 0;
+
+            let s = stats[ri];
+            if (!s) {
+                s = stats[ri] = { area: 0, sumX: 0, sumY: 0,
+                                  minX: W, maxX: 0, minY: H, maxY: 0 };
             }
+            s.area++;
+            s.sumX += x;
+            s.sumY += y;
+            if (x < s.minX) s.minX = x;
+            if (x > s.maxX) s.maxX = x;
+            if (y < s.minY) s.minY = y;
+            if (y > s.maxY) s.maxY = y;
         }
 
-        ctx2d.font = 'bold 9px "Segoe UI", sans-serif';
+        // Step B: 过滤 + 按面积降序排序（大脑区优先放置）
+        const candidates = [];
+        for (const [ri, s] of Object.entries(stats)) {
+            if (s.area < MIN_AREA) continue;
+            const info = brainDict[ri];
+            if (!info || !info.acronym || info.acronym.length === 0) continue;
+            const bw = s.maxX - s.minX;
+            const bh = s.maxY - s.minY;
+            if (bw < 8 || bh < 8) continue;   // bbox 太小，文字放不下
+            candidates.push({
+                cx: s.sumX / s.area,
+                cy: s.sumY / s.area,
+                area: s.area,
+                acronym: info.acronym,
+                bw, bh
+            });
+        }
+        candidates.sort((a, b) => b.area - a.area);
+
+        // Step C: 准备绘制
+        ctx2d.font = `bold ${FONT_SIZE}px "Segoe UI", -apple-system, sans-serif`;
         ctx2d.textAlign = 'center';
         ctx2d.textBaseline = 'middle';
 
-        for (const [, data] of Object.entries(labelMap)) {
-            if (data.count < 4 || data.acronym.length === 0) continue;
-            const cx = data.sumX / data.count;
-            const cy = data.sumY / data.count;
+        const placed = [];   // 已放置标签的包围盒 [{ x1, y1, x2, y2 }]
+        const PAD = 4;       // 包围盒额外边距
 
-            // 白色描边确保文字在任何背景上都可读
+        for (const c of candidates) {
+            const tw = ctx2d.measureText(c.acronym).width;
+            const th = FONT_SIZE;
+            const x1 = c.cx - tw / 2 - PAD;
+            const y1 = c.cy - th / 2 - PAD;
+            const x2 = c.cx + tw / 2 + PAD;
+            const y2 = c.cy + th / 2 + PAD;
+
+            // 碰撞检测：与已放置标签的包围盒逐一比对
+            let overlap = false;
+            for (const p of placed) {
+                if (x1 < p.x2 && x2 > p.x1 && y1 < p.y2 && y2 > p.y1) {
+                    overlap = true;
+                    break;
+                }
+            }
+            if (overlap) continue;
+
+            placed.push({ x1, y1, x2, y2 });
+
+            // 白色描边
             ctx2d.strokeStyle = '#ffffff';
-            ctx2d.lineWidth = 3;
-            ctx2d.strokeText(data.acronym, cx, cy);
+            ctx2d.lineWidth = STROKE_W;
+            ctx2d.strokeText(c.acronym, c.cx, c.cy);
             // 深色填充
             ctx2d.fillStyle = '#1e1e1e';
-            ctx2d.fillText(data.acronym, cx, cy);
+            ctx2d.fillText(c.acronym, c.cx, c.cy);
         }
     }
 

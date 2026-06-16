@@ -45,7 +45,6 @@
             <div class="overlay-row overlay-inline">
                 <label><input type="checkbox" id="showTemplate" checked> Nissl</label>
                 <label><input type="checkbox" id="showOverlay" checked> 脑区标注</label>
-                <label><input type="checkbox" id="showOutline"> 轮廓描边</label>
                 <label><input type="checkbox" id="showLabels"> 文字标注</label>
             </div>
             <div class="overlay-row alpha-row">
@@ -85,18 +84,16 @@
     <!-- 右侧工作区 - 双面板布局 -->
     <!-- ============================================================ -->
     <div id="workspace">
-        <!-- 左面板：2D 冠状面 MPR 查看器（灰度底图 + 彩色脑区叠加） -->
+        <!-- 2D 冠状面切片 -->
         <div id="pane-2d" class="glass-pane">
-            <div class="pane-header">CORONAL MPR (OVERLAY VERIFICATION)</div>
             <div id="canvas-wrapper">
                 <div id="sliceStatus" class="slice-status">等待数据加载...</div>
                 <canvas id="sliceCanvas" width="1140" height="800"></canvas>
             </div>
         </div>
 
-        <!-- 右面板：3D 轨迹视图（脑模型 + 探针可视化） -->
+        <!-- 3D 脑模型视图 -->
         <div id="pane-3d" class="glass-pane">
-            <div class="pane-header">3D TRAJECTORY VIEW</div>
             <div id="threejs-container"></div>
         </div>
     </div>
