@@ -21,6 +21,7 @@ let currentAnnotationData = null;      // 当前 AP 位置的标注切片数据 
 let lastVoxelAP = -1;                  // 上一次请求的切片坐标，用于减少不必要的网络请求
 let currentPlane = 'coronal';          // 当前切面: coronal / sagittal / horizontal
 let lastSliceCoord = -1;               // 当前切面上次请求的坐标值
+let sliceRequestId = 0;                // 切片请求序号，用于忽略过期响应
 let brainMesh = null;                  // Three.js 中大脑 3D 模型的引用
 const brainCenter = new THREE.Vector3(0, -3.5, 0);  // 包围盒中心，模型加载后自动更新
 let lastVoxelML = -1, lastVoxelDV = -1;  // 当前探针在 CCF 中的 ML/DV 体素坐标（替代 DOM 查询）
@@ -453,18 +454,42 @@ async function updateKinematics() {
     }
 
     // ---- Step 7: 根据切面类型请求切片数据 ----
+    const { W, H } = getSliceGeometry(vAP, vML, vDV);
     const planeCoord = currentPlane === 'coronal' ? vAP : (currentPlane === 'sagittal' ? vML : vDV);
     if (planeCoord !== lastSliceCoord) {
-        lastSliceCoord = planeCoord;
+        const requestId = ++sliceRequestId;
         const params = new URLSearchParams({ plane: currentPlane, ap: vAP, ml: vML, dv: vDV });
         try {
             const [resGray, resAnno] = await Promise.all([
                 fetch(`/get_slice?${params}`),
                 fetch(`/get_annotation_slice?${params}`)
             ]);
-            currentSliceData = new Uint16Array(await resGray.arrayBuffer());
+
+            if (!resGray.ok || !resAnno.ok) {
+                throw new Error(`切片请求失败: gray=${resGray.status}, anno=${resAnno.status}`);
+            }
+
+            const grayBuffer = await resGray.arrayBuffer();
+            const expectedGrayBytes = W * H * Uint16Array.BYTES_PER_ELEMENT;
+            if (grayBuffer.byteLength !== expectedGrayBytes) {
+                throw new Error(`灰度切片长度错误: expected=${expectedGrayBytes}, actual=${grayBuffer.byteLength}`);
+            }
+
             const annoBuffer = await resAnno.arrayBuffer();
-            const numPixels = currentSliceData.length;
+            const numPixels = W * H;
+            const validAnnoBytes = [
+                numPixels * Uint32Array.BYTES_PER_ELEMENT,
+                numPixels * Uint16Array.BYTES_PER_ELEMENT,
+                numPixels * Uint8Array.BYTES_PER_ELEMENT
+            ];
+            if (!validAnnoBytes.includes(annoBuffer.byteLength)) {
+                throw new Error(`标注切片长度错误: actual=${annoBuffer.byteLength}`);
+            }
+
+            if (requestId !== sliceRequestId) return;
+
+            lastSliceCoord = planeCoord;
+            currentSliceData = new Uint16Array(grayBuffer);
             if (annoBuffer.byteLength === numPixels * 4)
                 currentAnnotationData = new Uint32Array(annoBuffer);
             else if (annoBuffer.byteLength === numPixels * 2)
@@ -474,6 +499,10 @@ async function updateKinematics() {
             document.getElementById('sliceStatus').innerText = "切片数据加载成功";
         } catch (e) {
             console.error("网络请求失败", e);
+            if (requestId === sliceRequestId) {
+                document.getElementById('sliceStatus').innerText = "切片数据加载失败";
+            }
+            return;
         }
     }
 
@@ -503,11 +532,11 @@ async function updateKinematics() {
 }
 
 // =============================================================================
-// 2D Canvas 渲染 - 冠状面切片绘制
+// 2D Canvas 渲染 - 三切面切片绘制
 // =============================================================================
 
 /**
- * 在 Canvas 上绘制当前冠状面切片
+ * 在 Canvas 上绘制当前切面切片
  *
  * 绘制内容（按图层顺序）：
  *  1. 灰度底图（Nissl 模板，亮度×0.15）
@@ -516,26 +545,28 @@ async function updateKinematics() {
  *  4. 青色十字线定位（标示当前 ML/DV 坐标）
  *  5. 红色圆点标记（精确探针位置）
  *
+ * @param {number} vAP - 当前探针的 AP 体素坐标
  * @param {number} vML - 当前探针的 ML 体素坐标
  * @param {number} vDV - 当前探针的 DV 体素坐标
  */
-function drawSliceForPlane(vAP, vML, vDV) {
-    if (!currentSliceData) return;
-
-    // 根据切面确定画布尺寸和十字线位置
-    let W, H, crossX, crossY;
+function getSliceGeometry(vAP, vML, vDV) {
     switch (currentPlane) {
         case 'coronal':
         default:
-            W = 1140; H = 800; crossX = vML; crossY = vDV; break;
+            return { W: 1140, H: 800, crossX: vML, crossY: vDV };
         case 'sagittal':
-            W = 1320; H = 800; crossX = vAP; crossY = vDV; break;
+            return { W: 1320, H: 800, crossX: vAP, crossY: vDV };
         case 'horizontal':
-            W = 1140; H = 1320; crossX = vML; crossY = vAP; break;
+            return { W: 1140, H: 1320, crossX: vML, crossY: vAP };
     }
+}
+
+function drawSliceForPlane(vAP, vML, vDV) {
+    if (!currentSliceData) return;
+
+    const { W, H, crossX, crossY } = getSliceGeometry(vAP, vML, vDV);
     if (canvas2d.width !== W) canvas2d.width = W;
     if (canvas2d.height !== H) canvas2d.height = H;
-    console.log(`drawSlice: plane=${currentPlane} W=${W} H=${H} dataLen=${currentSliceData.length} cross=(${crossX},${crossY})`);
     draw2DCanvas(W, H, crossX, crossY);
 }
 
@@ -576,13 +607,10 @@ function draw2DCanvas(W, H, crossX, crossY) {
             }
         }
 
-        const annVal = currentAnnotationData ? currentAnnotationData[i] : 0;
-        const isBrain = annVal > 1 || currentSliceData[i] > 10;  // 简单阈值判断是否为脑组织像素
-
         const idx = i * 4;
-        imgData.data[idx] = isBrain ? r : 255;
-        imgData.data[idx + 1] = isBrain ? g : 255;
-        imgData.data[idx + 2] = isBrain ? b : 255;
+        imgData.data[idx] = r;
+        imgData.data[idx + 1] = g;
+        imgData.data[idx + 2] = b;
         imgData.data[idx + 3] = 255;
     }
 

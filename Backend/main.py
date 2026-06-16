@@ -6,7 +6,7 @@
 
 import math
 import numpy as np
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -40,6 +40,11 @@ FRONTEND_DIR = os.path.join(BASE_DIR, "Frontend")
 ANNOTATION_PATH = os.path.join(DATA_DIR, "annotation_volume_10um_by_index.npy")
 TEMPLATE_PATH = os.path.join(DATA_DIR, "template_volume_10um.npy")
 
+AP_SIZE = 1320
+DV_SIZE = 800
+ML_SIZE = 1140
+VALID_PLANES = {"coronal", "sagittal", "horizontal"}
+
 # 将整个 Data 文件夹挂载为静态文件目录，前端可直接获取 .obj 模型和 .csv 字典
 app.mount("/models", StaticFiles(directory=DATA_DIR), name="models")
 
@@ -67,6 +72,16 @@ except Exception as e:
 # API 接口定义
 # =============================================================================
 
+def _validate_voxel_coords(ap: int, dv: int, ml: int):
+    if not (0 <= ap < AP_SIZE and 0 <= dv < DV_SIZE and 0 <= ml < ML_SIZE):
+        raise HTTPException(status_code=400, detail="坐标越界")
+
+
+def _validate_slice_request(plane: str, ap: int, ml: int, dv: int):
+    if plane not in VALID_PLANES:
+        raise HTTPException(status_code=400, detail="非法切面类型")
+    _validate_voxel_coords(ap, dv, ml)
+
 @app.get("/")
 def serve_frontend():
     """
@@ -82,11 +97,9 @@ def get_voxel(x: int, y: int, z: int):
     单点查询接口：根据 CCF 坐标 (x, y, z) 返回该体素所属的脑区 ID
     坐标系统：x=AP(前后), y=DV(深度), z=ML(左右)，对应 annotation 矩阵的 [x, y, z]
     """
-    try:
-        region_id = int(annotation_mmap[x, y, z])
-        return {"status": "success", "region_id": region_id}
-    except Exception:
-        return {"status": "error", "message": "坐标越界"}
+    _validate_voxel_coords(x, y, z)
+    region_id = int(annotation_mmap[x, y, z])
+    return {"status": "success", "region_id": region_id}
 
 
 @app.get("/get_slice")
@@ -96,16 +109,14 @@ def get_slice(plane: str = "coronal", ap: int = 0, ml: int = 0, dv: int = 0):
     plane=coronal: AP切面  plane=sagittal: ML切面  plane=horizontal: DV切面
     返回原始字节流（uint16）
     """
-    try:
-        if plane == "coronal":
-            slice_2d = template_mmap[ap, :, :]
-        elif plane == "sagittal":
-            slice_2d = template_mmap[:, :, ml].T
-        else:  # horizontal
-            slice_2d = template_mmap[:, dv, :]
-        return Response(content=slice_2d.tobytes(), media_type="application/octet-stream")
-    except Exception:
-        return Response(content=b"", status_code=500)
+    _validate_slice_request(plane, ap, ml, dv)
+    if plane == "coronal":
+        slice_2d = template_mmap[ap, :, :]
+    elif plane == "sagittal":
+        slice_2d = template_mmap[:, :, ml].T
+    else:  # horizontal
+        slice_2d = template_mmap[:, dv, :]
+    return Response(content=slice_2d.tobytes(), media_type="application/octet-stream")
 
 
 @app.get("/get_annotation_slice")
@@ -113,16 +124,14 @@ def get_annotation_slice(plane: str = "coronal", ap: int = 0, ml: int = 0, dv: i
     """
     彩色标注切面接口：根据 plane 参数返回不同切面的脑区标签矩阵
     """
-    try:
-        if plane == "coronal":
-            anno_slice = annotation_mmap[ap, :, :]
-        elif plane == "sagittal":
-            anno_slice = annotation_mmap[:, :, ml].T
-        else:  # horizontal
-            anno_slice = annotation_mmap[:, dv, :]
-        return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
-    except Exception:
-        return Response(content=b"", status_code=500)
+    _validate_slice_request(plane, ap, ml, dv)
+    if plane == "coronal":
+        anno_slice = annotation_mmap[ap, :, :]
+    elif plane == "sagittal":
+        anno_slice = annotation_mmap[:, :, ml].T
+    else:  # horizontal
+        anno_slice = annotation_mmap[:, dv, :]
+    return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
 
 
 # =============================================================================
