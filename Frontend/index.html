@@ -23,46 +23,78 @@
 
 <body>
     <!-- ============================================================ -->
-    <!-- 左侧控制面板 - SAMCS 导航台 -->
+    <!-- 左侧工作区 — 上：3D 脑模型 / 下：2D 切片 -->
+    <!-- ============================================================ -->
+    <div id="workspace">
+        <div id="pane-3d" class="glass-pane">
+            <div id="threejs-container"></div>
+            <div id="viewBtns">
+                <button data-view="default" class="active">3D</button>
+                <button data-view="coronal">冠状</button>
+                <button data-view="sagittal">矢状</button>
+                <button data-view="horizontal">水平</button>
+            </div>
+        </div>
+        <div id="pane-2d" class="glass-pane">
+            <div id="slice-row">
+                <div id="canvas-wrapper">
+                    <div id="sliceStatus" class="slice-status">等待数据加载...</div>
+                    <canvas id="sliceCanvas" width="1140" height="800"></canvas>
+                </div>
+                <div id="probeAreasPanel">
+                    <canvas id="probeAreasCanvas" width="42" height="800"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- 右侧控制面板 -->
     <!-- ============================================================ -->
     <div id="sidebar">
-        <!-- 探针状态面板 -->
+        <div class="section-title">显示设置</div>
         <div id="status-box">
-            <!-- 1. 脑模型精度 -->
-            <div class="overlay-row" style="border-top: none; padding-top: 0; margin-top: 0;">
-                <label style="font-size: 12px; color: var(--text-muted); margin-bottom: 4px;">脑模型精度</label>
+            <div class="overlay-row">
+                <span class="field-label">1. 脑模型精度</span>
                 <div class="reso-group" id="resoGroup">
-                    <button data-reso="50um">50</button>
-                    <button data-reso="60um">60</button>
-                    <button data-reso="70um">70</button>
-                    <button data-reso="80um">80</button>
-                    <button data-reso="90um">90</button>
-                    <button data-reso="100um" class="active">100</button>
+                    <button data-reso="50um">50μm</button>
+                    <button data-reso="60um">60μm</button>
+                    <button data-reso="70um">70μm</button>
+                    <button data-reso="80um">80μm</button>
+                    <button data-reso="90um">90μm</button>
+                    <button data-reso="100um" class="active">100μm</button>
                 </div>
-                <span id="modelInfo" style="font-size: 11px; color: var(--text-muted);"></span>
             </div>
-            <!-- 2. 切片 -->
-            <div class="overlay-row overlay-inline">
-                <label><input type="checkbox" id="showTemplate" checked> Nissl</label>
-                <label><input type="checkbox" id="showOverlay" checked> 脑区标注</label>
-                <label><input type="checkbox" id="showLabels"> 文字标注</label>
+            <div class="overlay-row">
+                <span class="field-label">2. 切片图层</span>
+                <div class="overlay-inline">
+                    <label><input type="checkbox" id="showTemplate" checked> Nissl</label>
+                    <label><input type="checkbox" id="showOverlay" checked> 脑区标注</label>
+                    <label><input type="checkbox" id="showGrid" checked> 栅格</label>
+                    <label><input type="checkbox" id="showOutline"> 轮廓描边</label>
+                    <label><input type="checkbox" id="showLabels"> 文字标注</label>
+                </div>
             </div>
-            <div class="overlay-row alpha-row">
-                <span>透明度</span>
-                <span id="valAlpha" class="val">0.750</span>
-                <input type="range" id="sliderAlpha" min="0.700" max="0.800" step="0.001" value="0.750">
+            <div class="overlay-row">
+                <span class="field-label">3. 透明度</span>
+                <div class="alpha-row">
+                    <span id="valAlpha" class="val">0.750</span>
+                    <input type="range" id="sliderAlpha" min="0.700" max="0.800" step="0.001" value="0.750">
+                </div>
             </div>
-            <!-- 3. 脑区简称 -->
-            <div id="regionName">计算中...</div>
+            <div class="overlay-row">
+                <span class="field-label">4. 脑区名称</span>
+                <div id="regionAcronym">计算中...</div>
+                <div id="regionFullName"></div>
+            </div>
         </div>
 
-        <!-- 第 1 区：立体定位参数 - 个体差异匹配 + 靶点坐标 + 进针姿态 -->
-        <div class="section-title">1. 立体定位参数</div>
+        <div class="section-title">立体定位参数</div>
         <div class="control-group">
             <div class="param-info">
                 <span class="param-label">缩放</span>
                 <span id="scaleRatio">100.0%</span>
-                <span class="param-label" style="margin-left: 12px;">针尖</span>
+                <span class="param-label param-label-indent">针尖</span>
                 <span class="status-highlight" id="tipCoord"></span>
             </div>
             <label for="sliderBL">B-L Distance <span id="valBL" class="val">4.100</span></label>
@@ -77,24 +109,6 @@
             <input type="range" id="sliderML" min="-5.0" max="5.0" step="0.01" value="2.5">
             <label for="sliderDV">DV <span id="valDV" class="val">4.50</span></label>
             <input type="range" id="sliderDV" min="0.0" max="8.0" step="0.01" value="4.5">
-        </div>
-    </div>
-
-    <!-- ============================================================ -->
-    <!-- 右侧工作区 - 双面板布局 -->
-    <!-- ============================================================ -->
-    <div id="workspace">
-        <!-- 2D 冠状面切片 -->
-        <div id="pane-2d" class="glass-pane">
-            <div id="canvas-wrapper">
-                <div id="sliceStatus" class="slice-status">等待数据加载...</div>
-                <canvas id="sliceCanvas" width="1140" height="800"></canvas>
-            </div>
-        </div>
-
-        <!-- 3D 脑模型视图 -->
-        <div id="pane-3d" class="glass-pane">
-            <div id="threejs-container"></div>
         </div>
     </div>
 

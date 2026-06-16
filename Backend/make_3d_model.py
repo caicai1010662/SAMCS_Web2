@@ -10,6 +10,7 @@
 
 import numpy as np
 from skimage.measure import marching_cubes
+from skimage.morphology import ball, binary_closing, binary_opening
 import os
 import time
 import sys
@@ -106,6 +107,13 @@ for step, label in RESOLUTIONS:
     if np.max(mask) == 0:
         print(f">>> [{label}] 错误：mask 为空，跳过")
         continue
+
+    # ---- 形态学平滑：闭运算补孔 + 开运算去噪 ----
+    print(f">>> [{label}] 正在形态学平滑...")
+    selem = ball(1)
+    mask = binary_closing(mask, selem)
+    mask = binary_opening(mask, selem)
+    mask = mask.astype(np.uint8)
 
     # ---- 包裹边界 ----
     mask_padded = np.pad(mask, pad_width=1, mode='constant', constant_values=0)

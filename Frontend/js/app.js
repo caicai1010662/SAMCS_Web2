@@ -20,10 +20,13 @@ let currentSliceData = null;           // 当前 AP 位置的灰度切片数据 
 let currentAnnotationData = null;      // 当前 AP 位置的标注切片数据 (Uint32Array/Uint16Array/Uint8Array)
 let lastVoxelAP = -1;                  // 上一次请求的 AP 坐标，用于减少不必要的网络请求
 let brainMesh = null;                  // Three.js 中大脑 3D 模型的引用
+const brainCenter = new THREE.Vector3(0, -3.5, 0);  // 包围盒中心，模型加载后自动更新
 let lastVoxelML = -1, lastVoxelDV = -1;  // 当前探针在 CCF 中的 ML/DV 体素坐标（替代 DOM 查询）
 
 let showTemplate = true;                 // 是否显示灰度模板底图
-let showOverlay = true;                // 是否显示彩色脑区覆盖层（含轮廓描边）
+let showOverlay = true;                // 是否显示彩色脑区覆盖层
+let showGrid = true;                   // 是否显示 3D 坐标轴与栅格
+let showOutline = false;               // 是否显示脑区边界轮廓描边
 let showLabels = false;                // 是否显示脑区文字标注
 let overlayAlpha = 0.750;              // 覆盖层透明度 (0=完全透明, 1=完全不透明)
 
@@ -125,7 +128,7 @@ autoLoadDictionary();
 
 const threeContainer = document.getElementById('threejs-container');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xe8e8e8);
+scene.background = new THREE.Color(0xe5e5e5);
 
 // 透视相机：50° 视场角，近裁面 0.1，远裁面 1000
 const camera = new THREE.PerspectiveCamera(50, threeContainer.clientWidth / threeContainer.clientHeight, 0.1, 1000);
@@ -138,79 +141,82 @@ threeContainer.appendChild(renderer.domElement);
 
 // OrbitControls：鼠标旋转/缩放/平移控制器
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, -4, 0);    // 默认注视点在脑中心偏下
+controls.target.copy(brainCenter);
 controls.update();
 
-// 光照系统
-scene.add(new THREE.AmbientLight(0xffffff, 0.4));                    // 环境光：整体提亮
-const dirLight = new THREE.DirectionalLight(0xffffff, 1.0);          // 平行光：模拟主光源
-dirLight.position.set(20, 20, 20);
-scene.add(dirLight);
+// 光照：环境光 + 相机跟随方向光（旋转时亮度不变）
+scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+const headLight = new THREE.DirectionalLight(0xffffff, 0.75);
+scene.add(headLight);
 
 // ================================================================
-// 自定义坐标轴：黑色、双向、每 1mm 刻度标记
+// 自定义坐标轴 + 1mm 网格（统一放入 gridGroup 便于显隐切换）
 // 坐标系：X=AP(前后), Y=-DV(背腹反向), Z=ML(左右)，单位 mm
 // ================================================================
+const gridGroup = new THREE.Group();
 (function () {
-    const AXIS_RANGE = 10;       // 轴半长 mm，总长 20mm
-    const TICK_HALF_LEN = 0.2;  // 刻度半长 mm，全长 0.4mm
-    const AXIS_COLOR = 0x000000; // 黑色
+    const AXIS_RANGE = 10;
+    const TICK_SPACING = 1.0;
+    const TICK_HALF = 0.15;
+    const GRID_COLOR = 0xcccccc;
+
+    // 轴颜色：AP=红, DV=蓝, ML=绿
+    const COL_AP = 0xc62828, COL_DV = 0x1565c0, COL_ML = 0x2e7d32;
 
     const axesGroup = new THREE.Group();
 
-    // ---- X 轴 (AP) ----
-    let geom = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(-AXIS_RANGE, 0, 0),
-        new THREE.Vector3( AXIS_RANGE, 0, 0)
-    ]);
-    axesGroup.add(new THREE.Line(geom, new THREE.LineBasicMaterial({ color: AXIS_COLOR })));
-
-    // ---- Y 轴 (-DV) ----
-    geom = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(0, -AXIS_RANGE, 0),
-        new THREE.Vector3(0,  AXIS_RANGE, 0)
-    ]);
-    axesGroup.add(new THREE.Line(geom, new THREE.LineBasicMaterial({ color: AXIS_COLOR })));
-
-    // ---- Z 轴 (ML) ----
-    geom = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(0, 0, -AXIS_RANGE),
-        new THREE.Vector3(0, 0,  AXIS_RANGE)
-    ]);
-    axesGroup.add(new THREE.Line(geom, new THREE.LineBasicMaterial({ color: AXIS_COLOR })));
-
-    // ---- 刻度线：三条轴合并到一个 LineSegments ----
-    // 每刻度 2 顶点，顶点对构成一个短线段
-    const maxTicks = (AXIS_RANGE * 2 + 1) * 3;  // 上界，含原点
-    const tickVerts = new Float32Array(maxTicks * 2 * 3);
-    let vi = 0;
-
-    // X 轴刻度：线段沿 Y 方向
-    for (let p = -AXIS_RANGE; p <= AXIS_RANGE; p++) {
-        if (p === 0) continue;
-        tickVerts[vi++] = p; tickVerts[vi++] = -TICK_HALF_LEN; tickVerts[vi++] = 0;
-        tickVerts[vi++] = p; tickVerts[vi++] =  TICK_HALF_LEN; tickVerts[vi++] = 0;
+    // 主轴 + 刻度（每条轴独立颜色）
+    function makeAxis(a, b, color) {
+        const g = new THREE.BufferGeometry().setFromPoints([a, b]);
+        axesGroup.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color })));
     }
-    // Y 轴刻度：线段沿 X 方向
-    for (let p = -AXIS_RANGE; p <= AXIS_RANGE; p++) {
-        if (p === 0) continue;
-        tickVerts[vi++] = -TICK_HALF_LEN; tickVerts[vi++] = p; tickVerts[vi++] = 0;
-        tickVerts[vi++] =  TICK_HALF_LEN; tickVerts[vi++] = p; tickVerts[vi++] = 0;
-    }
-    // Z 轴刻度：线段沿 X 方向
-    for (let p = -AXIS_RANGE; p <= AXIS_RANGE; p++) {
-        if (p === 0) continue;
-        tickVerts[vi++] = -TICK_HALF_LEN; tickVerts[vi++] = 0; tickVerts[vi++] = p;
-        tickVerts[vi++] =  TICK_HALF_LEN; tickVerts[vi++] = 0; tickVerts[vi++] = p;
+    function makeTicks(verts, color) {
+        const arr = new Float32Array(verts);
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+        axesGroup.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color })));
     }
 
-    // 裁剪实际使用的长度
-    const trimmed = new Float32Array(tickVerts.buffer, 0, vi);
-    const tickGeom = new THREE.BufferGeometry();
-    tickGeom.setAttribute('position', new THREE.BufferAttribute(trimmed, 3));
-    axesGroup.add(new THREE.LineSegments(tickGeom, new THREE.LineBasicMaterial({ color: AXIS_COLOR })));
+    makeAxis(new THREE.Vector3(-AXIS_RANGE, 0, 0), new THREE.Vector3(AXIS_RANGE, 0, 0), COL_AP);
+    makeAxis(new THREE.Vector3(0, -AXIS_RANGE, 0), new THREE.Vector3(0, AXIS_RANGE, 0), COL_DV);
+    makeAxis(new THREE.Vector3(0, 0, -AXIS_RANGE), new THREE.Vector3(0, 0, AXIS_RANGE), COL_ML);
 
-    scene.add(axesGroup);
+    const ticksAP = [], ticksDV = [], ticksML = [];
+    for (let p = -AXIS_RANGE; p <= AXIS_RANGE + 1e-6; p += TICK_SPACING) {
+        if (Math.abs(p) < 1e-6) continue;
+        ticksAP.push(p, -TICK_HALF, 0, p, TICK_HALF, 0);        // X 轴刻度沿 Y
+        ticksDV.push(-TICK_HALF, p, 0, TICK_HALF, p, 0);        // Y 轴刻度沿 X
+        ticksML.push(-TICK_HALF, 0, p, TICK_HALF, 0, p);        // Z 轴刻度沿 X
+    }
+    makeTicks(ticksAP, COL_AP);
+    makeTicks(ticksDV, COL_DV);
+    makeTicks(ticksML, COL_ML);
+
+    gridGroup.add(axesGroup);
+
+    // 3D 网格面（冠状 XY + 水平 XZ + 矢状 YZ）
+    const gridMat = new THREE.LineBasicMaterial({ color: GRID_COLOR, transparent: true, opacity: 0.5 });
+    const GRID_SIZE = AXIS_RANGE * 2;
+    const GRID_DIV = GRID_SIZE / TICK_SPACING;
+
+    function makeGrid(flatSize, divs, rotateFunc) {
+        const g = new THREE.Group();
+        const step = flatSize / divs;
+        for (let i = -flatSize/2; i <= flatSize/2 + 1e-6; i += step) {
+            const pts = [new THREE.Vector3(i, -flatSize/2, 0), new THREE.Vector3(i, flatSize/2, 0)];
+            g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), gridMat.clone()));
+            const pts2 = [new THREE.Vector3(-flatSize/2, i, 0), new THREE.Vector3(flatSize/2, i, 0)];
+            g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts2), gridMat.clone()));
+        }
+        rotateFunc(g);
+        return g;
+    }
+
+    gridGroup.add(makeGrid(GRID_SIZE, GRID_DIV, g => {}));                         // XY 冠状面
+    gridGroup.add(makeGrid(GRID_SIZE, GRID_DIV, g => { g.rotation.x = -Math.PI/2; })); // XZ 水平面
+    gridGroup.add(makeGrid(GRID_SIZE, GRID_DIV, g => { g.rotation.y =  Math.PI/2; })); // YZ 矢状面
+
+    scene.add(gridGroup);
 })();
 
 // =============================================================================
@@ -226,38 +232,36 @@ scene.add(dirLight);
  * 切换精度时先移除旧模型，再加载新模型
  */
 function loadBrainModel(resolution) {
-    const infoEl = document.getElementById('modelInfo');
-    if (infoEl) infoEl.innerText = '加载中...';
     new OBJLoader().load(
         `/models/brain_${resolution}.obj`,
         function (object) {
             if (brainMesh) scene.remove(brainMesh);
             const material = new THREE.MeshStandardMaterial({
-                color: 0x4fc3f7,
+                color: 0x808080,
                 transparent: true,
                 opacity: 0.1,
-                depthWrite: false,
-                side: THREE.DoubleSide
+                depthWrite: true,
+                side: THREE.FrontSide
             });
-            let totalVerts = 0, totalFaces = 0;
             object.traverse(child => {
                 if (child.isMesh) {
                     child.material = material;
-                    totalVerts += child.geometry.attributes.position.count;
-                    totalFaces += child.geometry.index ? child.geometry.index.count / 3 : 0;
                 }
             });
             brainMesh = object;
             brainMesh.position.set(0, 0, 0);
+
+            // 计算模型包围盒中心，用于 OrbitControls 注视点
+            const box = new THREE.Box3().setFromObject(brainMesh);
+            brainCenter.copy(box.getCenter(new THREE.Vector3()));
+            controls.target.copy(brainCenter);
+
             applyBrainScale();
             scene.add(brainMesh);
-            console.log(`脑模型 [${resolution}]: ${totalVerts.toLocaleString()} 顶点, ${totalFaces.toLocaleString()} 面`);
-            if (infoEl) infoEl.innerText = `${(totalVerts/1000).toFixed(0)}K 顶点`;
         },
         undefined,
         function (err) {
             console.error(`脑模型加载失败 [${resolution}]:`, err);
-            if (infoEl) infoEl.innerText = '加载失败';
         }
     );
 }
@@ -281,6 +285,8 @@ document.getElementById('resoGroup').addEventListener('click', (e) => {
 function applyBrainScale() {
     if (!brainMesh) return;
     const bl = parseFloat(document.getElementById('sliderBL').value);
+    // B-L 调整系数为均匀缩放——各向异性已烘焙在 OBJ 导出坐标中
+    // (AP=-1.031/100, DV=-0.885/100, ML=0.952/100 已在 CCF→Bregma 变换中处理)
     const scaleFactor = bl / STD_BL_DIST;
     brainMesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
     document.getElementById('scaleRatio').innerText = (scaleFactor * 100).toFixed(1) + '%';
@@ -317,9 +323,28 @@ scene.add(probeGroup);
 
 function animate() {
     requestAnimationFrame(animate);
+    headLight.position.copy(camera.position);
     renderer.render(scene, camera);
 }
 animate();
+
+// 预设视角按钮
+document.getElementById('viewBtns').addEventListener('click', (e) => {
+    if (e.target.tagName !== 'BUTTON') return;
+    document.querySelectorAll('#viewBtns button').forEach(b => b.classList.remove('active'));
+    e.target.classList.add('active');
+
+    const cy = brainCenter.y;
+    camera.up.set(0, 1, 0);
+    switch (e.target.dataset.view) {
+        case 'coronal':     camera.position.set(-15, cy, 0); break;
+        case 'sagittal':    camera.position.set(0, cy, 15); break;
+        case 'horizontal':  camera.position.set(0, -15, 0); camera.up.set(1, 0, 0); break;
+        default:            camera.position.set(-15, 10, 15); break;
+    }
+    controls.target.copy(brainCenter);
+    controls.update();
+});
 
 // =============================================================================
 // UI 事件绑定 - 滑块同步与运动学更新
@@ -349,6 +374,18 @@ document.getElementById('showTemplate').addEventListener('change', (e) => {
 // 彩色覆盖开关
 document.getElementById('showOverlay').addEventListener('change', (e) => {
     showOverlay = e.target.checked;
+    draw2DFromCurrentCoords();
+});
+
+// 栅格开关
+document.getElementById('showGrid').addEventListener('change', (e) => {
+    showGrid = e.target.checked;
+    gridGroup.visible = showGrid;
+});
+
+// 轮廓描边开关
+document.getElementById('showOutline').addEventListener('change', (e) => {
+    showOutline = e.target.checked;
     draw2DFromCurrentCoords();
 });
 
@@ -425,12 +462,14 @@ async function updateKinematics() {
     const vML = Math.round(tipVoxel.z);
 
     lastVoxelML = vML; lastVoxelDV = vDV;
-    const nameDisp = document.getElementById('regionName');
+    const acronymEl = document.getElementById('regionAcronym');
+    const fullNameEl = document.getElementById('regionFullName');
 
     // 越界检查：CCF 矩阵维度为 1320×800×1140
     if (vAP < 0 || vAP > 1319 || vDV < 0 || vDV > 799 || vML < 0 || vML > 1139) {
-        nameDisp.innerText = "❌ 探针位于脑外";
-        nameDisp.style.color = "#f44336";
+        acronymEl.innerText = "❌ 探针位于脑外";
+        acronymEl.style.color = "#f44336";
+        fullNameEl.innerText = "";
         ctx2d.clearRect(0, 0, canvas2d.width, canvas2d.height);
         return;
     }
@@ -478,13 +517,92 @@ async function updateKinematics() {
             const info = brainDict[queryIndex];
 
             if (info) {
-                nameDisp.innerText = info.acronym;
-                nameDisp.style.color = `#${info.color_hex_triplet}`;
+                acronymEl.innerText = info.acronym;
+                acronymEl.style.color = `#${info.color_hex_triplet}`;
+                fullNameEl.innerText = info.name || '';
             } else {
-                nameDisp.innerText = "背景区域 / 未标注";
-                nameDisp.style.color = "#777";
+                acronymEl.innerText = "背景区域 / 未标注";
+                acronymEl.style.color = "#777";
+                fullNameEl.innerText = "";
             }
         } catch (err) { /* 静默处理 */ }
+    }
+
+    // ---- Step 11: 更新探针路径脑区色带 ----
+    updateProbeAreas();
+}
+
+// =============================================================================
+// 探针路径脑区色带
+// =============================================================================
+
+async function updateProbeAreas() {
+    const canvas = document.getElementById('probeAreasCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    const ap  = parseFloat(document.getElementById('sliderAP').value);
+    const ml  = parseFloat(document.getElementById('sliderML').value);
+    const dv  = parseFloat(document.getElementById('sliderDV').value);
+    const pitch = parseFloat(document.getElementById('sliderPitch').value);
+    const yaw   = parseFloat(document.getElementById('sliderYaw').value);
+    const bl    = parseFloat(document.getElementById('sliderBL').value);
+
+    try {
+        const params = new URLSearchParams({ ap, ml, dv, pitch, yaw, bl });
+        const rsp = await fetch(`/get_probe_areas?${params}`);
+        const data = await rsp.json();
+        const segments = data.segments || [];
+
+        const W = canvas.width, H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+
+        const maxDepth = 6.0;
+        const scaleL = 22, barL = 24, barW = 10, padT = 4, padB = 4;
+        const plotH = H - padT - padB;
+
+        // 深度标尺
+        ctx.fillStyle = '#999';
+        ctx.font = '8px "Consolas", monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let d = 0; d <= maxDepth; d += 1) {
+            const y = padT + (d / maxDepth) * plotH;
+            ctx.fillText(d.toFixed(1), scaleL - 2, y);
+        }
+
+        // 脑区色带
+        for (const seg of segments) {
+            const y1 = padT + (seg.depth_start / maxDepth) * plotH;
+            const y2 = padT + (seg.depth_end   / maxDepth) * plotH;
+            const h = Math.max(y2 - y1, 1);
+
+            const info = brainDict[seg.region_id];
+            const hex = info ? info.color_hex_triplet : '888888';
+            ctx.fillStyle = `#${hex}`;
+            ctx.fillRect(barL, y1, barW, h);
+        }
+
+        // 针尖标记（红色横线 + 三角）
+        const tipY = padT + (dv / maxDepth) * plotH;
+        const tipYC = Math.max(padT, Math.min(padT + plotH, tipY));
+        ctx.strokeStyle = '#a1260d';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(barL - 2, tipYC);
+        ctx.lineTo(barL + barW + 2, tipYC);
+        ctx.stroke();
+        // 三角箭头
+        ctx.fillStyle = '#a1260d';
+        ctx.beginPath();
+        ctx.moveTo(barL + barW + 4, tipYC - 4);
+        ctx.lineTo(barL + barW + 4, tipYC + 4);
+        ctx.lineTo(barL + barW - 1, tipYC);
+        ctx.closePath();
+        ctx.fill();
+
+    } catch (err) {
+        // 后端未就绪，静默
     }
 }
 
@@ -550,8 +668,8 @@ function draw2DCanvas(vML, vDV) {
         imgData.data[idx + 3] = 255;
     }
 
-    // ---- Pass 2: 轮廓描边 — 四邻域边界检测，Nissl 与脑区标注均自带线框 ----
-    if ((showTemplate || showOverlay) && currentAnnotationData) {
+    // ---- Pass 2: 轮廓描边 — 四邻域边界检测 ----
+    if (showOutline && currentAnnotationData) {
         const total = currentAnnotationData.length;
         for (let i = 0; i < total; i++) {
             const ri = currentAnnotationData[i];

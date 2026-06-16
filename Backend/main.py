@@ -4,6 +4,7 @@
 # 数据流：双通道模式（灰度模板 + 彩色标注矩阵），均使用内存映射零拷贝
 # =============================================================================
 
+import math
 import numpy as np
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -114,6 +115,127 @@ def get_annotation_slice(ap: int):
         return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
     except Exception:
         return Response(content=b"", status_code=500)
+
+
+# =============================================================================
+# 探针路径脑区采样
+# =============================================================================
+
+# Bregma 坐标变换参数（与前端 getTransformMatrices 一致）
+BREGMA_CCF = np.array([520.0, 44.0, 570.5])
+SCALE_MM = np.array([-1.031 / 100, -0.885 / 100, 0.952 / 100])
+ROTATION_DEG = 5
+
+
+def _bregma_to_ccf(points_ap, points_dv, points_ml, bl_mm=4.1):
+    """
+    Bregma mm → CCF 体素坐标反算
+
+    points_ap, points_dv, points_ml: 一维数组，Bregma 空间坐标
+    bl_mm: 个体 B-L 距离，用于各向异性缩放
+
+    返回 CCF 体素坐标 [AP, DV, ML]
+    """
+    scale_factor = bl_mm / 4.1
+    scale = SCALE_MM * scale_factor
+
+    theta = math.radians(-ROTATION_DEG)  # 反向旋转
+    cos_t, sin_t = math.cos(theta), math.sin(theta)
+
+    # 反向旋转 Z 轴
+    rx = points_ap * cos_t - points_dv * sin_t
+    ry = points_ap * sin_t + points_dv * cos_t
+    rz = points_ml
+
+    # 反缩放
+    sx = rx / scale[0]
+    sy = ry / scale[1]
+    sz = rz / scale[2]
+
+    # 反平移
+    ccf_ap = sx + BREGMA_CCF[0]
+    ccf_dv = sy + BREGMA_CCF[1]
+    ccf_ml = sz + BREGMA_CCF[2]
+
+    return np.round(ccf_ap).astype(int), np.round(ccf_dv).astype(int), np.round(ccf_ml).astype(int)
+
+
+@app.get("/get_probe_areas")
+def get_probe_areas(ap: float, ml: float, dv: float,
+                    pitch: float = 0, yaw: float = 0, bl: float = 4.1):
+    """
+    沿探针轨迹采样脑区段，返回分段列表。
+
+    参数：
+        ap, ml, dv — 针尖 Bregma 坐标 (mm)
+        pitch, yaw — 进针角度 (度)
+        bl — B-L 距离 (mm)
+
+    返回：
+        segments: [{depth_start, depth_end, region_id, acronym, name, color}]
+    """
+    pitch_rad = math.radians(pitch)
+    yaw_rad = math.radians(yaw)
+
+    # 探针方向向量（Bregma 空间，针尖 → 针尾）
+    dx_ap = math.sin(yaw_rad)
+    dy_dv = -math.cos(pitch_rad) * math.cos(yaw_rad)
+    dz_ml = math.sin(pitch_rad) * math.cos(yaw_rad)
+
+    # 采样 6mm 长度，每 0.02mm 一个点
+    max_depth = 6.0
+    step_mm = 0.02
+    depths = np.arange(0, max_depth + step_mm, step_mm)
+
+    samples_ap = ap + dx_ap * depths
+    samples_dv = dv + dy_dv * depths
+    samples_ml = ml + dz_ml * depths
+
+    # Bregma → CCF
+    ccf_ap, ccf_dv, ccf_ml = _bregma_to_ccf(samples_ap, samples_dv, samples_ml, bl)
+
+    # 越界裁剪
+    valid = (ccf_ap >= 0) & (ccf_ap < 1320) & (ccf_dv >= 0) & (ccf_dv < 800) & (ccf_ml >= 0) & (ccf_ml < 1140)
+    if not valid.any():
+        return {"segments": []}
+
+    ccf_ap = ccf_ap[valid]
+    ccf_dv = ccf_dv[valid]
+    ccf_ml = ccf_ml[valid]
+    depths_valid = depths[valid]
+
+    # 查询标注
+    region_ids = annotation_mmap[ccf_ap, ccf_dv, ccf_ml].astype(int)
+
+    # 压缩为分段（连续相同 ID 合并）
+    segments = []
+    curr_id = region_ids[0]
+    curr_start = float(depths_valid[0])
+    curr_end = float(depths_valid[0])
+
+    for i in range(1, len(region_ids)):
+        rid = region_ids[i]
+        d = float(depths_valid[i])
+        if rid == curr_id:
+            curr_end = d
+        else:
+            segments.append({
+                "depth_start": round(curr_start, 3),
+                "depth_end": round(curr_end, 3),
+                "region_id": int(curr_id),
+            })
+            curr_id = rid
+            curr_start = d
+            curr_end = d
+
+    # 最后一段
+    segments.append({
+        "depth_start": round(curr_start, 3),
+        "depth_end": round(curr_end, 3),
+        "region_id": int(curr_id),
+    })
+
+    return {"segments": segments}
 
 
 # ---------------------------------------------------------------------------
