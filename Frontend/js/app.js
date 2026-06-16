@@ -25,8 +25,8 @@ let lastVoxelML = -1, lastVoxelDV = -1;  // 当前探针在 CCF 中的 ML/DV 体
 
 let showTemplate = true;                 // 是否显示灰度模板底图
 let showOverlay = true;                // 是否显示彩色脑区覆盖层
-let showGrid = true;                   // 是否显示 3D 坐标轴与栅格
-let showOutline = false;               // 是否显示脑区边界轮廓描边
+let showGrid = true;                   // 是否显示 3D 坐标轴
+let showOutline = true;                // 是否显示脑区边界轮廓描边（默认开启）
 let showLabels = false;                // 是否显示脑区文字标注
 let overlayAlpha = 0.750;              // 覆盖层透明度 (0=完全透明, 1=完全不透明)
 
@@ -149,87 +149,44 @@ scene.add(new THREE.AmbientLight(0xffffff, 0.5));
 const headLight = new THREE.DirectionalLight(0xffffff, 0.75);
 scene.add(headLight);
 
-// ================================================================
-// 自定义坐标轴 + 1mm 网格（统一放入 gridGroup 便于显隐切换）
-// 坐标系：X=AP(前后), Y=-DV(背腹反向), Z=ML(左右)，单位 mm
-// ================================================================
-const gridGroup = new THREE.Group();
-(function () {
-    const AXIS_RANGE = 10;
-    const TICK_SPACING = 1.0;
-    const TICK_HALF = 0.15;
-    const GRID_COLOR = 0xcccccc;
+	// ================================================================
+	// 坐标轴指示器 — 仅正半轴 1mm，位于原点，放入 gridGroup 便于显隐切换
+	// 坐标系：X=AP(前后), Y=-DV(背腹反向), Z=ML(左右)，单位 mm
+	// ================================================================
+	const gridGroup = new THREE.Group();
+	(function () {
+	    const AXIS_LEN = 1.0;           // 轴长（仅正方向）
 
-    // 轴颜色：AP=红, DV=蓝, ML=绿
-    const COL_AP = 0xc62828, COL_DV = 0x1565c0, COL_ML = 0x2e7d32;
+	    // 轴颜色：AP=红, DV=蓝, ML=绿
+	    const COL_AP = 0xc62828, COL_DV = 0x1565c0, COL_ML = 0x2e7d32;
 
-    const axesGroup = new THREE.Group();
+	    const axesGroup = new THREE.Group();
 
-    // 主轴 + 刻度（每条轴独立颜色）
-    function makeAxis(a, b, color) {
-        const g = new THREE.BufferGeometry().setFromPoints([a, b]);
-        axesGroup.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color })));
-    }
-    function makeTicks(verts, color) {
-        const arr = new Float32Array(verts);
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-        axesGroup.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color })));
-    }
+	    // 主轴（原点 → +1）
+	    axesGroup.add(new THREE.Line(
+	        new THREE.BufferGeometry().setFromPoints([
+	            new THREE.Vector3(0, 0, 0), new THREE.Vector3(AXIS_LEN, 0, 0)]),
+	        new THREE.LineBasicMaterial({ color: COL_AP })));
+	    axesGroup.add(new THREE.Line(
+	        new THREE.BufferGeometry().setFromPoints([
+	            new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, AXIS_LEN, 0)]),
+	        new THREE.LineBasicMaterial({ color: COL_DV })));
+	    axesGroup.add(new THREE.Line(
+	        new THREE.BufferGeometry().setFromPoints([
+	            new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, AXIS_LEN)]),
+	        new THREE.LineBasicMaterial({ color: COL_ML })));
 
-    makeAxis(new THREE.Vector3(-AXIS_RANGE, 0, 0), new THREE.Vector3(AXIS_RANGE, 0, 0), COL_AP);
-    makeAxis(new THREE.Vector3(0, -AXIS_RANGE, 0), new THREE.Vector3(0, AXIS_RANGE, 0), COL_DV);
-    makeAxis(new THREE.Vector3(0, 0, -AXIS_RANGE), new THREE.Vector3(0, 0, AXIS_RANGE), COL_ML);
-
-    const ticksAP = [], ticksDV = [], ticksML = [];
-    for (let p = -AXIS_RANGE; p <= AXIS_RANGE + 1e-6; p += TICK_SPACING) {
-        if (Math.abs(p) < 1e-6) continue;
-        ticksAP.push(p, -TICK_HALF, 0, p, TICK_HALF, 0);        // X 轴刻度沿 Y
-        ticksDV.push(-TICK_HALF, p, 0, TICK_HALF, p, 0);        // Y 轴刻度沿 X
-        ticksML.push(-TICK_HALF, 0, p, TICK_HALF, 0, p);        // Z 轴刻度沿 X
-    }
-    makeTicks(ticksAP, COL_AP);
-    makeTicks(ticksDV, COL_DV);
-    makeTicks(ticksML, COL_ML);
-
-    gridGroup.add(axesGroup);
-
-    // 3D 网格面（冠状 XY + 水平 XZ + 矢状 YZ）
-    const gridMat = new THREE.LineBasicMaterial({ color: GRID_COLOR, transparent: true, opacity: 0.5 });
-    const GRID_SIZE = AXIS_RANGE * 2;
-    const GRID_DIV = GRID_SIZE / TICK_SPACING;
-
-    function makeGrid(flatSize, divs, rotateFunc) {
-        const g = new THREE.Group();
-        const step = flatSize / divs;
-        for (let i = -flatSize/2; i <= flatSize/2 + 1e-6; i += step) {
-            const pts = [new THREE.Vector3(i, -flatSize/2, 0), new THREE.Vector3(i, flatSize/2, 0)];
-            g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), gridMat.clone()));
-            const pts2 = [new THREE.Vector3(-flatSize/2, i, 0), new THREE.Vector3(flatSize/2, i, 0)];
-            g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts2), gridMat.clone()));
-        }
-        rotateFunc(g);
-        return g;
-    }
-
-    gridGroup.add(makeGrid(GRID_SIZE, GRID_DIV, g => {}));                         // XY 冠状面
-    gridGroup.add(makeGrid(GRID_SIZE, GRID_DIV, g => { g.rotation.x = -Math.PI/2; })); // XZ 水平面
-    gridGroup.add(makeGrid(GRID_SIZE, GRID_DIV, g => { g.rotation.y =  Math.PI/2; })); // YZ 矢状面
-
-    scene.add(gridGroup);
-})();
+	    gridGroup.add(axesGroup);
+	    scene.add(gridGroup);
+	})();
 
 // =============================================================================
 // 大脑 3D 模型加载 - OBJ 格式
 // =============================================================================
 
 /**
- * 从后端静态文件服务加载大脑 .obj 模型
- * 模型由 make_3d_model.py 使用 Marching Cubes 算法从 annotation 矩阵生成
- */
-/**
- * 加载指定精度的脑模型 OBJ 文件
- * 切换精度时先移除旧模型，再加载新模型
+ * 加载指定精度的脑模型 OBJ 文件（由 make_3d_model.py Marching Cubes 生成）
+ * 切换精度时先移除旧模型，再加载新模型。
  */
 function loadBrainModel(resolution) {
     new OBJLoader().load(
@@ -293,28 +250,41 @@ function applyBrainScale() {
 }
 
 // =============================================================================
-// 探针 3D 模型 - 红色圆锥(尖端) + 圆柱(针体)
+// 探针 3D 模型 — 蓝色细线 + 红色虚线轨迹
 // =============================================================================
 
 const probeGroup = new THREE.Group();
 
-// 尖端：红色圆锥，高 0.3mm，半径 0.09mm
-const tipMesh = new THREE.Mesh(
-    new THREE.ConeGeometry(0.09, 0.3, 16),
-    new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0x550000 })
-);
-tipMesh.rotation.x = Math.PI;       // 锥尖默认朝上，旋转 180° 使其朝下
-tipMesh.position.y = 0.15;          // 将锥尖对齐到探针组件的原点
-probeGroup.add(tipMesh);
-
-// 针体：红色金属质感圆柱，长 3mm
 const shaftLength = 3;
-const shaftMesh = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.09, 0.09, shaftLength, 16),
-    new THREE.MeshStandardMaterial({ color: 0xff0000, roughness: 0.3, metalness: 0.5 })
-);
-shaftMesh.position.y = 0.3 + (shaftLength / 2);   // 放在锥尖上方
-probeGroup.add(shaftMesh);
+const shaftRadius = 0.03;
+probeGroup.add(new THREE.Mesh(
+    new THREE.CylinderGeometry(shaftRadius, shaftRadius, shaftLength, 8),
+    new THREE.MeshStandardMaterial({
+        color: 0x2266cc,
+        roughness: 0.4,
+        metalness: 0.3,
+        emissive: 0x001133,
+        emissiveIntensity: 0.3,
+    })
+));
+// 圆柱默认中心在原点，向上移到 y=0 为尖端
+probeGroup.children[0].position.y = shaftLength / 2;
+
+// ---- 轨迹引导虚线：红色虚线从尖端(y=0)向前延伸 ----
+const guideHalf = 2;
+const guideGeom = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(0, -guideHalf, 0),
+    new THREE.Vector3(0, 0, 0),
+]);
+const guideMat = new THREE.LineDashedMaterial({
+    color: 0xff3333,
+    dashSize: 0.15,
+    gapSize: 0.08,
+});
+const guideLine = new THREE.Line(guideGeom, guideMat);
+guideLine.computeLineDistances();
+probeGroup.add(guideLine);
+
 scene.add(probeGroup);
 
 // =============================================================================
@@ -339,7 +309,7 @@ document.getElementById('viewBtns').addEventListener('click', (e) => {
     switch (e.target.dataset.view) {
         case 'coronal':     camera.position.set(-15, cy, 0); break;
         case 'sagittal':    camera.position.set(0, cy, 15); break;
-        case 'horizontal':  camera.position.set(0, -15, 0); camera.up.set(1, 0, 0); break;
+        case 'horizontal':  camera.position.set(brainCenter.x, 15, brainCenter.z); camera.up.set(1, 0, 0); break;
         default:            camera.position.set(-15, 10, 15); break;
     }
     controls.target.copy(brainCenter);
@@ -358,7 +328,7 @@ document.getElementById('viewBtns').addEventListener('click', (e) => {
     document.getElementById(id).addEventListener('input', (e) => {
         const valId = id.replace('slider', 'val');
         if (document.getElementById(valId)) {
-            const digits = (id === 'sliderBL') ? 3 : 2;
+            const digits = 3;  // 全部参数精确到三位小数
             document.getElementById(valId).innerText = parseFloat(e.target.value).toFixed(digits);
         }
         updateKinematics();
@@ -377,7 +347,7 @@ document.getElementById('showOverlay').addEventListener('change', (e) => {
     draw2DFromCurrentCoords();
 });
 
-// 栅格开关
+// 坐标轴开关
 document.getElementById('showGrid').addEventListener('change', (e) => {
     showGrid = e.target.checked;
     gridGroup.visible = showGrid;

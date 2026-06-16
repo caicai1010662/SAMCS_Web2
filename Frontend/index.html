@@ -26,7 +26,7 @@
     <!-- 左侧工作区 — 上：3D 脑模型 / 下：2D 切片 -->
     <!-- ============================================================ -->
     <div id="workspace">
-        <div id="pane-3d" class="glass-pane">
+        <div class="glass-pane">
             <div id="threejs-container"></div>
             <div id="viewBtns">
                 <button data-view="default" class="active">3D</button>
@@ -35,7 +35,7 @@
                 <button data-view="horizontal">水平</button>
             </div>
         </div>
-        <div id="pane-2d" class="glass-pane">
+        <div class="glass-pane">
             <div id="slice-row">
                 <div id="canvas-wrapper">
                     <div id="sliceStatus" class="slice-status">等待数据加载...</div>
@@ -52,7 +52,6 @@
     <!-- 右侧控制面板 -->
     <!-- ============================================================ -->
     <div id="sidebar">
-        <div class="section-title">显示设置</div>
         <div id="status-box">
             <div class="overlay-row">
                 <span class="field-label">1. 脑模型精度</span>
@@ -68,10 +67,10 @@
             <div class="overlay-row">
                 <span class="field-label">2. 切片图层</span>
                 <div class="overlay-inline">
+                    <label><input type="checkbox" id="showGrid" checked> 坐标轴</label>
                     <label><input type="checkbox" id="showTemplate" checked> Nissl</label>
                     <label><input type="checkbox" id="showOverlay" checked> 脑区标注</label>
-                    <label><input type="checkbox" id="showGrid" checked> 栅格</label>
-                    <label><input type="checkbox" id="showOutline"> 轮廓描边</label>
+                    <label><input type="checkbox" id="showOutline" checked> 轮廓描边</label>
                     <label><input type="checkbox" id="showLabels"> 文字标注</label>
                 </div>
             </div>
@@ -89,25 +88,25 @@
             </div>
         </div>
 
-        <div class="section-title">立体定位参数</div>
+        <div class="section-title">脑立体定位</div>
         <div class="control-group">
             <div class="param-info">
                 <span class="param-label">缩放</span>
-                <span id="scaleRatio">100.0%</span>
+                <span id="scaleRatio">100.000%</span>
                 <span class="param-label param-label-indent">针尖</span>
                 <span class="status-highlight" id="tipCoord"></span>
             </div>
             <label for="sliderBL">B-L Distance <span id="valBL" class="val">4.100</span></label>
             <input type="range" id="sliderBL" min="3.9" max="4.3" step="0.001" value="4.1">
-            <label for="sliderYaw">Rot <span id="valYaw" class="val">0.0</span></label>
+            <label for="sliderYaw">Rot <span id="valYaw" class="val">0.000</span></label>
             <input type="range" id="sliderYaw" min="-180" max="180" step="0.5" value="0">
-            <label for="sliderPitch">Pit <span id="valPitch" class="val">0.0</span></label>
+            <label for="sliderPitch">Pit <span id="valPitch" class="val">0.000</span></label>
             <input type="range" id="sliderPitch" min="0" max="90" step="0.5" value="0">
-            <label for="sliderAP">AP <span id="valAP" class="val">-2.00</span></label>
+            <label for="sliderAP">AP <span id="valAP" class="val">-2.000</span></label>
             <input type="range" id="sliderAP" min="-8.0" max="4.0" step="0.01" value="-2.0">
-            <label for="sliderML">ML <span id="valML" class="val">2.50</span></label>
+            <label for="sliderML">ML <span id="valML" class="val">2.500</span></label>
             <input type="range" id="sliderML" min="-5.0" max="5.0" step="0.01" value="2.5">
-            <label for="sliderDV">DV <span id="valDV" class="val">4.50</span></label>
+            <label for="sliderDV">DV <span id="valDV" class="val">4.500</span></label>
             <input type="range" id="sliderDV" min="0.0" max="8.0" step="0.01" value="4.5">
         </div>
     </div>

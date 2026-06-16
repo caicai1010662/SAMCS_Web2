@@ -172,7 +172,7 @@ def get_probe_areas(ap: float, ml: float, dv: float,
         bl — B-L 距离 (mm)
 
     返回：
-        segments: [{depth_start, depth_end, region_id, acronym, name, color}]
+        segments: [{depth_start, depth_end, region_id}]
     """
     pitch_rad = math.radians(pitch)
     yaw_rad = math.radians(yaw)

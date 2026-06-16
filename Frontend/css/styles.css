@@ -161,8 +161,7 @@ label {
 label:first-child { margin-top: 0; }
 
 /* 复选框标签 — 只需撑开内容 */
-.overlay-inline > label,
-input[type="checkbox"] + * {
+.overlay-inline > label {
     justify-content: flex-start;
 }
 
@@ -473,19 +472,6 @@ input[type="range"]::-moz-range-thumb {
     font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
-/* --------------------------------------------------------------------------
-   面板标题栏 (保留样式供将来使用)
-   -------------------------------------------------------------------------- */
-.pane-header {
-    padding: 6px 12px;
-    font-size: 11px;
-    font-weight: 400;
-    color: var(--text-muted);
-    text-align: center;
-    letter-spacing: 0.3px;
-    background: var(--bg-toolbar);
-    border-bottom: 1px solid var(--border-light);
-}
 
 /* --------------------------------------------------------------------------
    通用工具类

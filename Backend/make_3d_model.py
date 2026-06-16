@@ -120,7 +120,7 @@ for step, label in RESOLUTIONS:
 
     # ---- Marching Cubes 提取表面（体素坐标）----
     print(f">>> [{label}] 正在计算表面网格...")
-    verts_voxel, faces, normals, values = marching_cubes(mask_padded, level=0.5)
+    verts_voxel, faces, _, _ = marching_cubes(mask_padded, level=0.5)
 
     # ---- 坐标还原：去包裹偏移，乘回步长 → CCF 体素坐标 ----
     verts_voxel = (verts_voxel - 1) * step
