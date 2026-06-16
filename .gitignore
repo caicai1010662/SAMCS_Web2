@@ -58,6 +58,10 @@ Data/*.gltf
 # ---- Reference PDFs / papers ----
 Data/*.pdf
 
+# ---- Local atlas reference/source files ----
+Data/*.m
+Data/structure_tree_safe_2017.csv
+
 # ---- Local outputs ----
 logs/
 *.log
