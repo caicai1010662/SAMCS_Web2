@@ -32,7 +32,7 @@ let showOverlay = true;                // 是否显示彩色脑区覆盖层
 
 let showOutline = true;                // 是否显示脑区边界轮廓描边（默认开启）
 let showLabels = false;                // 是否显示脑区文字标注
-let overlayAlpha = 0.750;              // 覆盖层透明度 (0=完全透明, 1=完全不透明)
+
 
 const sliceStatusEl = document.getElementById('sliceStatus');
 const regionAcronymEl = document.getElementById('regionAcronym');
@@ -252,13 +252,12 @@ scene.add(headLight);
 	        new THREE.LineBasicMaterial({ color: COL_AP })));
 	    axesGroup.add(new THREE.Line(
 	        new THREE.BufferGeometry().setFromPoints([
-	            new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, AXIS_LEN, 0)]),
+	            new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -AXIS_LEN, 0)]),
 	        new THREE.LineBasicMaterial({ color: COL_DV })));
 	    axesGroup.add(new THREE.Line(
 	        new THREE.BufferGeometry().setFromPoints([
 	            new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, AXIS_LEN)]),
 	        new THREE.LineBasicMaterial({ color: COL_ML })));
-
 	    gridGroup.add(axesGroup);
 	    scene.add(gridGroup);
 	})();
@@ -329,7 +328,7 @@ function applyBrainScale() {
     if (!brainMesh) return;
     const bl = parseFloat(document.getElementById('sliderBL').value);
     // B-L 调整系数为均匀缩放——各向异性已烘焙在 OBJ 导出坐标中
-    // (AP=-1.031/100, DV=-0.885/100, ML=0.952/100 已在 CCF→Bregma 变换中处理)
+    // (AP=-1.031/100, DV=0.885/100, ML=0.952/100 已在 CCF→Bregma 变换中处理)
     const scaleFactor = bl / STD_BL_DIST;
     brainMesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
 }
@@ -455,12 +454,6 @@ document.getElementById('showLabels').addEventListener('change', (e) => {
     draw2DFromCurrentCoords();
 });
 
-// 图层透明度滑块
-document.getElementById('sliderAlpha').addEventListener('input', (e) => {
-    overlayAlpha = parseFloat(e.target.value);
-    document.getElementById('valAlpha').innerText = overlayAlpha.toFixed(3);
-    draw2DFromCurrentCoords();
-});
 
 /**
  * 根据当前体素坐标重绘 2D 切片
@@ -719,7 +712,7 @@ function draw2DCanvas(W, H, crossX, crossY) {
         showOverlay ? 1 : 0,
         showOutline ? 1 : 0,
         showLabels ? 1 : 0,
-        overlayAlpha.toFixed(3)
+        0.8.toFixed(3)
     ].join('|');
 
     if (!currentBaseImageData || currentBaseImageKey !== baseImageKey) {
@@ -743,13 +736,13 @@ function draw2DCanvas(W, H, crossX, crossY) {
                     const info = brainDict[regionIndex];
                     if (info && info.rgb) {
                         if (showTemplate) {
-                            r = r * (1 - overlayAlpha) + info.rgb[0] * overlayAlpha;
-                            g = g * (1 - overlayAlpha) + info.rgb[1] * overlayAlpha;
-                            b = b * (1 - overlayAlpha) + info.rgb[2] * overlayAlpha;
+                            r = r * (1 - 0.8) + info.rgb[0] * 0.8;
+                            g = g * (1 - 0.8) + info.rgb[1] * 0.8;
+                            b = b * (1 - 0.8) + info.rgb[2] * 0.8;
                         } else {
-                            r = info.rgb[0] * overlayAlpha;
-                            g = info.rgb[1] * overlayAlpha;
-                            b = info.rgb[2] * overlayAlpha;
+                            r = info.rgb[0] * 0.8;
+                            g = info.rgb[1] * 0.8;
+                            b = info.rgb[2] * 0.8;
                         }
                     }
                 }
