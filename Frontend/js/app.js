@@ -609,36 +609,16 @@ document.getElementById('mainViewBtns').addEventListener('click', (e) => {
     setMainView(e.target.dataset.mainView);
 });
 
-// 预设视角按钮
+// 3D 视角重置按钮
 document.getElementById('viewBtns').addEventListener('click', (e) => {
     if (e.target.tagName !== 'BUTTON') return;
     document.querySelectorAll('#viewBtns button').forEach(b => b.classList.remove('active'));
     e.target.classList.add('active');
 
     controls.target.set(0, 0, 0);  // 聚焦 Bregma
-    const cy = brainCenter.y;
-    switch (e.target.dataset.view) {
-        case 'coronal':
-            camera.up.set(0, 1, 0);
-            camera.position.set(-15, cy, 0);
-            controls.enableRotate = false;
-            break;
-        case 'sagittal':
-            camera.up.set(0, 1, 0);
-            camera.position.set(0, cy, -15);
-            controls.enableRotate = false;
-            break;
-        case 'horizontal':
-            camera.up.set(1, 0, 0);
-            camera.position.set(brainCenter.x, 15, brainCenter.z);
-            controls.enableRotate = false;
-            break;
-        default:
-            camera.up.set(0, 1, 0);
-            camera.position.set(9, 9, 9);
-            controls.enableRotate = true;
-            break;
-    }
+    camera.up.set(0, 1, 0);
+    camera.position.set(9, 9, 9);
+    controls.enableRotate = true;
     controls.update();
 });
 
