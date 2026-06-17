@@ -878,7 +878,7 @@ function draw2DCanvas(W, H, crossX, crossY) {
             candidates.sort((a, b) => b.area - a.area);
 
             // Step C: 准备绘制
-            ctx2d.font = `bold ${FONT_SIZE}px "Segoe UI", -apple-system, sans-serif`;
+            ctx2d.font = `bold ${FONT_SIZE}px "Microsoft YaHei", "微软雅黑", sans-serif`;
             ctx2d.textAlign = 'center';
             ctx2d.textBaseline = 'middle';
 
