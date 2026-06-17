@@ -23,41 +23,28 @@
 
 <body>
     <!-- ============================================================ -->
-    <!-- 左侧工作区 — 上：3D 脑模型 / 下：2D 切片 -->
+    <!-- 主工作区：顶部工具栏 + 单主视图 -->
     <!-- ============================================================ -->
-    <div id="workspace">
-        <div id="mainViewBtns">
-            <button data-main-view="3d" class="active">3D 模型</button>
-            <button data-main-view="2d">2D 切片</button>
-        </div>
-
-        <div id="threePane" class="glass-pane main-pane active">
-            <div id="threejs-container"></div>
-            <div id="viewBtns">
-                <button data-view="default" class="active">3D</button>
-                <button data-view="coronal">冠状</button>
-                <button data-view="sagittal">矢状</button>
-                <button data-view="horizontal">水平</button>
+    <div id="workspace" class="view-3d">
+        <!-- 顶部栏：主视图切换按钮固定在左侧，当前脑区信息固定在右侧 -->
+        <div id="topBar">
+            <div id="mainViewBtns">
+                <button data-main-view="3d" class="active">3D 模型</button>
+                <button data-main-view="2d">2D 切片</button>
             </div>
             <div id="regionInfo3d">
                 <div id="regionAcronym3d">计算中...</div>
                 <div id="regionFullName3d"></div>
             </div>
-            <div id="stereotaxicCtrls">
-                <div class="ctrl-row"><label for="sliderBL">B-L <span id="valBL" class="val">4.100</span></label><input type="range" id="sliderBL" min="3.0" max="5.0" step="0.001" value="4.1"></div>
-                <div class="ctrl-row"><label for="sliderYaw">Rot <span id="valYaw" class="val">0.000</span></label><input type="range" id="sliderYaw" min="-180" max="180" step="0.5" value="0"></div>
-                <div class="ctrl-row"><label for="sliderPitch">Pit <span id="valPitch" class="val">0.000</span></label><input type="range" id="sliderPitch" min="0" max="90" step="0.5" value="0"></div>
-                <div class="ctrl-row"><label for="sliderAP">AP <span id="valAP" class="val">0.000</span></label><input type="range" id="sliderAP" min="-8.3" max="6.0" step="0.1" value="0"></div>
-                <div class="ctrl-row"><label for="sliderML">ML <span id="valML" class="val">0.000</span></label><input type="range" id="sliderML" min="-5.0" max="5.0" step="0.1" value="0"></div>
-                <div class="ctrl-row"><label for="sliderDV">DV <span id="valDV" class="val">0.000</span></label><input type="range" id="sliderDV" min="-1.0" max="6.5" step="0.1" value="0"></div>
-            </div>
         </div>
-        <div id="slicePane" class="glass-pane main-pane">
-            <div id="slice-row">
-                <div id="canvas-wrapper">
-                    <div id="sliceStatus" class="slice-status">等待数据加载...</div>
-                    <canvas id="sliceCanvas" width="1140" height="800"></canvas>
-                </div>
+
+        <!-- 工具栏：3D 模型与 2D 切片共用同一位置，由 workspace 的视图状态控制显示 -->
+        <div id="toolBar">
+            <div id="viewBtns">
+                <button data-view="default" class="active">3D</button>
+                <button data-view="coronal">冠状</button>
+                <button data-view="sagittal">矢状</button>
+                <button data-view="horizontal">水平</button>
             </div>
             <div id="sliceViewBtns">
                 <button data-plane="coronal" class="active">冠状</button>
@@ -70,14 +57,40 @@
                 <label><input type="checkbox" id="showOutline"> 边界轮廓</label>
                 <label><input type="checkbox" id="showLabels"> 结构标签</label>
             </div>
-            <div id="regionInfo">
-                <div id="regionAcronym">计算中...</div>
-                <div id="regionFullName"></div>
+        </div>
+
+        <!-- 舞台区：只保留一个主面板可见，避免 3D 与 2D 上下堆叠占用空间 -->
+        <div id="stage">
+            <!-- 3D 主面板：Three.js 容器占满舞台，立体定位参数浮在右下角 -->
+            <div id="threePane" class="glass-pane main-pane active">
+                <div id="threejs-container"></div>
+                <div id="stereotaxicCtrls">
+                    <div class="ctrl-row"><label for="sliderBL">B-L <span id="valBL" class="val">4.100</span></label><input type="range" id="sliderBL" min="3.0" max="5.0" step="0.001" value="4.1"></div>
+                    <div class="ctrl-row"><label for="sliderYaw">Rot <span id="valYaw" class="val">0.000</span></label><input type="range" id="sliderYaw" min="-180" max="180" step="0.5" value="0"></div>
+                    <div class="ctrl-row"><label for="sliderPitch">Pit <span id="valPitch" class="val">0.000</span></label><input type="range" id="sliderPitch" min="0" max="90" step="0.5" value="0"></div>
+                    <div class="ctrl-row"><label for="sliderAP">AP <span id="valAP" class="val">0.000</span></label><input type="range" id="sliderAP" min="-8.3" max="6.0" step="0.1" value="0"></div>
+                    <div class="ctrl-row"><label for="sliderML">ML <span id="valML" class="val">0.000</span></label><input type="range" id="sliderML" min="-5.0" max="5.0" step="0.1" value="0"></div>
+                    <div class="ctrl-row"><label for="sliderDV">DV <span id="valDV" class="val">0.000</span></label><input type="range" id="sliderDV" min="-1.0" max="6.5" step="0.1" value="0"></div>
+                </div>
+            </div>
+
+            <!-- 2D 主面板：Canvas 只在切片视图激活时显示并重绘 -->
+            <div id="slicePane" class="glass-pane main-pane">
+                <div id="slice-row">
+                    <div id="canvas-wrapper">
+                        <div id="sliceStatus" class="slice-status">等待数据加载...</div>
+                        <canvas id="sliceCanvas" width="1140" height="800"></canvas>
+                    </div>
+                </div>
+                <div id="regionInfo">
+                    <div id="regionAcronym">计算中...</div>
+                    <div id="regionFullName"></div>
+                </div>
             </div>
         </div>
     </div>
 
-        <!-- 主应用脚本：Three.js 3D 引擎 + 2D Canvas 渲染 + 运动学计算 -->
+    <!-- 主应用脚本：Three.js 3D 引擎 + 2D Canvas 渲染 + 运动学计算 -->
     <script type="module" src="./js/app.js"></script>
 </body>
 

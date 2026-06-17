@@ -344,10 +344,52 @@ input[type="range"]::-moz-range-thumb {
     display: flex;
     flex-direction: column;
     padding: 8px;
-    gap: 0;
+    gap: 6px;
     background: var(--bg-page);
     min-width: 0;
     min-height: 0;
+}
+
+/* 顶部栏和工具栏高度固定，剩余空间全部交给舞台区 */
+#topBar,
+#toolBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 34px;
+    flex-shrink: 0;
+}
+
+#topBar {
+    padding: 0 8px;
+}
+
+#toolBar {
+    padding: 0 8px 2px;
+    border-bottom: 1px solid var(--border-light);
+    justify-content: flex-start;
+}
+
+/* 单主视图模式：根据 workspace 状态切换 3D 工具与 2D 工具 */
+#workspace.view-3d #sliceViewBtns,
+#workspace.view-3d #sliceOverlayCtrls,
+#workspace.view-2d #viewBtns {
+    display: none;
+}
+
+#workspace.view-2d #sliceOverlayCtrls {
+    margin-left: auto;
+}
+
+/* 主舞台承载 3D/2D 两个面板，面板通过 absolute 叠放后只显示 active 项 */
+#stage {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+    border: 1px solid var(--border-main);
+    background: transparent;
+    overflow: hidden;
 }
 
 /* 面板容器 — 类似 VSCode 编辑器分组 */
@@ -355,7 +397,7 @@ input[type="range"]::-moz-range-thumb {
     display: flex;
     flex-direction: column;
     background: transparent;
-    border: 1px solid var(--border-main);
+    border: none;
     border-radius: 0;
     overflow: hidden;
     position: relative;
@@ -363,19 +405,17 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .main-pane {
-    flex: 1;
+    position: absolute;
+    inset: 0;
     display: none;
 }
 
+/* 当前主视图面板才参与布局和渲染尺寸计算 */
 .main-pane.active {
     display: flex;
 }
 
 #mainViewBtns {
-    position: absolute;
-    top: 16px;
-    left: 16px;
-    z-index: 30;
     display: flex;
     gap: 2px;
 }
@@ -442,12 +482,8 @@ input[type="range"]::-moz-range-thumb {
 
 /* 视角切换按钮 — 3D 视图左上角浮动 */
 #viewBtns {
-    position: absolute;
-    top: 54px;
-    left: 16px;
     display: flex;
     gap: 2px;
-    z-index: 10;
 }
 #viewBtns button {
     padding: 3px 8px;
@@ -472,20 +508,18 @@ input[type="range"]::-moz-range-thumb {
 
 /* 切片图层控制 — 2D 视图左侧 */
 #sliceOverlayCtrls {
-    position: absolute;
-    top: 54px;
-    left: 16px;
     display: flex;
-    flex-direction: column;
-    gap: 4px;
-    z-index: 10;
-    background: rgba(255, 255, 255, 0.9);
-    border: 1px solid var(--border-light);
-    border-radius: var(--radius-sm);
-    padding: 6px 8px;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
 }
 #sliceOverlayCtrls label {
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-main);
     cursor: pointer;
     background: transparent;
@@ -498,12 +532,12 @@ input[type="range"]::-moz-range-thumb {
     accent-color: var(--accent-blue);
 }
 
-/* 立体定位控件 — 3D 视图右侧空白区 */
+/* 立体定位控件 — 3D 视图右下角，避免遮挡顶部按钮和脑区信息 */
 #stereotaxicCtrls {
     position: absolute;
-    top: 52%;
+    bottom: 24px;
     right: 16px;
-    transform: translateY(-50%);
+    transform: none;
     z-index: 10;
     display: flex;
     flex-direction: column;
@@ -543,6 +577,7 @@ input[type="range"]::-moz-range-thumb {
     min-width: 0;
 }
 
+/* 小屏保持右下定位，同时限制宽度，避免滑条溢出舞台 */
 @media (max-width: 1100px) {
     #stereotaxicCtrls {
         top: auto;
@@ -555,12 +590,10 @@ input[type="range"]::-moz-range-thumb {
 
 /* 脑区名称 — 3D 视图右上角 */
 #regionInfo3d {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    z-index: 10;
     text-align: right;
     pointer-events: none;
+    min-width: 240px;
+    max-width: 45vw;
 }
 #regionInfo3d #regionAcronym3d {
     font-size: 13px;
@@ -577,15 +610,7 @@ input[type="range"]::-moz-range-thumb {
 
 /* 脑区名称 — 2D 视图右上角 */
 #regionInfo {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    z-index: 10;
-    text-align: right;
-    pointer-events: none;
-    background: rgba(255, 255, 255, 0.72);
-    border-radius: var(--radius-sm);
-    padding: 4px 8px;
+    display: none;
 }
 #regionAcronym {
     font-size: 13px;
@@ -602,13 +627,8 @@ input[type="range"]::-moz-range-thumb {
 
 /* 切面切换按钮 — 2D 视图左下角 */
 #sliceViewBtns {
-    position: absolute;
-    top: 54px;
-    left: 150px;
-    bottom: auto;
     display: flex;
     gap: 2px;
-    z-index: 10;
 }
 #sliceViewBtns button {
     padding: 3px 8px;

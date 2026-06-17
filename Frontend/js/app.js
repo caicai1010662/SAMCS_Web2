@@ -38,6 +38,7 @@ const regionAcronymEl = document.getElementById('regionAcronym');
 const regionFullNameEl = document.getElementById('regionFullName');
 const regionAcronym3dEl = document.getElementById('regionAcronym3d');
 const regionFullName3dEl = document.getElementById('regionFullName3d');
+const workspaceEl = document.getElementById('workspace');
 const threePane = document.getElementById('threePane');
 const slicePane = document.getElementById('slicePane');
 
@@ -186,6 +187,10 @@ function abortActiveRequests() {
 async function autoLoadDictionary() {
     try {
         const response = await fetch('/models/structure_tree_safe_2017.csv');
+        // 404/500 等响应不能交给 PapaParse，否则会把错误页当成 CSV 解析。
+        if (!response.ok) {
+            throw new Error(`Dictionary request failed: ${response.status}`);
+        }
         Papa.parse(await response.text(), {
             header: true,
             skipEmptyLines: true,
@@ -207,6 +212,8 @@ async function autoLoadDictionary() {
         });
     } catch (e) {
         console.error('脑区字典加载失败:', e);
+        // 字典只影响脑区名称和颜色，失败时仍然先渲染切片与模型，避免首页空白。
+        updateKinematics();
     }
 }
 autoLoadDictionary();
@@ -392,9 +399,14 @@ function setMainView(view) {
     document.querySelectorAll('#mainViewBtns button').forEach(button => {
         button.classList.toggle('active', button.dataset.mainView === view);
     });
+
+    // 3D/2D 共用同一个舞台；active 控制主面板，view-* 控制对应工具栏。
     threePane.classList.toggle('active', view === '3d');
     slicePane.classList.toggle('active', view === '2d');
+    workspaceEl.classList.toggle('view-3d', view === '3d');
+    workspaceEl.classList.toggle('view-2d', view === '2d');
 
+    // 切换后下一帧再计算尺寸，确保浏览器已经应用 display 状态。
     if (view === '3d') {
         requestAnimationFrame(resizeThreeView);
     } else {
