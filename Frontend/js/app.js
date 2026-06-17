@@ -769,9 +769,9 @@ function draw2DCanvas(W, H, crossX, crossY) {
 
                 if (left || right || up || down) {
                     const idx = i * 4;
-                    imgData.data[idx]     = 45;
-                    imgData.data[idx + 1] = 45;
-                    imgData.data[idx + 2] = 45;
+                    imgData.data[idx]     = 0;
+                    imgData.data[idx + 1] = 0;
+                    imgData.data[idx + 2] = 0;
                 }
             }
         }
