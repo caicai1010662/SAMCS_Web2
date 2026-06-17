@@ -82,6 +82,13 @@ def _validate_slice_request(plane: str, ap: int, ml: int, dv: int):
         raise HTTPException(status_code=400, detail="非法切面类型")
     _validate_voxel_coords(ap, dv, ml)
 
+
+def _validate_bregma_slice_request(plane: str, bl: float):
+    if plane not in VALID_PLANES:
+        raise HTTPException(status_code=400, detail="非法切面类型")
+    if not (3.0 <= bl <= 5.5):
+        raise HTTPException(status_code=400, detail="B-L 距离超出合理范围")
+
 @app.get("/")
 def serve_frontend():
     """
@@ -175,6 +182,76 @@ def _bregma_to_ccf(points_ap, points_dv, points_ml, bl_mm=4.1):
     ccf_ml = sz + BREGMA_CCF[2]
 
     return np.round(ccf_ap).astype(int), np.round(ccf_dv).astype(int), np.round(ccf_ml).astype(int)
+
+
+def _bregma_axis_values(size: int, origin: float, scale: float):
+    """Return Bregma-axis coordinates whose pixel indices match the atlas axis."""
+    return (np.arange(size, dtype=np.float32) - origin) * scale
+
+
+def _bregma_slice_grid(plane: str, ap_mm: float, ml_mm: float, dv_mm: float, bl_mm: float):
+    """
+    Build a Bregma-aligned sampling plane and transform it back to CCF voxels.
+
+    The output pixel layout intentionally matches the existing frontend geometry:
+    coronal   -> W=ML, H=DV
+    sagittal  -> W=AP, H=DV
+    horizontal-> W=ML, H=AP
+    """
+    scale = SCALE_MM * (bl_mm / 4.1)
+    ap_axis = _bregma_axis_values(AP_SIZE, BREGMA_CCF[0], scale[0])
+    dv_axis = _bregma_axis_values(DV_SIZE, BREGMA_CCF[1], scale[1])
+    ml_axis = _bregma_axis_values(ML_SIZE, BREGMA_CCF[2], scale[2])
+
+    if plane == "coronal":
+        plane_ml, plane_dv = np.meshgrid(ml_axis, dv_axis)
+        plane_ap = np.full_like(plane_dv, ap_mm, dtype=np.float32)
+    elif plane == "sagittal":
+        plane_ap, plane_dv = np.meshgrid(ap_axis, dv_axis)
+        plane_ml = np.full_like(plane_ap, ml_mm, dtype=np.float32)
+    else:  # horizontal
+        plane_ml, plane_ap = np.meshgrid(ml_axis, ap_axis)
+        plane_dv = np.full_like(plane_ap, dv_mm, dtype=np.float32)
+
+    return _bregma_to_ccf(plane_ap, plane_dv, plane_ml, bl_mm)
+
+
+def _sample_volume_nearest(volume, ccf_ap, ccf_dv, ccf_ml):
+    out = np.zeros(ccf_ap.shape, dtype=volume.dtype)
+    valid = (
+        (ccf_ap >= 0) & (ccf_ap < AP_SIZE) &
+        (ccf_dv >= 0) & (ccf_dv < DV_SIZE) &
+        (ccf_ml >= 0) & (ccf_ml < ML_SIZE)
+    )
+    out[valid] = volume[ccf_ap[valid], ccf_dv[valid], ccf_ml[valid]]
+    return out
+
+
+def _get_bregma_aligned_slice(volume, plane: str, ap: float, ml: float, dv: float, bl: float):
+    ccf_ap, ccf_dv, ccf_ml = _bregma_slice_grid(plane, ap, ml, dv, bl)
+    return _sample_volume_nearest(volume, ccf_ap, ccf_dv, ccf_ml)
+
+
+@app.get("/get_bregma_slice")
+def get_bregma_slice(plane: str = "coronal", ap: float = 0, ml: float = 0,
+                     dv: float = 0, bl: float = 4.1):
+    """
+    Bregma 对齐灰度切片：在 Bregma 坐标系中定义切面，再反变换回 CCF 采样。
+    """
+    _validate_bregma_slice_request(plane, bl)
+    slice_2d = _get_bregma_aligned_slice(template_mmap, plane, ap, ml, dv, bl)
+    return Response(content=slice_2d.tobytes(), media_type="application/octet-stream")
+
+
+@app.get("/get_bregma_annotation_slice")
+def get_bregma_annotation_slice(plane: str = "coronal", ap: float = 0, ml: float = 0,
+                                dv: float = 0, bl: float = 4.1):
+    """
+    Bregma 对齐标注切片：使用 nearest 采样，保留离散脑区标签 ID。
+    """
+    _validate_bregma_slice_request(plane, bl)
+    anno_slice = _get_bregma_aligned_slice(annotation_mmap, plane, ap, ml, dv, bl)
+    return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
 
 
 @app.get("/get_probe_areas")

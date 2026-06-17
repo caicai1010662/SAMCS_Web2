@@ -49,6 +49,7 @@ let currentBaseImageKey = "";
 let currentBaseImageData = null;
 let pendingDrawFrame = 0;
 let pendingDrawArgs = null;
+let lastBregmaAP = 0, lastBregmaML = 0, lastBregmaDV = 0, lastBL = 4.1;
 
 // =============================================================================
 // 坐标系基准常量 - Allen CCF v3 坐标系核心参数
@@ -58,6 +59,7 @@ let pendingDrawArgs = null;
 // CCF 坐标系：X=AP(前后), Y=DV(深度), Z=ML(左右)
 // 体素分辨率：10 μm
 const BREGMA_CCF = new THREE.Vector3(520, 44, 570.5);
+const CCF_SCALE_MM = new THREE.Vector3(-1.031 / 100, 0.885 / 100, 0.952 / 100);
 
 // 标准 C57BL/6J 小鼠 Bregma-Lambda 距离 (mm)
 // 用于个体差异缩放：用户实测距离 / 标准距离 = 缩放因子
@@ -119,12 +121,12 @@ function getLruCache(map, key) {
     return value;
 }
 
-function getPlaneCoord(vAP, vML, vDV) {
-    return currentPlane === 'coronal' ? vAP : (currentPlane === 'sagittal' ? vML : vDV);
+function getBregmaPlaneCoord(ap, ml, dv) {
+    return currentPlane === 'coronal' ? ap : (currentPlane === 'sagittal' ? ml : dv);
 }
 
-function getSliceKey(vAP, vML, vDV) {
-    return `${currentPlane}:${getPlaneCoord(vAP, vML, vDV)}`;
+function getSliceKey(ap, ml, dv, bl) {
+    return `bregma:${currentPlane}:${getBregmaPlaneCoord(ap, ml, dv).toFixed(3)}:bl=${bl.toFixed(3)}`;
 }
 
 function getVoxelKey(vAP, vDV, vML) {
@@ -144,14 +146,14 @@ function useSliceData(cacheKey, sliceEntry) {
     invalidateBaseLayer();
 }
 
-function requestDrawSlice(vAP, vML, vDV) {
-    pendingDrawArgs = { vAP, vML, vDV };
+function requestDrawSlice(ap, ml, dv, bl) {
+    pendingDrawArgs = { ap, ml, dv, bl };
     if (pendingDrawFrame) return;
     pendingDrawFrame = requestAnimationFrame(() => {
         pendingDrawFrame = 0;
         const args = pendingDrawArgs;
         pendingDrawArgs = null;
-        if (args) drawSliceForPlane(args.vAP, args.vML, args.vDV);
+        if (args) drawSliceForPlane(args.ap, args.ml, args.dv, args.bl);
     });
 }
 
@@ -473,16 +475,16 @@ document.getElementById('showLabels').addEventListener('change', (e) => {
 function draw2DFromCurrentCoords() {
     if (lastVoxelML < 0 || lastVoxelDV < 0 || lastVoxelAP < 0) return;
     invalidateBaseLayer();
-    requestDrawSlice(lastVoxelAP, lastVoxelML, lastVoxelDV);
+    requestDrawSlice(lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL);
 }
 
 // =============================================================================
 // 运动学计算 - 核心功能：坐标变换 + 脑区查询 + 2D 渲染
 // =============================================================================
 
-async function loadSliceData(vAP, vML, vDV, W, H) {
-    const cacheKey = getSliceKey(vAP, vML, vDV);
-    const planeCoord = getPlaneCoord(vAP, vML, vDV);
+async function loadSliceData(ap, ml, dv, bl, W, H) {
+    const cacheKey = getSliceKey(ap, ml, dv, bl);
+    const planeCoord = getBregmaPlaneCoord(ap, ml, dv);
     if (currentSliceKey !== cacheKey && activeSliceAbortController) {
         activeSliceAbortController.abort();
         activeSliceAbortController = null;
@@ -499,13 +501,13 @@ async function loadSliceData(vAP, vML, vDV, W, H) {
     const controller = new AbortController();
     activeSliceAbortController = controller;
     const requestId = ++sliceRequestId;
-    const params = new URLSearchParams({ plane: currentPlane, ap: vAP, ml: vML, dv: vDV });
+    const params = new URLSearchParams({ plane: currentPlane, ap, ml, dv, bl });
     sliceStatusEl.innerText = "切片数据加载中...";
 
     try {
         const [resGray, resAnno] = await Promise.all([
-            fetch(`/get_slice?${params}`, { signal: controller.signal }),
-            fetch(`/get_annotation_slice?${params}`, { signal: controller.signal })
+            fetch(`/get_bregma_slice?${params}`, { signal: controller.signal }),
+            fetch(`/get_bregma_annotation_slice?${params}`, { signal: controller.signal })
         ]);
 
         if (!resGray.ok || !resAnno.ok) {
@@ -608,7 +610,7 @@ function renderRegionInfo(regionId) {
  *  1. 更新大脑模型的个体差异缩放
  *  2. 计算探针位置和姿态（Bregma 空间）
  *  3. 将探针尖位置反算为 CCF 体素坐标
- *  4. 向后端请求切片数据（仅在 AP 坐标变化时）
+ *  4. 向后端请求 Bregma 对齐切片数据
  *  5. 查询体素所属脑区并更新显示
  *  6. 渲染 2D 冠状面切片
  */
@@ -649,6 +651,7 @@ async function updateKinematics() {
     const vML = Math.round(tipVoxel.z);
 
     lastVoxelML = vML; lastVoxelDV = vDV; lastVoxelAP = vAP;
+    lastBregmaAP = ap; lastBregmaML = ml; lastBregmaDV = dv; lastBL = bl;
 
     // 越界检查：CCF 矩阵维度为 1320×800×1140
     if (vAP < 0 || vAP > 1319 || vDV < 0 || vDV > 799 || vML < 0 || vML > 1139) {
@@ -661,12 +664,12 @@ async function updateKinematics() {
     }
 
     // ---- Step 7: 根据切面类型请求切片数据 ----
-    const { W, H } = getSliceGeometry(vAP, vML, vDV);
-    const sliceReady = await loadSliceData(vAP, vML, vDV, W, H);
+    const { W, H } = getSliceGeometry(ap, ml, dv, bl);
+    const sliceReady = await loadSliceData(ap, ml, dv, bl, W, H);
     if (!sliceReady) return;
 
     // ---- Step 8: 渲染 2D 切片（灰度底图 + 彩色脑区覆盖 + 十字线）----
-    requestDrawSlice(vAP, vML, vDV);
+    requestDrawSlice(ap, ml, dv, bl);
 
     // ---- Step 9: 查询体素所属脑区 ----
     updateRegionInfo(vAP, vDV, vML);
@@ -686,31 +689,37 @@ async function updateKinematics() {
  *  4. 青色十字线定位（标示当前 ML/DV 坐标）
  *  5. 红色圆点标记（精确探针位置）
  *
- * @param {number} vAP - 当前探针的 AP 体素坐标
- * @param {number} vML - 当前探针的 ML 体素坐标
- * @param {number} vDV - 当前探针的 DV 体素坐标
+ * @param {number} ap - 当前探针的 AP Bregma 坐标
+ * @param {number} ml - 当前探针的 ML Bregma 坐标
+ * @param {number} dv - 当前探针的 DV Bregma 坐标
  */
-function getSliceGeometry(vAP, vML, vDV) {
+function bregmaAxisPixel(value, origin, scale, bl) {
+    return origin + value / (scale * (bl / STD_BL_DIST));
+}
+
+function getSliceGeometry(ap, ml, dv, bl) {
+    const apX = bregmaAxisPixel(ap, BREGMA_CCF.x, CCF_SCALE_MM.x, bl);
+    const dvY = bregmaAxisPixel(dv, BREGMA_CCF.y, CCF_SCALE_MM.y, bl);
+    const mlX = bregmaAxisPixel(ml, BREGMA_CCF.z, CCF_SCALE_MM.z, bl);
+
     switch (currentPlane) {
         case 'coronal':
         default:
-            return { W: 1140, H: 800, crossX: vML, crossY: vDV };
+            return { W: 1140, H: 800, crossX: mlX, crossY: dvY };
         case 'sagittal':
-            return { W: 1320, H: 800, crossX: vAP, crossY: vDV };
+            return { W: 1320, H: 800, crossX: apX, crossY: dvY };
         case 'horizontal':
-            return { W: 1140, H: 1320, crossX: vML, crossY: vAP };
+            return { W: 1140, H: 1320, crossX: mlX, crossY: apX };
     }
 }
 
-function drawSliceForPlane(vAP, vML, vDV) {
+function drawSliceForPlane(ap, ml, dv, bl) {
     if (!currentSliceData) return;
 
-    const { W, H, crossX, crossY } = getSliceGeometry(vAP, vML, vDV);
+    const { W, H, crossX, crossY } = getSliceGeometry(ap, ml, dv, bl);
     if (canvas2d.width !== W) canvas2d.width = W;
     if (canvas2d.height !== H) canvas2d.height = H;
-
-    // 非冠状切面补偿 CCF 5° 解剖偏转
-    canvas2d.style.transform = (currentPlane !== 'coronal') ? 'rotate(-5deg)' : '';
+    canvas2d.style.transform = '';
 
     draw2DCanvas(W, H, crossX, crossY);
 }
