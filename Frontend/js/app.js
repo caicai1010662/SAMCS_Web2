@@ -711,7 +711,7 @@ function draw2DCanvas(W, H, crossX, crossY) {
         showOverlay ? 1 : 0,
         showOutline ? 1 : 0,
         showLabels ? 1 : 0,
-        0.8.toFixed(3)
+        0.9.toFixed(3)
     ].join('|');
 
     if (!currentBaseImageData || currentBaseImageKey !== baseImageKey) {
@@ -723,7 +723,7 @@ function draw2DCanvas(W, H, crossX, crossY) {
 
             // 灰度模板底图
             if (showTemplate) {
-                let gray = currentSliceData[i] * 0.15;
+                let gray = currentSliceData[i] * 0.5;
                 if (gray > 255) gray = 255;
                 r = gray; g = gray; b = gray;
             }
@@ -735,13 +735,13 @@ function draw2DCanvas(W, H, crossX, crossY) {
                     const info = brainDict[regionIndex];
                     if (info && info.rgb) {
                         if (showTemplate) {
-                            r = r * (1 - 0.8) + info.rgb[0] * 0.8;
-                            g = g * (1 - 0.8) + info.rgb[1] * 0.8;
-                            b = b * (1 - 0.8) + info.rgb[2] * 0.8;
+                            r = r * (1 - 0.9) + info.rgb[0] * 0.9;
+                            g = g * (1 - 0.9) + info.rgb[1] * 0.9;
+                            b = b * (1 - 0.9) + info.rgb[2] * 0.9;
                         } else {
-                            r = info.rgb[0] * 0.8;
-                            g = info.rgb[1] * 0.8;
-                            b = info.rgb[2] * 0.8;
+                            r = info.rgb[0] * 0.9;
+                            g = info.rgb[1] * 0.9;
+                            b = info.rgb[2] * 0.9;
                         }
                     }
                 }
@@ -780,9 +780,9 @@ function draw2DCanvas(W, H, crossX, crossY) {
 
         // ---- Pass 3: 文字标注 — 像素统计质心 + 碰撞检测 + 面积优先 ----
         if (showLabels && currentAnnotationData) {
-            const MIN_AREA = 500;           // 最小像素面积（太小不标注）
+            const MIN_AREA = 10;           // 最小像素面积（太小不标注）
             const FONT_SIZE = 10;           // px
-            const STROKE_W = 2;             // 描边宽度
+            const STROKE_W = 1;             // 描边宽度
 
             // Step A: 遍历全图，统计每个脑区的真实面积、质心、边界框
             const stats = {};   // ri → { area, sumX, sumY, minX, maxX, minY, maxY }
@@ -860,7 +860,7 @@ function draw2DCanvas(W, H, crossX, crossY) {
                 ctx2d.lineWidth = STROKE_W;
                 ctx2d.strokeText(c.acronym, c.cx, c.cy);
                 // 深色填充
-                ctx2d.fillStyle = '#1e1e1e';
+                ctx2d.fillStyle = '#000000';
                 ctx2d.fillText(c.acronym, c.cx, c.cy);
             }
             currentBaseImageData = ctx2d.getImageData(0, 0, W, H);
@@ -873,8 +873,8 @@ function draw2DCanvas(W, H, crossX, crossY) {
     }
 
     // ---- 探针十字线 + 尖点标记 ----
-    ctx2d.strokeStyle = 'rgba(0, 255, 255, 0.8)';
-    ctx2d.lineWidth = 3;
+    ctx2d.strokeStyle = 'rgb(255, 255, 255)';
+    ctx2d.lineWidth = 3.5;
     ctx2d.beginPath();
     ctx2d.moveTo(crossX, 0);
     ctx2d.lineTo(crossX, H);
