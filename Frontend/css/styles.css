@@ -610,7 +610,7 @@ input[type="range"]::-moz-range-thumb {
 
 /* 2D 模式下隐藏脑区名称 */
 #workspace.view-2d #regionInfo3d {
-    visibility: hidden;
+    display: none;
 }
 
 /* 切面切换按钮 — 2D 视图左下角 */
