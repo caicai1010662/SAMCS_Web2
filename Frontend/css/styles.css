@@ -373,8 +373,7 @@ input[type="range"]::-moz-range-thumb {
 
 /* 单主视图模式：根据 workspace 状态切换 3D 工具与 2D 工具 */
 #workspace.view-3d #sliceViewBtns,
-#workspace.view-3d #sliceOverlayCtrls,
-#workspace.view-2d #viewBtns {
+#workspace.view-3d #sliceOverlayCtrls {
     display: none;
 }
 
@@ -478,32 +477,6 @@ input[type="range"]::-moz-range-thumb {
     overflow: hidden;
     position: relative;
     min-height: 0;
-}
-
-/* 视角切换按钮 — 3D 视图左上角浮动 */
-#viewBtns {
-    display: flex;
-    gap: 2px;
-}
-#viewBtns button {
-    padding: 3px 8px;
-    background: rgba(255, 255, 255, 0.85);
-    color: var(--text-muted);
-    border: 1px solid var(--border-main);
-    border-radius: var(--radius-sm);
-    font-size: 11px;
-    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
-    cursor: pointer;
-    transition: all var(--transition-fast);
-}
-#viewBtns button:hover {
-    background: var(--bg-hover);
-    color: var(--text-main);
-}
-#viewBtns button.active {
-    background: var(--accent-blue);
-    color: #fff;
-    border-color: var(--accent-blue);
 }
 
 /* 切片图层控制 — 2D 视图左侧 */

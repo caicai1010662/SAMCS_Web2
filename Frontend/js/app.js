@@ -608,19 +608,6 @@ document.getElementById('mainViewBtns').addEventListener('click', (e) => {
     setMainView(e.target.dataset.mainView);
 });
 
-// 3D 视角重置按钮
-document.getElementById('viewBtns').addEventListener('click', (e) => {
-    if (e.target.tagName !== 'BUTTON') return;
-    document.querySelectorAll('#viewBtns button').forEach(b => b.classList.remove('active'));
-    e.target.classList.add('active');
-
-    controls.target.set(0, 0, 0);  // 聚焦 Bregma
-    camera.up.set(0, 1, 0);
-    camera.position.set(9, 9, 9);
-    controls.enableRotate = true;
-    controls.update();
-});
-
 // 切面切换按钮
 document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
     if (e.target.tagName !== 'BUTTON') return;
