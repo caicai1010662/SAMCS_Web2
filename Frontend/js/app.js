@@ -25,6 +25,15 @@ let obliqueSliceW = 1140;              // 斜切面画布宽度（从后端响�
 let obliqueSliceH = 800;               // 斜切面画布高度
 let obliqueTipX = 570;                 // 斜切面针尖 X 像素坐标
 let obliqueTipY = 44;                  // 斜切面针尖 Y 像素坐标
+// 3D 斜切面：脑内半透明纹理平面
+let oblique3dMesh = null;              // THREE.Mesh
+let oblique3dTexture = null;           // THREE.CanvasTexture
+let offscreenCanvas3d = null;          // OffscreenCanvas 用于生成纹理
+let offscreenCtx3d = null;
+let showOblique3D = true;              // 3D 斜切面显示开关
+let obliqueHMin = -6, obliqueHMax = 6; // Bregma mm 水平轴范围
+let obliqueDvMin = -1, obliqueDvMax = 7; // Bregma mm DV 轴范围
+let obliqueHdirAp = 0, obliqueHdirMl = 1; // 水平轴方向（Bregma AP/ML 分量）
 let sliceRequestId = 0;                // 切片请求序号，用于忽略过期响应
 let voxelRequestId = 0;                // 单点脑区查询序号，用于忽略过期响应
 let brainMesh = null;                  // Three.js 中大脑 3D 模型的引用
@@ -392,6 +401,134 @@ probeGroup.renderOrder = 0;
 scene.add(probeGroup);
 
 // =============================================================================
+// 3D 斜切面 — 脑内半透明纹理平面（与 NTE surface 等价）
+// =============================================================================
+
+// 离屏 Canvas 用于生成 3D 纹理
+offscreenCanvas3d = document.createElement('canvas');
+offscreenCtx3d = offscreenCanvas3d.getContext('2d', { willReadFrequently: true });
+
+// 纹理
+oblique3dTexture = new THREE.CanvasTexture(offscreenCanvas3d);
+oblique3dTexture.flipY = false;  // Canvas 原点在左上，保持与离屏一致
+oblique3dTexture.minFilter = THREE.LinearFilter;
+oblique3dTexture.magFilter = THREE.LinearFilter;
+
+// 网格初始几何体（4 顶点矩形，等数据到达后更新位置）
+const _dummyGeom = new THREE.PlaneGeometry(1, 1);
+const _obliqueMat = new THREE.MeshBasicMaterial({
+    map: oblique3dTexture,
+    transparent: true,
+    opacity: 0.72,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+});
+oblique3dMesh = new THREE.Mesh(_dummyGeom, _obliqueMat);
+oblique3dMesh.renderOrder = 0;
+oblique3dMesh.visible = false;
+oblique3dMesh.name = 'oblique3dSlice';
+scene.add(oblique3dMesh);
+
+/**
+ * 更新 3D 斜切面网格的空间位置与尺寸。
+ * 使用自定义 BufferGeometry 直接设置世界坐标顶点，避免复杂的旋转计算。
+ *
+ * @param {number} ap - 探针尖 AP (Bregma mm)
+ * @param {number} ml - 探针尖 ML (Bregma mm)
+ */
+function updateOblique3dMesh(ap, ml) {
+    const hMin = obliqueHMin, hMax = obliqueHMax;
+    const dvMin = obliqueDvMin, dvMax = obliqueDvMax;
+    const hAp = obliqueHdirAp, hMl = obliqueHdirMl;
+
+    // 四个角在 Bregma 空间 (AP, DV, ML)
+    // Three.js: X=AP, Y=-DV, Z=ML
+    const bl = new THREE.Vector3(ap + hMin * hAp, -dvMin, ml + hMin * hMl);
+    const br = new THREE.Vector3(ap + hMax * hAp, -dvMin, ml + hMax * hMl);
+    const tr = new THREE.Vector3(ap + hMax * hAp, -dvMax, ml + hMax * hMl);
+    const tl = new THREE.Vector3(ap + hMin * hAp, -dvMax, ml + hMin * hMl);
+
+    const vertices = new Float32Array([
+        bl.x, bl.y, bl.z,   // 0: BL
+        br.x, br.y, br.z,   // 1: BR
+        tr.x, tr.y, tr.z,   // 2: TR
+        tl.x, tl.y, tl.z,   // 3: TL
+    ]);
+
+    // UV: BL→(0,0) dv_min, TR→(1,1) dv_max（配合 flipY=false）
+    const uvs = new Float32Array([0, 0,  1, 0,  1, 1,  0, 1]);
+    const indices = [0, 1, 2, 0, 2, 3];
+
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+    geom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geom.setIndex(indices);
+    geom.computeVertexNormals();
+
+    oblique3dMesh.geometry.dispose();
+    oblique3dMesh.geometry = geom;
+}
+
+/**
+ * 将当前 2D 基底图像（无标签/十字线）渲染到离屏 Canvas 并刷新 3D 纹理。
+ */
+function updateOblique3dTexture() {
+    if (!currentSliceData || !offscreenCtx3d) return;
+    const W = obliqueSliceW, H = obliqueSliceH;
+    if (W <= 0 || H <= 0) return;
+
+    if (offscreenCanvas3d.width !== W) offscreenCanvas3d.width = W;
+    if (offscreenCanvas3d.height !== H) offscreenCanvas3d.height = H;
+
+    // 复用 2D 渲染管线生成 ImageData
+    const imgData = offscreenCtx3d.createImageData(W, H);
+
+    for (let i = 0; i < currentSliceData.length; i++) {
+        let r = 0, g = 0, b = 0;
+
+        if (showTemplate) {
+            let gray = currentSliceData[i] * 0.5;
+            if (gray > 255) gray = 255;
+            r = gray; g = gray; b = gray;
+        }
+
+        if (showOverlay && currentAnnotationData) {
+            const regionIndex = currentAnnotationData[i];
+            if (regionIndex > 1) {
+                const info = brainDict[regionIndex];
+                if (info && info.rgb) {
+                    if (showTemplate) {
+                        r = r * 0.1 + info.rgb[0] * 0.9;
+                        g = g * 0.1 + info.rgb[1] * 0.9;
+                        b = b * 0.1 + info.rgb[2] * 0.9;
+                    } else {
+                        r = info.rgb[0] * 0.9;
+                        g = info.rgb[1] * 0.9;
+                        b = info.rgb[2] * 0.9;
+                    }
+                }
+            }
+        }
+
+        const idx = i * 4;
+        imgData.data[idx] = r;
+        imgData.data[idx + 1] = g;
+        imgData.data[idx + 2] = b;
+        imgData.data[idx + 3] = 255;
+    }
+
+    // 轮廓描边
+    if (showOutline && currentAnnotationData) {
+        const boundaryMask = buildBoundaryMask8(currentAnnotationData, W, H);
+        drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [255, 255, 255], 0.5);
+        drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [32, 32, 32], 0.6);
+    }
+
+    offscreenCtx3d.putImageData(imgData, 0, 0);
+    oblique3dTexture.needsUpdate = true;
+}
+
+// =============================================================================
 // 渲染循环
 // =============================================================================
 
@@ -473,6 +610,8 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
     document.querySelectorAll('#sliceViewBtns button').forEach(b => b.classList.remove('active'));
     e.target.classList.add('active');
     currentPlane = e.target.dataset.plane;
+    // 非斜切面时隐藏 3D 斜切网格
+    if (oblique3dMesh) oblique3dMesh.visible = (currentPlane === 'oblique' && showOblique3D);
     lastSliceCoord = -1;  // 强制重新加载
     updateKinematics();
 });
@@ -518,6 +657,17 @@ document.getElementById('showOutline').addEventListener('change', (e) => {
 document.getElementById('showLabels').addEventListener('change', (e) => {
     showLabels = e.target.checked;
     draw2DFromCurrentCoords();
+});
+
+// 3D 斜切面显示开关
+document.getElementById('showOblique3D').addEventListener('change', (e) => {
+    showOblique3D = e.target.checked;
+    if (oblique3dMesh) {
+        oblique3dMesh.visible = (currentPlane === 'oblique' && showOblique3D);
+    }
+    if (showOblique3D && currentPlane === 'oblique') {
+        updateOblique3dTexture();
+    }
 });
 
 
@@ -588,6 +738,19 @@ async function loadSliceData(ap, ml, dv, bl, pitch, yaw) {
             obliqueSliceH = H;
             obliqueTipX = parseFloat(resGray.headers.get('X-Slice-TipX'));
             obliqueTipY = parseFloat(resGray.headers.get('X-Slice-TipY'));
+            // 3D 斜切面空间范围
+            obliqueHMin = parseFloat(resGray.headers.get('X-Slice-HMin'));
+            obliqueHMax = parseFloat(resGray.headers.get('X-Slice-HMax'));
+            obliqueDvMin = parseFloat(resGray.headers.get('X-Slice-DvMin'));
+            obliqueDvMax = parseFloat(resGray.headers.get('X-Slice-DvMax'));
+            // 水平轴方向（与后端 _oblique_slice_grid 一致）
+            const pRad = THREE.MathUtils.degToRad(90 - pitch);
+            const yRad = THREE.MathUtils.degToRad(-yaw);
+            const dx = Math.sin(yRad);
+            const dz = Math.sin(pRad) * Math.cos(yRad);
+            const hMag = Math.sqrt(dx * dx + dz * dz);
+            if (hMag < 1e-10) { obliqueHdirAp = 0; obliqueHdirMl = 1; }
+            else { obliqueHdirAp = dx / hMag; obliqueHdirMl = dz / hMag; }
         } else {
             const geom = getSliceGeometry(ap, ml, dv, bl);
             W = geom.W;
@@ -628,6 +791,14 @@ async function loadSliceData(ap, ml, dv, bl, pitch, yaw) {
         };
         setLruCache(sliceCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
         useSliceData(cacheKey, sliceEntry);
+
+        // 更新 3D 斜切面
+        if (isOblique) {
+            updateOblique3dMesh(ap, ml);
+            updateOblique3dTexture();
+            oblique3dMesh.visible = showOblique3D;
+        }
+
         sliceStatusEl.innerText = "切片数据加载成功";
         return true;
     } catch (e) {
@@ -950,6 +1121,14 @@ function draw2DCanvas(W, H, crossX, crossY) {
         }
 
         ctx2d.putImageData(imgData, 0, 0);
+
+        // 同步更新 3D 斜切面纹理（含基底+轮廓，不含标签和十字线）
+        if (currentPlane === 'oblique' && showOblique3D && offscreenCtx3d) {
+            if (offscreenCanvas3d.width !== W) offscreenCanvas3d.width = W;
+            if (offscreenCanvas3d.height !== H) offscreenCanvas3d.height = H;
+            offscreenCtx3d.putImageData(imgData, 0, 0);
+            oblique3dTexture.needsUpdate = true;
+        }
 
         // ---- Pass 3: 文字标注 — 像素统计质心 + 碰撞检测 + 面积优先 ----
         if (showLabels && currentAnnotationData) {

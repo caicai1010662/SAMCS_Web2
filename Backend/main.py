@@ -349,7 +349,12 @@ def _oblique_slice_grid(ap_mm: float, ml_mm: float, dv_mm: float,
         tip_x_pixel = 0.0
     tip_y_pixel = dv_mm / scale[1] + BREGMA_CCF[1]
 
-    return ccf_ap, ccf_dv, ccf_ml, oblique_W, oblique_H, tip_x_pixel, tip_y_pixel
+    # 空间范围（Bregma mm），前端用于 3D 斜切面定位
+    dv_min = float(dv_axis[0])
+    dv_max = float(dv_axis[-1])
+
+    return (ccf_ap, ccf_dv, ccf_ml, oblique_W, oblique_H,
+            tip_x_pixel, tip_y_pixel, h_min, h_max, dv_min, dv_max)
 
 
 @app.get("/get_oblique_slice")
@@ -362,7 +367,7 @@ def get_oblique_slice(ap: float = 0, ml: float = 0, dv: float = 0,
     """
     if not (3.0 <= bl <= 5.5):
         raise HTTPException(status_code=400, detail="B-L 距离超出合理范围")
-    ccf_ap, ccf_dv, ccf_ml, W, H, tip_x, tip_y = \
+    ccf_ap, ccf_dv, ccf_ml, W, H, tip_x, tip_y, h_min, h_max, dv_min, dv_max = \
         _oblique_slice_grid(ap, ml, dv, pitch, yaw, bl)
     slice_2d = _sample_volume_nearest(template_mmap, ccf_ap, ccf_dv, ccf_ml)
     return Response(
@@ -373,6 +378,10 @@ def get_oblique_slice(ap: float = 0, ml: float = 0, dv: float = 0,
             "X-Slice-Height": str(H),
             "X-Slice-TipX": f"{tip_x:.3f}",
             "X-Slice-TipY": f"{tip_y:.3f}",
+            "X-Slice-HMin": f"{h_min:.4f}",
+            "X-Slice-HMax": f"{h_max:.4f}",
+            "X-Slice-DvMin": f"{dv_min:.4f}",
+            "X-Slice-DvMax": f"{dv_max:.4f}",
         },
     )
 
@@ -385,7 +394,7 @@ def get_oblique_annotation_slice(ap: float = 0, ml: float = 0, dv: float = 0,
     """
     if not (3.0 <= bl <= 5.5):
         raise HTTPException(status_code=400, detail="B-L 距离超出合理范围")
-    ccf_ap, ccf_dv, ccf_ml, W, H, tip_x, tip_y = \
+    ccf_ap, ccf_dv, ccf_ml, W, H, tip_x, tip_y, h_min, h_max, dv_min, dv_max = \
         _oblique_slice_grid(ap, ml, dv, pitch, yaw, bl)
     anno_slice = _sample_volume_nearest(annotation_mmap, ccf_ap, ccf_dv, ccf_ml)
     return Response(
@@ -396,6 +405,10 @@ def get_oblique_annotation_slice(ap: float = 0, ml: float = 0, dv: float = 0,
             "X-Slice-Height": str(H),
             "X-Slice-TipX": f"{tip_x:.3f}",
             "X-Slice-TipY": f"{tip_y:.3f}",
+            "X-Slice-HMin": f"{h_min:.4f}",
+            "X-Slice-HMax": f"{h_max:.4f}",
+            "X-Slice-DvMin": f"{dv_min:.4f}",
+            "X-Slice-DvMax": f"{dv_max:.4f}",
         },
     )
 
