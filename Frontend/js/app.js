@@ -210,7 +210,7 @@ autoLoadDictionary();
 
 const threeContainer = document.getElementById('threejs-container');
 const scene = new THREE.Scene();
-scene.background = null;  // 透明背景
+scene.background = new THREE.Color(0xffffff);
 
 // 透视相机：50° 视场角，近裁面 0.1，远裁面 1000
 const camera = new THREE.PerspectiveCamera(50, threeContainer.clientWidth / threeContainer.clientHeight, 0.1, 1000);
