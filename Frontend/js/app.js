@@ -214,7 +214,7 @@ scene.background = new THREE.Color(0xffffff);
 
 // 透视相机：50° 视场角，近裁面 0.1，远裁面 1000
 const camera = new THREE.PerspectiveCamera(50, threeContainer.clientWidth / threeContainer.clientHeight, 0.1, 1000);
-camera.position.set(-15, 10, 15);
+camera.position.set(9, 9, 9);
 
 // WebGL 渲染器：开启抗锯齿
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -392,9 +392,9 @@ document.getElementById('viewBtns').addEventListener('click', (e) => {
     camera.up.set(0, 1, 0);
     switch (e.target.dataset.view) {
         case 'coronal':     camera.position.set(-15, cy, 0); break;
-        case 'sagittal':    camera.position.set(0, cy, 15); break;
+        case 'sagittal':    camera.position.set(0, cy, -15); break;
         case 'horizontal':  camera.position.set(brainCenter.x, 15, brainCenter.z); camera.up.set(1, 0, 0); break;
-        default:            camera.position.set(-15, 10, 15); break;
+        default:            camera.position.set(9, 9, 9); break;
     }
     controls.target.copy(brainCenter);
     controls.update();
