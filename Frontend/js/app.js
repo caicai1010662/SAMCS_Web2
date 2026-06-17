@@ -138,7 +138,7 @@ function getBregmaPlaneCoord(ap, ml, dv) {
 
 function getSliceKey(ap, ml, dv, bl, pitch, yaw) {
     if (currentPlane === 'oblique') {
-        return `bregma:oblique:p=${pitch.toFixed(1)}:y=${yaw.toFixed(1)}:ap=${ap.toFixed(2)}:ml=${ml.toFixed(2)}:bl=${bl.toFixed(3)}`;
+        return `bregma:oblique:p=${pitch.toFixed(1)}:y=${yaw.toFixed(1)}:ap=${ap.toFixed(2)}:ml=${ml.toFixed(2)}:dv=${dv.toFixed(2)}:bl=${bl.toFixed(3)}`;
     }
     return `bregma:${currentPlane}:${getBregmaPlaneCoord(ap, ml, dv).toFixed(3)}:bl=${bl.toFixed(3)}`;
 }
@@ -157,6 +157,13 @@ function useSliceData(cacheKey, sliceEntry) {
     lastSliceCoord = sliceEntry.planeCoord;
     currentSliceData = sliceEntry.gray;
     currentAnnotationData = sliceEntry.annotation;
+    // 斜切面：从缓存条目恢复动态尺寸，避免画布与数据不匹配
+    if (sliceEntry.obliqueW !== undefined) {
+        obliqueSliceW = sliceEntry.obliqueW;
+        obliqueSliceH = sliceEntry.obliqueH;
+        obliqueTipX = sliceEntry.obliqueTX;
+        obliqueTipY = sliceEntry.obliqueTY;
+    }
     invalidateBaseLayer();
 }
 
@@ -613,7 +620,11 @@ async function loadSliceData(ap, ml, dv, bl, pitch, yaw) {
             gray: new Uint16Array(grayBuffer),
             annotation: annoBuffer.byteLength === numPixels * 4
                 ? new Uint32Array(annoBuffer)
-                : (annoBuffer.byteLength === numPixels * 2 ? new Uint16Array(annoBuffer) : new Uint8Array(annoBuffer))
+                : (annoBuffer.byteLength === numPixels * 2 ? new Uint16Array(annoBuffer) : new Uint8Array(annoBuffer)),
+            obliqueW: isOblique ? W : undefined,
+            obliqueH: isOblique ? H : undefined,
+            obliqueTX: isOblique ? obliqueTipX : undefined,
+            obliqueTY: isOblique ? obliqueTipY : undefined,
         };
         setLruCache(sliceCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
         useSliceData(cacheKey, sliceEntry);

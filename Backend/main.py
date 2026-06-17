@@ -43,7 +43,7 @@ TEMPLATE_PATH = os.path.join(DATA_DIR, "template_volume_10um.npy")
 AP_SIZE = 1320
 DV_SIZE = 800
 ML_SIZE = 1140
-VALID_PLANES = {"coronal", "sagittal", "horizontal", "oblique"}
+VALID_PLANES = {"coronal", "sagittal", "horizontal"}
 
 # 将整个 Data 文件夹挂载为静态文件目录，前端可直接获取 .obj 模型和 .csv 字典
 app.mount("/models", StaticFiles(directory=DATA_DIR), name="models")
@@ -342,8 +342,11 @@ def _oblique_slice_grid(ap_mm: float, ml_mm: float, dv_mm: float,
     # ---- Step 5: Bregma → CCF ----
     ccf_ap, ccf_dv, ccf_ml = _bregma_to_ccf(ap_grid, dv_grid, ml_grid, bl_mm)
 
-    # ---- Step 6: 针尖像素坐标 ----
-    tip_x_pixel = -h_min / OBLIQUE_RESOLUTION
+    # ---- Step 6: 针尖像素坐标（使用 linspace 真实步长，而非固定 OBLIQUE_RESOLUTION）----
+    if oblique_W > 1:
+        tip_x_pixel = -h_min * (oblique_W - 1) / h_range
+    else:
+        tip_x_pixel = 0.0
     tip_y_pixel = dv_mm / scale[1] + BREGMA_CCF[1]
 
     return ccf_ap, ccf_dv, ccf_ml, oblique_W, oblique_H, tip_x_pixel, tip_y_pixel
