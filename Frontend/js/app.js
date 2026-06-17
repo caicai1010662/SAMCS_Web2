@@ -310,13 +310,6 @@ function loadBrainModel(resolution) {
 // 默认加载 50μm 模型
 loadBrainModel('50um');
 
-// 精度按钮组事件
-document.getElementById('resoGroup').addEventListener('click', (e) => {
-    if (e.target.tagName !== 'BUTTON') return;
-    document.querySelectorAll('#resoGroup button').forEach(b => b.classList.remove('active'));
-    e.target.classList.add('active');
-    loadBrainModel(e.target.dataset.reso);
-});
 
 /**
  * 按当前 B-L 距离均匀缩放大脑模型。
