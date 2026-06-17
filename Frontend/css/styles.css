@@ -59,7 +59,6 @@ body {
     font-size: 13px;
     font-weight: 400;
     line-height: 1.5;
-    display: flex;
     height: 100vh;
     overflow: hidden;
 }
@@ -449,6 +448,45 @@ input[type="range"]::-moz-range-thumb {
 #sliceOverlayCtrls input[type="checkbox"] {
     margin: 0 4px 0 0;
     accent-color: var(--accent-blue);
+}
+
+/* 立体定位控件 — 3D 视图右下角 */
+#stereotaxicCtrls {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background: rgba(255, 255, 255, 0.85);
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-main);
+    min-width: 200px;
+}
+#stereotaxicCtrls .ctrl-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+#stereotaxicCtrls label {
+    font-size: 11px;
+    font-family: \"Microsoft YaHei\", \"微软雅黑\", sans-serif;
+    color: var(--text-main);
+    min-width: 28px;
+    white-space: nowrap;
+}
+#stereotaxicCtrls .val {
+    font-size: 10px;
+    font-family: \"Consolas\", monospace;
+    color: var(--accent-blue);
+    min-width: 36px;
+    text-align: right;
+}
+#stereotaxicCtrls input[type=\"range\"] {
+    flex: 1;
+    width: 80px;
 }
 
 /* 脑区名称 — 3D 视图右上角 */
