@@ -307,8 +307,8 @@ function loadBrainModel(resolution) {
     );
 }
 
-// 默认加载 100μm 模型
-loadBrainModel('100um');
+// 默认加载 50μm 模型
+loadBrainModel('50um');
 
 // 精度按钮组事件
 document.getElementById('resoGroup').addEventListener('click', (e) => {
@@ -698,6 +698,71 @@ function drawSliceForPlane(vAP, vML, vDV) {
     draw2DCanvas(W, H, crossX, crossY);
 }
 
+function blendPixel(imgData, pixelIndex, rgb, alpha) {
+    const idx = pixelIndex * 4;
+    const inv = 1 - alpha;
+    imgData.data[idx] = imgData.data[idx] * inv + rgb[0] * alpha;
+    imgData.data[idx + 1] = imgData.data[idx + 1] * inv + rgb[1] * alpha;
+    imgData.data[idx + 2] = imgData.data[idx + 2] * inv + rgb[2] * alpha;
+}
+
+function buildBoundaryMask8(annotationData, W, H) {
+    const total = annotationData.length;
+    const boundaryMask = new Uint8Array(total);
+
+    for (let i = 0; i < total; i++) {
+        const ri = annotationData[i];
+        if (ri <= 1) continue;
+
+        const x = i % W;
+        const y = (i / W) | 0;
+        let isBoundary = false;
+
+        for (let dy = -1; dy <= 1 && !isBoundary; dy++) {
+            const ny = y + dy;
+            if (ny < 0 || ny >= H) continue;
+
+            for (let dx = -1; dx <= 1; dx++) {
+                if (dx === 0 && dy === 0) continue;
+                const nx = x + dx;
+                if (nx < 0 || nx >= W) continue;
+
+                if (annotationData[ny * W + nx] !== ri) {
+                    isBoundary = true;
+                    break;
+                }
+            }
+        }
+
+        if (isBoundary) boundaryMask[i] = 1;
+    }
+
+    return boundaryMask;
+}
+
+function drawDilatedBoundary(imgData, boundaryMask, W, H, radius, rgb, alpha) {
+    const radiusSq = radius * radius;
+    const total = boundaryMask.length;
+
+    for (let i = 0; i < total; i++) {
+        if (!boundaryMask[i]) continue;
+
+        const x = i % W;
+        const y = (i / W) | 0;
+        for (let dy = -radius; dy <= radius; dy++) {
+            const ny = y + dy;
+            if (ny < 0 || ny >= H) continue;
+
+            for (let dx = -radius; dx <= radius; dx++) {
+                if (dx * dx + dy * dy > radiusSq) continue;
+                const nx = x + dx;
+                if (nx < 0 || nx >= W) continue;
+                blendPixel(imgData, ny * W + nx, rgb, alpha);
+            }
+        }
+    }
+}
+
 function draw2DCanvas(W, H, crossX, crossY) {
     if (!currentSliceData) return;
 
@@ -754,26 +819,11 @@ function draw2DCanvas(W, H, crossX, crossY) {
             imgData.data[idx + 3] = 255;
         }
 
-        // ---- Pass 2: 轮廓描边 — 四邻域边界检测 ----
+        // ---- Pass 2: 轮廓描边 — 八邻域边界 + 双层抗锯齿式叠加 ----
         if (showOutline && currentAnnotationData) {
-            const total = currentAnnotationData.length;
-            for (let i = 0; i < total; i++) {
-                const ri = currentAnnotationData[i];
-                if (ri <= 1) continue;
-
-                const col = i % W;
-                const left  = col > 0       && currentAnnotationData[i - 1] !== ri;
-                const right = col + 1 < W   && currentAnnotationData[i + 1] !== ri;
-                const up    = i - W >= 0    && currentAnnotationData[i - W] !== ri;
-                const down  = i + W < total && currentAnnotationData[i + W] !== ri;
-
-                if (left || right || up || down) {
-                    const idx = i * 4;
-                    imgData.data[idx]     = 0;
-                    imgData.data[idx + 1] = 0;
-                    imgData.data[idx + 2] = 0;
-                }
-            }
+            const boundaryMask = buildBoundaryMask8(currentAnnotationData, W, H);
+            drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [255, 255, 255], 0.5);
+            drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [32, 32, 32], 0.6);
         }
 
         ctx2d.putImageData(imgData, 0, 0);
