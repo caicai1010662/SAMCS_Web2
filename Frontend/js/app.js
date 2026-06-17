@@ -590,6 +590,8 @@ function setMainView(view) {
     slicePane.classList.toggle('active', view === '2d');
     workspaceEl.classList.toggle('view-3d', view === '3d');
     workspaceEl.classList.toggle('view-2d', view === '2d');
+    // 3D 模式显示脑区名称，2D 模式隐藏
+    document.getElementById('regionInfo3d').style.display = view === '3d' ? '' : 'none';
 
     // 切换后下一帧再计算尺寸，确保浏览器已经应用 display 状态。
     if (view === '3d') {

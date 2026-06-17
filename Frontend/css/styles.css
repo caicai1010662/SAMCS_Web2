@@ -608,11 +608,6 @@ input[type="range"]::-moz-range-thumb {
     padding-top: 2px;
 }
 
-/* 2D 模式下隐藏脑区名称 */
-#workspace.view-2d #regionInfo3d {
-    display: none;
-}
-
 /* 切面切换按钮 — 2D 视图左下角 */
 #sliceViewBtns {
     display: flex;
