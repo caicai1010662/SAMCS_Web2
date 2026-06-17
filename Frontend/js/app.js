@@ -36,6 +36,8 @@ let showLabels = false;                // 是否显示脑区文字标注
 const sliceStatusEl = document.getElementById('sliceStatus');
 const regionAcronymEl = document.getElementById('regionAcronym');
 const regionFullNameEl = document.getElementById('regionFullName');
+const regionAcronym3dEl = document.getElementById('regionAcronym3d');
+const regionFullName3dEl = document.getElementById('regionFullName3d');
 
 const SLICE_CACHE_LIMIT = 8;
 const VOXEL_CACHE_LIMIT = 600;
@@ -590,10 +592,16 @@ function renderRegionInfo(regionId) {
         regionAcronymEl.innerText = info.acronym;
         regionAcronymEl.style.color = `#${info.color_hex_triplet}`;
         regionFullNameEl.innerText = info.name || '';
+        regionAcronym3dEl.innerText = info.acronym;
+        regionAcronym3dEl.style.color = `#${info.color_hex_triplet}`;
+        regionFullName3dEl.innerText = info.name || '';
     } else {
         regionAcronymEl.innerText = "背景区域 / 未标注";
         regionAcronymEl.style.color = "#777";
         regionFullNameEl.innerText = "";
+        regionAcronym3dEl.innerText = "背景区域 / 未标注";
+        regionAcronym3dEl.style.color = "#777";
+        regionFullName3dEl.innerText = "";
     }
 }
 
@@ -653,6 +661,9 @@ async function updateKinematics() {
         regionAcronymEl.innerText = "❌ 探针位于脑外";
         regionAcronymEl.style.color = "#f44336";
         regionFullNameEl.innerText = "";
+        regionAcronym3dEl.innerText = "❌ 探针位于脑外";
+        regionAcronym3dEl.style.color = "#f44336";
+        regionFullName3dEl.innerText = "";
         ctx2d.clearRect(0, 0, canvas2d.width, canvas2d.height);
         return;
     }

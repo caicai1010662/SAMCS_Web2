@@ -451,6 +451,28 @@ input[type="range"]::-moz-range-thumb {
     accent-color: var(--accent-blue);
 }
 
+/* 脑区名称 — 3D 视图右上角 */
+#regionInfo3d {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 10;
+    text-align: right;
+    pointer-events: none;
+}
+#regionInfo3d #regionAcronym3d {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent-blue);
+    letter-spacing: 0.2px;
+}
+#regionInfo3d #regionFullName3d {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-muted);
+    padding-top: 2px;
+}
+
 /* 脑区名称 — 2D 视图右上角 */
 #regionInfo {
     position: absolute;
