@@ -43,7 +43,7 @@ TEMPLATE_PATH = os.path.join(DATA_DIR, "template_volume_10um.npy")
 AP_SIZE = 1320
 DV_SIZE = 800
 ML_SIZE = 1140
-VALID_PLANES = {"coronal", "sagittal", "horizontal"}
+VALID_PLANES = {"coronal", "sagittal", "horizontal", "oblique"}
 
 # 将整个 Data 文件夹挂载为静态文件目录，前端可直接获取 .obj 模型和 .csv 字典
 app.mount("/models", StaticFiles(directory=DATA_DIR), name="models")
@@ -184,6 +184,37 @@ def _bregma_to_ccf(points_ap, points_dv, points_ml, bl_mm=4.1):
     return np.round(ccf_ap).astype(int), np.round(ccf_dv).astype(int), np.round(ccf_ml).astype(int)
 
 
+def _ccf_to_bregma(ccf_ap, ccf_dv, ccf_ml, bl_mm=4.1):
+    """
+    CCF 体素坐标 → Bregma mm 坐标的正向变换（_bregma_to_ccf 的逆变换）
+
+    变换链：平移(-Bregma原点) → 各向异性缩放 → Z轴旋转(+5°)
+
+    返回 Bregma 坐标 [AP, DV, ML]，均为浮点数（不取整）
+    """
+    scale_factor = bl_mm / 4.1
+    scale = SCALE_MM * scale_factor
+
+    # 反平移
+    t_ap = ccf_ap - BREGMA_CCF[0]
+    t_dv = ccf_dv - BREGMA_CCF[1]
+    t_ml = ccf_ml - BREGMA_CCF[2]
+
+    # 反缩放（乘回缩放系数）
+    rx = t_ap * scale[0]
+    ry = t_dv * scale[1]
+    rz = t_ml * scale[2]
+
+    # Z 轴旋转 +5°（正向旋转，与 _bregma_to_ccf 的 -5° 互为逆操作）
+    theta = math.radians(ROTATION_DEG)
+    cos_t, sin_t = math.cos(theta), math.sin(theta)
+    bregma_ap = rx * cos_t - ry * sin_t
+    bregma_dv = rx * sin_t + ry * cos_t
+    bregma_ml = rz
+
+    return bregma_ap, bregma_dv, bregma_ml
+
+
 def _bregma_axis_values(size: int, origin: float, scale: float):
     """Return Bregma-axis coordinates whose pixel indices match the atlas axis."""
     return (np.arange(size, dtype=np.float32) - origin) * scale
@@ -230,6 +261,140 @@ def _sample_volume_nearest(volume, ccf_ap, ccf_dv, ccf_ml):
 def _get_bregma_aligned_slice(volume, plane: str, ap: float, ml: float, dv: float, bl: float):
     ccf_ap, ccf_dv, ccf_ml = _bregma_slice_grid(plane, ap, ml, dv, bl)
     return _sample_volume_nearest(volume, ccf_ap, ccf_dv, ccf_ml)
+
+
+# =============================================================================
+# 斜切面 (Oblique Slice) — 沿探针方向、平行 DV 轴的脑图谱切面
+# =============================================================================
+
+OBLIQUE_RESOLUTION = 0.01  # mm/pixel，与 CCF 10μm 体素分辨率一致
+
+
+def _oblique_slice_grid(ap_mm: float, ml_mm: float, dv_mm: float,
+                         pitch: float, yaw: float, bl_mm: float):
+    """
+    构建斜切面采样网格。
+
+    斜切面定义：包含 DV 轴 + 探针进针方向的平面。
+    当 yaw=0 时退化为冠状面，当 yaw=±90° 时退化为矢状面。
+
+    参数：
+        ap_mm, ml_mm, dv_mm — 探针针尖 Bregma 坐标 (mm)
+        pitch, yaw — 进针角度 (度)
+        bl_mm — B-L 距离 (mm)
+
+    返回：
+        ccf_ap, ccf_dv, ccf_ml — CCF 体素坐标网格 (2D 数组)
+        W, H — 切面像素宽高
+        tip_x_pixel, tip_y_pixel — 针尖在像素空间中的坐标
+    """
+    # ---- Step 1: 探针方向向量（与 get_probe_areas 一致）----
+    pitch_rad = math.radians(90 - pitch)   # UI:0°=垂直进针
+    yaw_rad = math.radians(-yaw)
+
+    dx_ap = math.sin(yaw_rad)
+    dy_dv = math.cos(pitch_rad) * math.cos(yaw_rad)
+    dz_ml = math.sin(pitch_rad) * math.cos(yaw_rad)
+
+    # ---- Step 2: 水平轴方向（探针在 AP-ML 平面的投影，归一化）----
+    h_mag = math.sqrt(dx_ap**2 + dz_ml**2)
+    if h_mag < 1e-10:
+        # 退化情况：探针纯垂直，默认 ML 轴（等价于冠状面）
+        h_dir_ap = 0.0
+        h_dir_ml = 1.0
+    else:
+        h_dir_ap = dx_ap / h_mag
+        h_dir_ml = dz_ml / h_mag
+
+    # ---- Step 3: 将 CCF 包围盒 8 角点投影到水平轴，确定画布宽度 ----
+    corners_ccf = np.array([
+        [0, 0, 0], [1319, 0, 0], [0, 799, 0], [1319, 799, 0],
+        [0, 0, 1139], [1319, 0, 1139], [0, 799, 1139], [1319, 799, 1139],
+    ], dtype=np.float32)
+    c_ap = corners_ccf[:, 0]
+    c_dv = corners_ccf[:, 1]
+    c_ml = corners_ccf[:, 2]
+
+    b_ap, b_dv, b_ml = _ccf_to_bregma(c_ap, c_dv, c_ml, bl_mm)
+
+    # 投影到水平方向，以针尖为原点
+    projections = (b_ap - ap_mm) * h_dir_ap + (b_ml - ml_mm) * h_dir_ml
+    h_min = float(np.min(projections))
+    h_max = float(np.max(projections))
+
+    # ---- Step 4: 构建采样网格 ----
+    h_range = h_max - h_min
+    oblique_W = max(1, int(math.ceil(h_range / OBLIQUE_RESOLUTION)))
+    oblique_H = DV_SIZE
+
+    # DV 轴：与正交面一致的 Bregma DV 轴
+    scale = SCALE_MM * (bl_mm / 4.1)
+    dv_axis = (np.arange(DV_SIZE, dtype=np.float32) - BREGMA_CCF[1]) * scale[1]
+
+    # 水平轴
+    h_axis = np.linspace(h_min, h_max, oblique_W, dtype=np.float32)
+
+    # 网格（H × W）
+    h_grid, dv_grid = np.meshgrid(h_axis, dv_axis)
+    ap_grid = ap_mm + h_grid * h_dir_ap
+    ml_grid = ml_mm + h_grid * h_dir_ml
+
+    # ---- Step 5: Bregma → CCF ----
+    ccf_ap, ccf_dv, ccf_ml = _bregma_to_ccf(ap_grid, dv_grid, ml_grid, bl_mm)
+
+    # ---- Step 6: 针尖像素坐标 ----
+    tip_x_pixel = -h_min / OBLIQUE_RESOLUTION
+    tip_y_pixel = dv_mm / scale[1] + BREGMA_CCF[1]
+
+    return ccf_ap, ccf_dv, ccf_ml, oblique_W, oblique_H, tip_x_pixel, tip_y_pixel
+
+
+@app.get("/get_oblique_slice")
+def get_oblique_slice(ap: float = 0, ml: float = 0, dv: float = 0,
+                       pitch: float = 0, yaw: float = 0, bl: float = 4.1):
+    """
+    斜切面灰度切片：沿探针方向、平行 DV 轴的 Nissl 模板切面。
+
+    切面法向量垂直于 DV 轴和探针方向，当 yaw=0 等价于冠状面。
+    """
+    if not (3.0 <= bl <= 5.5):
+        raise HTTPException(status_code=400, detail="B-L 距离超出合理范围")
+    ccf_ap, ccf_dv, ccf_ml, W, H, tip_x, tip_y = \
+        _oblique_slice_grid(ap, ml, dv, pitch, yaw, bl)
+    slice_2d = _sample_volume_nearest(template_mmap, ccf_ap, ccf_dv, ccf_ml)
+    return Response(
+        content=slice_2d.tobytes(),
+        media_type="application/octet-stream",
+        headers={
+            "X-Slice-Width": str(W),
+            "X-Slice-Height": str(H),
+            "X-Slice-TipX": f"{tip_x:.3f}",
+            "X-Slice-TipY": f"{tip_y:.3f}",
+        },
+    )
+
+
+@app.get("/get_oblique_annotation_slice")
+def get_oblique_annotation_slice(ap: float = 0, ml: float = 0, dv: float = 0,
+                                  pitch: float = 0, yaw: float = 0, bl: float = 4.1):
+    """
+    斜切面标注切片：沿探针方向、平行 DV 轴的脑区标签切面。
+    """
+    if not (3.0 <= bl <= 5.5):
+        raise HTTPException(status_code=400, detail="B-L 距离超出合理范围")
+    ccf_ap, ccf_dv, ccf_ml, W, H, tip_x, tip_y = \
+        _oblique_slice_grid(ap, ml, dv, pitch, yaw, bl)
+    anno_slice = _sample_volume_nearest(annotation_mmap, ccf_ap, ccf_dv, ccf_ml)
+    return Response(
+        content=anno_slice.tobytes(),
+        media_type="application/octet-stream",
+        headers={
+            "X-Slice-Width": str(W),
+            "X-Slice-Height": str(H),
+            "X-Slice-TipX": f"{tip_x:.3f}",
+            "X-Slice-TipY": f"{tip_y:.3f}",
+        },
+    )
 
 
 @app.get("/get_bregma_slice")

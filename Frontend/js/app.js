@@ -19,8 +19,12 @@ const ctx2d = canvas2d.getContext('2d');
 let currentSliceData = null;           // 当前 AP 位置的灰度切片数据 (Uint16Array)
 let currentAnnotationData = null;      // 当前 AP 位置的标注切片数据 (Uint32Array/Uint16Array/Uint8Array)
 let lastVoxelAP = -1;                  // 上一次请求的切片坐标，用于减少不必要的网络请求
-let currentPlane = 'coronal';          // 当前切面: coronal / sagittal / horizontal
+let currentPlane = 'coronal';          // 当前切面: coronal / sagittal / horizontal / oblique
 let lastSliceCoord = -1;               // 当前切面上次请求的坐标值
+let obliqueSliceW = 1140;              // 斜切面画布宽度（从后端响应头动态读取）
+let obliqueSliceH = 800;               // 斜切面画布高度
+let obliqueTipX = 570;                 // 斜切面针尖 X 像素坐标
+let obliqueTipY = 44;                  // 斜切面针尖 Y 像素坐标
 let sliceRequestId = 0;                // 切片请求序号，用于忽略过期响应
 let voxelRequestId = 0;                // 单点脑区查询序号，用于忽略过期响应
 let brainMesh = null;                  // Three.js 中大脑 3D 模型的引用
@@ -128,10 +132,14 @@ function getLruCache(map, key) {
 }
 
 function getBregmaPlaneCoord(ap, ml, dv) {
+    if (currentPlane === 'oblique') return 0;
     return currentPlane === 'coronal' ? ap : (currentPlane === 'sagittal' ? ml : dv);
 }
 
-function getSliceKey(ap, ml, dv, bl) {
+function getSliceKey(ap, ml, dv, bl, pitch, yaw) {
+    if (currentPlane === 'oblique') {
+        return `bregma:oblique:p=${pitch.toFixed(1)}:y=${yaw.toFixed(1)}:ap=${ap.toFixed(2)}:ml=${ml.toFixed(2)}:bl=${bl.toFixed(3)}`;
+    }
     return `bregma:${currentPlane}:${getBregmaPlaneCoord(ap, ml, dv).toFixed(3)}:bl=${bl.toFixed(3)}`;
 }
 
@@ -519,9 +527,10 @@ function draw2DFromCurrentCoords() {
 // 运动学计算 - 核心功能：坐标变换 + 脑区查询 + 2D 渲染
 // =============================================================================
 
-async function loadSliceData(ap, ml, dv, bl, W, H) {
-    const cacheKey = getSliceKey(ap, ml, dv, bl);
-    const planeCoord = getBregmaPlaneCoord(ap, ml, dv);
+async function loadSliceData(ap, ml, dv, bl, pitch, yaw) {
+    const isOblique = currentPlane === 'oblique';
+    const cacheKey = getSliceKey(ap, ml, dv, bl, pitch, yaw);
+    const planeCoord = isOblique ? 0 : getBregmaPlaneCoord(ap, ml, dv);
     if (currentSliceKey !== cacheKey && activeSliceAbortController) {
         activeSliceAbortController.abort();
         activeSliceAbortController = null;
@@ -538,18 +547,47 @@ async function loadSliceData(ap, ml, dv, bl, W, H) {
     const controller = new AbortController();
     activeSliceAbortController = controller;
     const requestId = ++sliceRequestId;
-    const params = new URLSearchParams({ plane: currentPlane, ap, ml, dv, bl });
     sliceStatusEl.innerText = "切片数据加载中...";
 
     try {
-        const [resGray, resAnno] = await Promise.all([
-            fetch(`/get_bregma_slice?${params}`, { signal: controller.signal }),
-            fetch(`/get_bregma_annotation_slice?${params}`, { signal: controller.signal })
-        ]);
+        let resGray, resAnno;
+
+        if (isOblique) {
+            // 斜切面：调用 oblique 专用端点
+            const params = new URLSearchParams({ ap, ml, dv, pitch, yaw, bl });
+            [resGray, resAnno] = await Promise.all([
+                fetch(`/get_oblique_slice?${params}`, { signal: controller.signal }),
+                fetch(`/get_oblique_annotation_slice?${params}`, { signal: controller.signal })
+            ]);
+        } else {
+            // 正交面：原有逻辑
+            const params = new URLSearchParams({ plane: currentPlane, ap, ml, dv, bl });
+            [resGray, resAnno] = await Promise.all([
+                fetch(`/get_bregma_slice?${params}`, { signal: controller.signal }),
+                fetch(`/get_bregma_annotation_slice?${params}`, { signal: controller.signal })
+            ]);
+        }
 
         if (!resGray.ok || !resAnno.ok) {
             throw new Error(`切片请求失败: gray=${resGray.status}, anno=${resAnno.status}`);
         }
+
+        // 斜切面从响应头读取动态尺寸，正交面用固定尺寸
+        let W, H;
+        if (isOblique) {
+            W = parseInt(resGray.headers.get('X-Slice-Width'));
+            H = parseInt(resGray.headers.get('X-Slice-Height'));
+            obliqueSliceW = W;
+            obliqueSliceH = H;
+            obliqueTipX = parseFloat(resGray.headers.get('X-Slice-TipX'));
+            obliqueTipY = parseFloat(resGray.headers.get('X-Slice-TipY'));
+        } else {
+            const geom = getSliceGeometry(ap, ml, dv, bl);
+            W = geom.W;
+            H = geom.H;
+        }
+
+        if (requestId !== sliceRequestId || controller.signal.aborted) return false;
 
         const grayBuffer = await resGray.arrayBuffer();
         const expectedGrayBytes = W * H * Uint16Array.BYTES_PER_ELEMENT;
@@ -711,8 +749,7 @@ async function updateKinematics() {
     }
 
     // ---- Step 7: 根据切面类型请求切片数据 ----
-    const { W, H } = getSliceGeometry(ap, ml, dv, bl);
-    const sliceReady = await loadSliceData(ap, ml, dv, bl, W, H);
+    const sliceReady = await loadSliceData(ap, ml, dv, bl, pitch, yaw);
     if (!sliceReady) return;
 
     // ---- Step 8: 渲染 2D 切片（灰度底图 + 彩色脑区覆盖 + 十字线）----
@@ -757,6 +794,8 @@ function getSliceGeometry(ap, ml, dv, bl) {
             return { W: 1320, H: 800, crossX: apX, crossY: dvY };
         case 'horizontal':
             return { W: 1140, H: 1320, crossX: mlX, crossY: apX };
+        case 'oblique':
+            return { W: obliqueSliceW, H: obliqueSliceH, crossX: obliqueTipX, crossY: obliqueTipY };
     }
 }
 
@@ -1009,6 +1048,43 @@ function draw2DCanvas(W, H, crossX, crossY) {
     ctx2d.beginPath();
     ctx2d.arc(crossX, crossY, 5, 0, Math.PI * 2);
     ctx2d.fill();
+
+    // ---- 斜切面探针轨迹线 ----
+    if (currentPlane === 'oblique') {
+        const blVal = parseFloat(document.getElementById('sliderBL').value);
+        const pitchVal = parseFloat(document.getElementById('sliderPitch').value);
+        const yawVal = parseFloat(document.getElementById('sliderYaw').value);
+        const pitchRad = THREE.MathUtils.degToRad(90 - pitchVal);
+        const yawRad = THREE.MathUtils.degToRad(-yawVal);
+        const dx = Math.sin(yawRad);
+        const dy = Math.cos(pitchRad) * Math.cos(yawRad);
+        const dz = Math.sin(pitchRad) * Math.cos(yawRad);
+
+        // 水平方向像素比例：斜切面分辨率 0.01 mm/px
+        const horizPxPerMm = 1 / 0.01;  // 100 px/mm
+        // DV 方向像素比例：与后端 dv_axis 步长一致
+        const scaleFactor = blVal / STD_BL_DIST;
+        const dvScaleMM = Math.abs(CCF_SCALE_MM.y) * scaleFactor;  // mm/px
+        const dvPxPerMm = 1 / dvScaleMM;
+
+        // 探针在水平方向的投影分量
+        const hMag = Math.sqrt(dx * dx + dz * dz);
+        const dxPx = hMag * horizPxPerMm;   // 水平像素 / mm 深度
+        const dyPx = dy * dvPxPerMm;         // 垂直像素 / mm 深度
+
+        const maxDepth = 3.0;  // 显示 3mm 轨迹
+        const endX = crossX + dxPx * maxDepth;
+        const endY = crossY + dyPx * maxDepth;
+
+        ctx2d.strokeStyle = 'rgba(255, 50, 50, 0.85)';
+        ctx2d.lineWidth = 2;
+        ctx2d.setLineDash([6, 3]);
+        ctx2d.beginPath();
+        ctx2d.moveTo(crossX, crossY);
+        ctx2d.lineTo(endX, endY);
+        ctx2d.stroke();
+        ctx2d.setLineDash([]);
+    }
 }
 
 // =============================================================================
