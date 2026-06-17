@@ -344,14 +344,14 @@ input[type="range"]::-moz-range-thumb {
     display: flex;
     flex-direction: column;
     padding: 8px;
-    gap: 8px;
+    gap: 0;
     background: var(--bg-page);
     min-width: 0;
+    min-height: 0;
 }
 
 /* 面板容器 — 类似 VSCode 编辑器分组 */
 .glass-pane {
-    flex: 1;
     display: flex;
     flex-direction: column;
     background: transparent;
@@ -360,6 +360,47 @@ input[type="range"]::-moz-range-thumb {
     overflow: hidden;
     position: relative;
     min-height: 0;
+}
+
+.main-pane {
+    flex: 1;
+    display: none;
+}
+
+.main-pane.active {
+    display: flex;
+}
+
+#mainViewBtns {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    z-index: 30;
+    display: flex;
+    gap: 2px;
+}
+
+#mainViewBtns button {
+    padding: 4px 10px;
+    background: rgba(255, 255, 255, 0.9);
+    color: var(--text-muted);
+    border: 1px solid var(--border-main);
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+#mainViewBtns button:hover {
+    background: var(--bg-hover);
+    color: var(--text-main);
+}
+
+#mainViewBtns button.active {
+    background: var(--accent-blue);
+    color: #fff;
+    border-color: var(--accent-blue);
 }
 
 /* --------------------------------------------------------------------------
@@ -402,8 +443,8 @@ input[type="range"]::-moz-range-thumb {
 /* 视角切换按钮 — 3D 视图左上角浮动 */
 #viewBtns {
     position: absolute;
-    top: 8px;
-    left: 8px;
+    top: 54px;
+    left: 16px;
     display: flex;
     gap: 2px;
     z-index: 10;
@@ -432,70 +473,91 @@ input[type="range"]::-moz-range-thumb {
 /* 切片图层控制 — 2D 视图左侧 */
 #sliceOverlayCtrls {
     position: absolute;
-    top: 8px;
-    left: 8px;
+    top: 54px;
+    left: 16px;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 4px;
     z-index: 10;
+    background: rgba(255, 255, 255, 0.9);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    padding: 6px 8px;
 }
 #sliceOverlayCtrls label {
     font-size: 11px;
     color: var(--text-main);
     cursor: pointer;
-    background: rgba(255, 255, 255, 0.75);
-    padding: 2px 6px;
-    border-radius: var(--radius-sm);
+    background: transparent;
+    padding: 0;
+    margin: 0;
+    justify-content: flex-start;
 }
 #sliceOverlayCtrls input[type="checkbox"] {
     margin: 0 4px 0 0;
     accent-color: var(--accent-blue);
 }
 
-/* 立体定位控件 — 3D 视图右下角 */
+/* 立体定位控件 — 3D 视图右侧空白区 */
 #stereotaxicCtrls {
     position: absolute;
-    bottom: 8px;
-    right: 8px;
+    top: 52%;
+    right: 16px;
+    transform: translateY(-50%);
     z-index: 10;
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    background: rgba(255, 255, 255, 0.85);
-    padding: 6px 8px;
+    gap: 3px;
+    background: rgba(255, 255, 255, 0.92);
+    padding: 8px 12px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--border-main);
-    min-width: 200px;
+    width: 320px;
+    box-sizing: border-box;
 }
 #stereotaxicCtrls .ctrl-row {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 8px;
+    min-height: 22px;
 }
 #stereotaxicCtrls label {
     font-size: 11px;
-    font-family: \"Microsoft YaHei\", \"微软雅黑\", sans-serif;
+    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
     color: var(--text-main);
-    min-width: 28px;
+    min-width: 76px;
     white-space: nowrap;
+    margin: 0;
+    justify-content: flex-start;
 }
 #stereotaxicCtrls .val {
     font-size: 10px;
-    font-family: \"Consolas\", monospace;
+    font-family: "Consolas", monospace;
     color: var(--accent-blue);
     min-width: 36px;
     text-align: right;
 }
-#stereotaxicCtrls input[type=\"range\"] {
+#stereotaxicCtrls input[type="range"] {
     flex: 1;
-    width: 80px;
+    width: auto;
+    min-width: 0;
+}
+
+@media (max-width: 1100px) {
+    #stereotaxicCtrls {
+        top: auto;
+        right: 12px;
+        bottom: 12px;
+        transform: none;
+        width: min(320px, calc(100% - 24px));
+    }
 }
 
 /* 脑区名称 — 3D 视图右上角 */
 #regionInfo3d {
     position: absolute;
-    top: 8px;
-    right: 8px;
+    top: 16px;
+    right: 16px;
     z-index: 10;
     text-align: right;
     pointer-events: none;
@@ -516,11 +578,14 @@ input[type="range"]::-moz-range-thumb {
 /* 脑区名称 — 2D 视图右上角 */
 #regionInfo {
     position: absolute;
-    top: 8px;
-    right: 8px;
+    top: 12px;
+    right: 12px;
     z-index: 10;
     text-align: right;
     pointer-events: none;
+    background: rgba(255, 255, 255, 0.72);
+    border-radius: var(--radius-sm);
+    padding: 4px 8px;
 }
 #regionAcronym {
     font-size: 13px;
@@ -538,8 +603,9 @@ input[type="range"]::-moz-range-thumb {
 /* 切面切换按钮 — 2D 视图左下角 */
 #sliceViewBtns {
     position: absolute;
-    bottom: 8px;
-    left: 8px;
+    top: 54px;
+    left: 150px;
+    bottom: auto;
     display: flex;
     gap: 2px;
     z-index: 10;

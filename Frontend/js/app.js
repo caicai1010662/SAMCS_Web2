@@ -38,6 +38,8 @@ const regionAcronymEl = document.getElementById('regionAcronym');
 const regionFullNameEl = document.getElementById('regionFullName');
 const regionAcronym3dEl = document.getElementById('regionAcronym3d');
 const regionFullName3dEl = document.getElementById('regionFullName3d');
+const threePane = document.getElementById('threePane');
+const slicePane = document.getElementById('slicePane');
 
 const SLICE_CACHE_LIMIT = 8;
 const VOXEL_CACHE_LIMIT = 600;
@@ -52,6 +54,7 @@ let currentBaseImageData = null;
 let pendingDrawFrame = 0;
 let pendingDrawArgs = null;
 let lastBregmaAP = 0, lastBregmaML = 0, lastBregmaDV = 0, lastBL = 4.1;
+let currentMainView = '3d';
 
 // =============================================================================
 // 坐标系基准常量 - Allen CCF v3 坐标系核心参数
@@ -376,6 +379,33 @@ function animate() {
     renderer.render(scene, camera);
 }
 animate();
+
+function resizeThreeView() {
+    if (!threeContainer.clientWidth || !threeContainer.clientHeight) return;
+    camera.aspect = threeContainer.clientWidth / threeContainer.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(threeContainer.clientWidth, threeContainer.clientHeight);
+}
+
+function setMainView(view) {
+    currentMainView = view;
+    document.querySelectorAll('#mainViewBtns button').forEach(button => {
+        button.classList.toggle('active', button.dataset.mainView === view);
+    });
+    threePane.classList.toggle('active', view === '3d');
+    slicePane.classList.toggle('active', view === '2d');
+
+    if (view === '3d') {
+        requestAnimationFrame(resizeThreeView);
+    } else {
+        requestAnimationFrame(draw2DFromCurrentCoords);
+    }
+}
+
+document.getElementById('mainViewBtns').addEventListener('click', (e) => {
+    if (e.target.tagName !== 'BUTTON') return;
+    setMainView(e.target.dataset.mainView);
+});
 
 // 预设视角按钮
 document.getElementById('viewBtns').addEventListener('click', (e) => {
@@ -974,7 +1004,6 @@ function draw2DCanvas(W, H, crossX, crossY) {
 // =============================================================================
 
 window.addEventListener('resize', () => {
-    camera.aspect = threeContainer.clientWidth / threeContainer.clientHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(threeContainer.clientWidth, threeContainer.clientHeight);
+    resizeThreeView();
+    if (currentMainView === '2d') draw2DFromCurrentCoords();
 });
