@@ -269,7 +269,7 @@ def get_probe_areas(ap: float, ml: float, dv: float,
         segments: [{depth_start, depth_end, region_id}]
     """
     pitch_rad = math.radians(90 - pitch)  # UI:0°=垂直进针
-    yaw_rad = math.radians(yaw)
+    yaw_rad = math.radians(-yaw)  # 负号颠倒方向
 
     # 探针方向向量（Bregma 空间，针尖 → 针尾）
     # DV 正值=腹侧，探针从针尖向腹侧深入

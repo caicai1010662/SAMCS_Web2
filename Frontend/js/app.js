@@ -636,7 +636,7 @@ async function updateKinematics() {
     const direction = new THREE.Vector3(0, -1, 0);
     const actualPitch = 90 - pitch;  // UI:0°=垂直进针, 90°=水平
     direction.applyAxisAngle(new THREE.Vector3(0, 0, 1), THREE.MathUtils.degToRad(actualPitch));
-    direction.applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(yaw));
+    direction.applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(-yaw));  // 负号颠倒方向
 
     // ---- Step 5: 更新探针 3D 模型的位置和姿态 ----
     probeGroup.position.copy(tipPoint);
