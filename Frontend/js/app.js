@@ -49,8 +49,6 @@ let showOutline = false;               // 是否显示脑区边界轮廓描边
 
 
 const sliceStatusEl = document.getElementById('sliceStatus');
-const regionAcronymEl = document.getElementById('regionAcronym');
-const regionFullNameEl = document.getElementById('regionFullName');
 const regionAcronym3dEl = document.getElementById('regionAcronym3d');
 const regionFullName3dEl = document.getElementById('regionFullName3d');
 const workspaceEl = document.getElementById('workspace');
@@ -954,16 +952,10 @@ async function updateRegionInfo(vAP, vDV, vML) {
 function renderRegionInfo(regionId) {
     const info = brainDict[regionId];
     if (info) {
-        regionAcronymEl.innerText = info.acronym;
-        regionAcronymEl.style.color = `#${info.color_hex_triplet}`;
-        regionFullNameEl.innerText = info.name || '';
         regionAcronym3dEl.innerText = info.acronym;
         regionAcronym3dEl.style.color = `#${info.color_hex_triplet}`;
         regionFullName3dEl.innerText = info.name || '';
     } else {
-        regionAcronymEl.innerText = "背景区域 / 未标注";
-        regionAcronymEl.style.color = "#777";
-        regionFullNameEl.innerText = "";
         regionAcronym3dEl.innerText = "背景区域 / 未标注";
         regionAcronym3dEl.style.color = "#777";
         regionFullName3dEl.innerText = "";
@@ -1023,9 +1015,6 @@ async function updateKinematics() {
     // 越界检查：CCF 矩阵维度为 1320×800×1140
     if (vAP < 0 || vAP > 1319 || vDV < 0 || vDV > 799 || vML < 0 || vML > 1139) {
         abortActiveRequests();
-        regionAcronymEl.innerText = "❌ 探针位于脑外";
-        regionAcronymEl.style.color = "#f44336";
-        regionFullNameEl.innerText = "";
         regionAcronym3dEl.innerText = "❌ 探针位于脑外";
         regionAcronym3dEl.style.color = "#f44336";
         regionFullName3dEl.innerText = "";
