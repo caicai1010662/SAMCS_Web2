@@ -268,7 +268,7 @@ def get_probe_areas(ap: float, ml: float, dv: float,
     返回：
         segments: [{depth_start, depth_end, region_id}]
     """
-    pitch_rad = math.radians(pitch)
+    pitch_rad = math.radians(90 - pitch)  # UI:0°=垂直进针
     yaw_rad = math.radians(yaw)
 
     # 探针方向向量（Bregma 空间，针尖 → 针尾）

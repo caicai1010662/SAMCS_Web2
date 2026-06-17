@@ -634,7 +634,8 @@ async function updateKinematics() {
 
     // ---- Step 4: 计算进针方向 ----
     const direction = new THREE.Vector3(0, -1, 0);
-    direction.applyAxisAngle(new THREE.Vector3(0, 0, 1), THREE.MathUtils.degToRad(pitch));
+    const actualPitch = 90 - pitch;  // UI:0°=垂直进针, 90°=水平
+    direction.applyAxisAngle(new THREE.Vector3(0, 0, 1), THREE.MathUtils.degToRad(actualPitch));
     direction.applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(yaw));
 
     // ---- Step 5: 更新探针 3D 模型的位置和姿态 ----
