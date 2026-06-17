@@ -28,9 +28,8 @@ const brainCenter = new THREE.Vector3(0, -3.5, 0);  // 包围盒中心，模型�
 let lastVoxelML = -1, lastVoxelDV = -1;  // 当前探针在 CCF 中的 ML/DV 体素坐标（替代 DOM 查询）
 
 let showTemplate = true;                 // 是否显示灰度模板底图
-let showOverlay = true;                // 是否显示彩色脑区覆盖层
-
-let showOutline = true;                // 是否显示脑区边界轮廓描边（默认开启）
+let showOverlay = false;               // 是否显示彩色脑区覆盖层
+let showOutline = false;               // 是否显示脑区边界轮廓描边
 let showLabels = false;                // 是否显示脑区文字标注
 
 

@@ -304,9 +304,9 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .overlay-inline {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px 4px;
 }
 .overlay-inline > label {
     margin: 0;
