@@ -22,6 +22,7 @@ let lastVoxelAP = -1;                  // 上一次请求的切片坐标，用�
 let currentPlane = 'coronal';          // 当前切面: coronal / sagittal / horizontal
 let lastSliceCoord = -1;               // 当前切面上次请求的坐标值
 let sliceRequestId = 0;                // 切片请求序号，用于忽略过期响应
+let voxelRequestId = 0;                // 单点脑区查询序号，用于忽略过期响应
 let brainMesh = null;                  // Three.js 中大脑 3D 模型的引用
 const brainCenter = new THREE.Vector3(0, -3.5, 0);  // 包围盒中心，模型加载后自动更新
 let lastVoxelML = -1, lastVoxelDV = -1;  // 当前探针在 CCF 中的 ML/DV 体素坐标（替代 DOM 查询）
@@ -32,6 +33,23 @@ let showOverlay = true;                // 是否显示彩色脑区覆盖层
 let showOutline = true;                // 是否显示脑区边界轮廓描边（默认开启）
 let showLabels = false;                // 是否显示脑区文字标注
 let overlayAlpha = 0.750;              // 覆盖层透明度 (0=完全透明, 1=完全不透明)
+
+const sliceStatusEl = document.getElementById('sliceStatus');
+const regionAcronymEl = document.getElementById('regionAcronym');
+const regionFullNameEl = document.getElementById('regionFullName');
+
+const SLICE_CACHE_LIMIT = 8;
+const VOXEL_CACHE_LIMIT = 600;
+const sliceCache = new Map();
+const voxelCache = new Map();
+let activeSliceAbortController = null;
+let activeVoxelAbortController = null;
+let currentSliceKey = "";
+let currentVoxelKey = "";
+let currentBaseImageKey = "";
+let currentBaseImageData = null;
+let pendingDrawFrame = 0;
+let pendingDrawArgs = null;
 
 // =============================================================================
 // 坐标系基准常量 - Allen CCF v3 坐标系核心参数
@@ -86,6 +104,67 @@ function getTransformMatrices(bl_distance) {
     return { ccfToBregma, bregmaToCcf };
 }
 
+function setLruCache(map, key, value, limit) {
+    if (map.has(key)) map.delete(key);
+    map.set(key, value);
+    while (map.size > limit) {
+        map.delete(map.keys().next().value);
+    }
+}
+
+function getLruCache(map, key) {
+    if (!map.has(key)) return null;
+    const value = map.get(key);
+    map.delete(key);
+    map.set(key, value);
+    return value;
+}
+
+function getPlaneCoord(vAP, vML, vDV) {
+    return currentPlane === 'coronal' ? vAP : (currentPlane === 'sagittal' ? vML : vDV);
+}
+
+function getSliceKey(vAP, vML, vDV) {
+    return `${currentPlane}:${getPlaneCoord(vAP, vML, vDV)}`;
+}
+
+function getVoxelKey(vAP, vDV, vML) {
+    return `${vAP}:${vDV}:${vML}`;
+}
+
+function invalidateBaseLayer() {
+    currentBaseImageKey = "";
+    currentBaseImageData = null;
+}
+
+function useSliceData(cacheKey, sliceEntry) {
+    currentSliceKey = cacheKey;
+    lastSliceCoord = sliceEntry.planeCoord;
+    currentSliceData = sliceEntry.gray;
+    currentAnnotationData = sliceEntry.annotation;
+    invalidateBaseLayer();
+}
+
+function requestDrawSlice(vAP, vML, vDV) {
+    pendingDrawArgs = { vAP, vML, vDV };
+    if (pendingDrawFrame) return;
+    pendingDrawFrame = requestAnimationFrame(() => {
+        pendingDrawFrame = 0;
+        const args = pendingDrawArgs;
+        pendingDrawArgs = null;
+        if (args) drawSliceForPlane(args.vAP, args.vML, args.vDV);
+    });
+}
+
+function abortActiveRequests() {
+    if (activeSliceAbortController) activeSliceAbortController.abort();
+    if (activeVoxelAbortController) activeVoxelAbortController.abort();
+    activeSliceAbortController = null;
+    activeVoxelAbortController = null;
+    sliceRequestId++;
+    voxelRequestId++;
+}
+
 // =============================================================================
 // 脑区字典加载 - 从 CSV 解析 Allen CCF 结构树
 // =============================================================================
@@ -116,6 +195,7 @@ async function autoLoadDictionary() {
                     brainDict[index] = row;
                 });
                 console.log('脑区字典加载完成，共', Object.keys(brainDict).length, '条记录');
+                invalidateBaseLayer();
                 updateKinematics();
             }
         });
@@ -260,7 +340,7 @@ function applyBrainScale() {
 
 const probeGroup = new THREE.Group();
 
-const shaftLength = 3;
+const shaftLength = 2.0;  // 探针轴长 (mm)
 const shaftRadius = 0.03;
 probeGroup.add(new THREE.Mesh(
     new THREE.CylinderGeometry(shaftRadius, shaftRadius, shaftLength, 8),
@@ -276,7 +356,7 @@ probeGroup.add(new THREE.Mesh(
 probeGroup.children[0].position.y = shaftLength / 2;
 
 // ---- 轨迹引导虚线：红色虚线从尖端(y=0)向前延伸 ----
-const guideHalf = 2;
+const guideHalf = 1.5;  // 虚线长度的一半 (mm)
 const guideGeom = new THREE.BufferGeometry().setFromPoints([
     new THREE.Vector3(0, -guideHalf, 0),
     new THREE.Vector3(0, 0, 0),
@@ -387,12 +467,135 @@ document.getElementById('sliderAlpha').addEventListener('input', (e) => {
  */
 function draw2DFromCurrentCoords() {
     if (lastVoxelML < 0 || lastVoxelDV < 0 || lastVoxelAP < 0) return;
-    drawSliceForPlane(lastVoxelAP, lastVoxelML, lastVoxelDV);
+    invalidateBaseLayer();
+    requestDrawSlice(lastVoxelAP, lastVoxelML, lastVoxelDV);
 }
 
 // =============================================================================
 // 运动学计算 - 核心功能：坐标变换 + 脑区查询 + 2D 渲染
 // =============================================================================
+
+async function loadSliceData(vAP, vML, vDV, W, H) {
+    const cacheKey = getSliceKey(vAP, vML, vDV);
+    const planeCoord = getPlaneCoord(vAP, vML, vDV);
+    if (currentSliceKey !== cacheKey && activeSliceAbortController) {
+        activeSliceAbortController.abort();
+        activeSliceAbortController = null;
+        sliceRequestId++;
+    }
+
+    const cached = getLruCache(sliceCache, cacheKey);
+    if (cached) {
+        if (currentSliceKey !== cacheKey) useSliceData(cacheKey, cached);
+        return true;
+    }
+
+    if (activeSliceAbortController) activeSliceAbortController.abort();
+    const controller = new AbortController();
+    activeSliceAbortController = controller;
+    const requestId = ++sliceRequestId;
+    const params = new URLSearchParams({ plane: currentPlane, ap: vAP, ml: vML, dv: vDV });
+    sliceStatusEl.innerText = "切片数据加载中...";
+
+    try {
+        const [resGray, resAnno] = await Promise.all([
+            fetch(`/get_slice?${params}`, { signal: controller.signal }),
+            fetch(`/get_annotation_slice?${params}`, { signal: controller.signal })
+        ]);
+
+        if (!resGray.ok || !resAnno.ok) {
+            throw new Error(`切片请求失败: gray=${resGray.status}, anno=${resAnno.status}`);
+        }
+
+        const grayBuffer = await resGray.arrayBuffer();
+        const expectedGrayBytes = W * H * Uint16Array.BYTES_PER_ELEMENT;
+        if (grayBuffer.byteLength !== expectedGrayBytes) {
+            throw new Error(`灰度切片长度错误: expected=${expectedGrayBytes}, actual=${grayBuffer.byteLength}`);
+        }
+
+        const annoBuffer = await resAnno.arrayBuffer();
+        const numPixels = W * H;
+        const validAnnoBytes = [
+            numPixels * Uint32Array.BYTES_PER_ELEMENT,
+            numPixels * Uint16Array.BYTES_PER_ELEMENT,
+            numPixels * Uint8Array.BYTES_PER_ELEMENT
+        ];
+        if (!validAnnoBytes.includes(annoBuffer.byteLength)) {
+            throw new Error(`标注切片长度错误: actual=${annoBuffer.byteLength}`);
+        }
+
+        if (requestId !== sliceRequestId || controller.signal.aborted) return false;
+
+        const sliceEntry = {
+            planeCoord,
+            gray: new Uint16Array(grayBuffer),
+            annotation: annoBuffer.byteLength === numPixels * 4
+                ? new Uint32Array(annoBuffer)
+                : (annoBuffer.byteLength === numPixels * 2 ? new Uint16Array(annoBuffer) : new Uint8Array(annoBuffer))
+        };
+        setLruCache(sliceCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
+        useSliceData(cacheKey, sliceEntry);
+        sliceStatusEl.innerText = "切片数据加载成功";
+        return true;
+    } catch (e) {
+        if (e.name === 'AbortError') return false;
+        console.error("网络请求失败", e);
+        if (requestId === sliceRequestId) sliceStatusEl.innerText = "切片数据加载失败";
+        return false;
+    } finally {
+        if (activeSliceAbortController === controller) activeSliceAbortController = null;
+    }
+}
+
+async function updateRegionInfo(vAP, vDV, vML) {
+    if (Object.keys(brainDict).length === 0) return;
+
+    const cacheKey = getVoxelKey(vAP, vDV, vML);
+    if (currentVoxelKey !== cacheKey && activeVoxelAbortController) {
+        activeVoxelAbortController.abort();
+        activeVoxelAbortController = null;
+        voxelRequestId++;
+    }
+
+    const cachedRegionId = getLruCache(voxelCache, cacheKey);
+    if (cachedRegionId !== null) {
+        currentVoxelKey = cacheKey;
+        renderRegionInfo(cachedRegionId);
+        return;
+    }
+
+    if (activeVoxelAbortController) activeVoxelAbortController.abort();
+    const controller = new AbortController();
+    activeVoxelAbortController = controller;
+    const requestId = ++voxelRequestId;
+
+    try {
+        const response = await fetch(`/get_voxel?x=${vAP}&y=${vDV}&z=${vML}`, { signal: controller.signal });
+        if (!response.ok) throw new Error(`脑区查询失败: ${response.status}`);
+        const data = await response.json();
+        if (requestId !== voxelRequestId || controller.signal.aborted) return;
+        setLruCache(voxelCache, cacheKey, data.region_id, VOXEL_CACHE_LIMIT);
+        currentVoxelKey = cacheKey;
+        renderRegionInfo(data.region_id);
+    } catch (err) {
+        if (err.name !== 'AbortError') console.error("脑区查询失败", err);
+    } finally {
+        if (activeVoxelAbortController === controller) activeVoxelAbortController = null;
+    }
+}
+
+function renderRegionInfo(regionId) {
+    const info = brainDict[regionId];
+    if (info) {
+        regionAcronymEl.innerText = info.acronym;
+        regionAcronymEl.style.color = `#${info.color_hex_triplet}`;
+        regionFullNameEl.innerText = info.name || '';
+    } else {
+        regionAcronymEl.innerText = "背景区域 / 未标注";
+        regionAcronymEl.style.color = "#777";
+        regionFullNameEl.innerText = "";
+    }
+}
 
 /**
  * 主运动学更新函数
@@ -441,94 +644,27 @@ async function updateKinematics() {
     const vML = Math.round(tipVoxel.z);
 
     lastVoxelML = vML; lastVoxelDV = vDV; lastVoxelAP = vAP;
-    const acronymEl = document.getElementById('regionAcronym');
-    const fullNameEl = document.getElementById('regionFullName');
 
     // 越界检查：CCF 矩阵维度为 1320×800×1140
     if (vAP < 0 || vAP > 1319 || vDV < 0 || vDV > 799 || vML < 0 || vML > 1139) {
-        acronymEl.innerText = "❌ 探针位于脑外";
-        acronymEl.style.color = "#f44336";
-        fullNameEl.innerText = "";
+        abortActiveRequests();
+        regionAcronymEl.innerText = "❌ 探针位于脑外";
+        regionAcronymEl.style.color = "#f44336";
+        regionFullNameEl.innerText = "";
         ctx2d.clearRect(0, 0, canvas2d.width, canvas2d.height);
         return;
     }
 
     // ---- Step 7: 根据切面类型请求切片数据 ----
     const { W, H } = getSliceGeometry(vAP, vML, vDV);
-    const planeCoord = currentPlane === 'coronal' ? vAP : (currentPlane === 'sagittal' ? vML : vDV);
-    if (planeCoord !== lastSliceCoord) {
-        const requestId = ++sliceRequestId;
-        const params = new URLSearchParams({ plane: currentPlane, ap: vAP, ml: vML, dv: vDV });
-        try {
-            const [resGray, resAnno] = await Promise.all([
-                fetch(`/get_slice?${params}`),
-                fetch(`/get_annotation_slice?${params}`)
-            ]);
-
-            if (!resGray.ok || !resAnno.ok) {
-                throw new Error(`切片请求失败: gray=${resGray.status}, anno=${resAnno.status}`);
-            }
-
-            const grayBuffer = await resGray.arrayBuffer();
-            const expectedGrayBytes = W * H * Uint16Array.BYTES_PER_ELEMENT;
-            if (grayBuffer.byteLength !== expectedGrayBytes) {
-                throw new Error(`灰度切片长度错误: expected=${expectedGrayBytes}, actual=${grayBuffer.byteLength}`);
-            }
-
-            const annoBuffer = await resAnno.arrayBuffer();
-            const numPixels = W * H;
-            const validAnnoBytes = [
-                numPixels * Uint32Array.BYTES_PER_ELEMENT,
-                numPixels * Uint16Array.BYTES_PER_ELEMENT,
-                numPixels * Uint8Array.BYTES_PER_ELEMENT
-            ];
-            if (!validAnnoBytes.includes(annoBuffer.byteLength)) {
-                throw new Error(`标注切片长度错误: actual=${annoBuffer.byteLength}`);
-            }
-
-            if (requestId !== sliceRequestId) return;
-
-            lastSliceCoord = planeCoord;
-            currentSliceData = new Uint16Array(grayBuffer);
-            if (annoBuffer.byteLength === numPixels * 4)
-                currentAnnotationData = new Uint32Array(annoBuffer);
-            else if (annoBuffer.byteLength === numPixels * 2)
-                currentAnnotationData = new Uint16Array(annoBuffer);
-            else
-                currentAnnotationData = new Uint8Array(annoBuffer);
-            document.getElementById('sliceStatus').innerText = "切片数据加载成功";
-        } catch (e) {
-            console.error("网络请求失败", e);
-            if (requestId === sliceRequestId) {
-                document.getElementById('sliceStatus').innerText = "切片数据加载失败";
-            }
-            return;
-        }
-    }
+    const sliceReady = await loadSliceData(vAP, vML, vDV, W, H);
+    if (!sliceReady) return;
 
     // ---- Step 8: 渲染 2D 切片（灰度底图 + 彩色脑区覆盖 + 十字线）----
-    drawSliceForPlane(vAP, vML, vDV);
+    requestDrawSlice(vAP, vML, vDV);
 
     // ---- Step 9: 查询体素所属脑区 ----
-    if (Object.keys(brainDict).length > 0) {
-        try {
-            const response = await fetch(`/get_voxel?x=${vAP}&y=${vDV}&z=${vML}`);
-            const data = await response.json();
-
-            const queryIndex = data.region_id;
-            const info = brainDict[queryIndex];
-
-            if (info) {
-                acronymEl.innerText = info.acronym;
-                acronymEl.style.color = `#${info.color_hex_triplet}`;
-                fullNameEl.innerText = info.name || '';
-            } else {
-                acronymEl.innerText = "背景区域 / 未标注";
-                acronymEl.style.color = "#777";
-                fullNameEl.innerText = "";
-            }
-        } catch (err) { /* 静默处理 */ }
-    }
+    updateRegionInfo(vAP, vDV, vML);
 }
 
 // =============================================================================
@@ -573,156 +709,175 @@ function drawSliceForPlane(vAP, vML, vDV) {
 function draw2DCanvas(W, H, crossX, crossY) {
     if (!currentSliceData) return;
 
-    document.getElementById('sliceStatus').innerText = "";
+    sliceStatusEl.innerText = "";
 
-    const imgData = ctx2d.createImageData(W, H);
+    const baseImageKey = [
+        currentSliceKey,
+        W,
+        H,
+        showTemplate ? 1 : 0,
+        showOverlay ? 1 : 0,
+        showOutline ? 1 : 0,
+        showLabels ? 1 : 0,
+        overlayAlpha.toFixed(3)
+    ].join('|');
 
-    // ---- Pass 1: 渲染模板底图 + 彩色脑区填充 ----
-    for (let i = 0; i < currentSliceData.length; i++) {
-        let r = 0, g = 0, b = 0;
+    if (!currentBaseImageData || currentBaseImageKey !== baseImageKey) {
+        const imgData = ctx2d.createImageData(W, H);
 
-        // 灰度模板底图
-        if (showTemplate) {
-            let gray = currentSliceData[i] * 0.15;
-            if (gray > 255) gray = 255;
-            r = gray; g = gray; b = gray;
-        }
+        // ---- Pass 1: 渲染模板底图 + 彩色脑区填充 ----
+        for (let i = 0; i < currentSliceData.length; i++) {
+            let r = 0, g = 0, b = 0;
 
-        // 彩色脑区覆盖：在底图上叠加
-        if (showOverlay && currentAnnotationData) {
-            const regionIndex = currentAnnotationData[i];
-            if (regionIndex > 1) {
-                const info = brainDict[regionIndex];
-                if (info && info.rgb) {
-                    if (showTemplate) {
-                        r = r * (1 - overlayAlpha) + info.rgb[0] * overlayAlpha;
-                        g = g * (1 - overlayAlpha) + info.rgb[1] * overlayAlpha;
-                        b = b * (1 - overlayAlpha) + info.rgb[2] * overlayAlpha;
-                    } else {
-                        r = info.rgb[0] * overlayAlpha;
-                        g = info.rgb[1] * overlayAlpha;
-                        b = info.rgb[2] * overlayAlpha;
+            // 灰度模板底图
+            if (showTemplate) {
+                let gray = currentSliceData[i] * 0.15;
+                if (gray > 255) gray = 255;
+                r = gray; g = gray; b = gray;
+            }
+
+            // 彩色脑区覆盖：在底图上叠加
+            if (showOverlay && currentAnnotationData) {
+                const regionIndex = currentAnnotationData[i];
+                if (regionIndex > 1) {
+                    const info = brainDict[regionIndex];
+                    if (info && info.rgb) {
+                        if (showTemplate) {
+                            r = r * (1 - overlayAlpha) + info.rgb[0] * overlayAlpha;
+                            g = g * (1 - overlayAlpha) + info.rgb[1] * overlayAlpha;
+                            b = b * (1 - overlayAlpha) + info.rgb[2] * overlayAlpha;
+                        } else {
+                            r = info.rgb[0] * overlayAlpha;
+                            g = info.rgb[1] * overlayAlpha;
+                            b = info.rgb[2] * overlayAlpha;
+                        }
                     }
                 }
             }
+
+            const idx = i * 4;
+            imgData.data[idx] = r;
+            imgData.data[idx + 1] = g;
+            imgData.data[idx + 2] = b;
+            imgData.data[idx + 3] = 255;
         }
 
-        const idx = i * 4;
-        imgData.data[idx] = r;
-        imgData.data[idx + 1] = g;
-        imgData.data[idx + 2] = b;
-        imgData.data[idx + 3] = 255;
-    }
+        // ---- Pass 2: 轮廓描边 — 四邻域边界检测 ----
+        if (showOutline && currentAnnotationData) {
+            const total = currentAnnotationData.length;
+            for (let i = 0; i < total; i++) {
+                const ri = currentAnnotationData[i];
+                if (ri <= 1) continue;
 
-    // ---- Pass 2: 轮廓描边 — 四邻域边界检测 ----
-    if (showOutline && currentAnnotationData) {
-        const total = currentAnnotationData.length;
-        for (let i = 0; i < total; i++) {
-            const ri = currentAnnotationData[i];
-            if (ri <= 1) continue;
+                const col = i % W;
+                const left  = col > 0       && currentAnnotationData[i - 1] !== ri;
+                const right = col + 1 < W   && currentAnnotationData[i + 1] !== ri;
+                const up    = i - W >= 0    && currentAnnotationData[i - W] !== ri;
+                const down  = i + W < total && currentAnnotationData[i + W] !== ri;
 
-            const col = i % W;
-            const left  = col > 0       && currentAnnotationData[i - 1] !== ri;
-            const right = col + 1 < W   && currentAnnotationData[i + 1] !== ri;
-            const up    = i - W >= 0    && currentAnnotationData[i - W] !== ri;
-            const down  = i + W < total && currentAnnotationData[i + W] !== ri;
-
-            if (left || right || up || down) {
-                const idx = i * 4;
-                imgData.data[idx]     = 45;
-                imgData.data[idx + 1] = 45;
-                imgData.data[idx + 2] = 45;
-            }
-        }
-    }
-
-    ctx2d.putImageData(imgData, 0, 0);
-
-    // ---- Pass 3: 文字标注 — 像素统计质心 + 碰撞检测 + 面积优先 ----
-    if (showLabels && currentAnnotationData) {
-        const MIN_AREA = 500;           // 最小像素面积（太小不标注）
-        const FONT_SIZE = 10;           // px
-        const STROKE_W = 2;             // 描边宽度
-
-        // Step A: 遍历全图，统计每个脑区的真实面积、质心、边界框
-        const stats = {};   // ri → { area, sumX, sumY, minX, maxX, minY, maxY }
-        const total = currentAnnotationData.length;
-        for (let i = 0; i < total; i++) {
-            const ri = currentAnnotationData[i];
-            if (ri <= 1) continue;
-
-            const x = i % W;
-            const y = (i / W) | 0;
-
-            let s = stats[ri];
-            if (!s) {
-                s = stats[ri] = { area: 0, sumX: 0, sumY: 0,
-                                  minX: W, maxX: 0, minY: H, maxY: 0 };
-            }
-            s.area++;
-            s.sumX += x;
-            s.sumY += y;
-            if (x < s.minX) s.minX = x;
-            if (x > s.maxX) s.maxX = x;
-            if (y < s.minY) s.minY = y;
-            if (y > s.maxY) s.maxY = y;
-        }
-
-        // Step B: 过滤 + 按面积降序排序（大脑区优先放置）
-        const candidates = [];
-        for (const [ri, s] of Object.entries(stats)) {
-            if (s.area < MIN_AREA) continue;
-            const info = brainDict[ri];
-            if (!info || !info.acronym || info.acronym.length === 0) continue;
-            const bw = s.maxX - s.minX;
-            const bh = s.maxY - s.minY;
-            if (bw < 8 || bh < 8) continue;   // bbox 太小，文字放不下
-            candidates.push({
-                cx: s.sumX / s.area,
-                cy: s.sumY / s.area,
-                area: s.area,
-                acronym: info.acronym,
-                bw, bh
-            });
-        }
-        candidates.sort((a, b) => b.area - a.area);
-
-        // Step C: 准备绘制
-        ctx2d.font = `bold ${FONT_SIZE}px "Segoe UI", -apple-system, sans-serif`;
-        ctx2d.textAlign = 'center';
-        ctx2d.textBaseline = 'middle';
-
-        const placed = [];   // 已放置标签的包围盒 [{ x1, y1, x2, y2 }]
-        const PAD = 4;       // 包围盒额外边距
-
-        for (const c of candidates) {
-            const tw = ctx2d.measureText(c.acronym).width;
-            const th = FONT_SIZE;
-            const x1 = c.cx - tw / 2 - PAD;
-            const y1 = c.cy - th / 2 - PAD;
-            const x2 = c.cx + tw / 2 + PAD;
-            const y2 = c.cy + th / 2 + PAD;
-
-            // 碰撞检测：与已放置标签的包围盒逐一比对
-            let overlap = false;
-            for (const p of placed) {
-                if (x1 < p.x2 && x2 > p.x1 && y1 < p.y2 && y2 > p.y1) {
-                    overlap = true;
-                    break;
+                if (left || right || up || down) {
+                    const idx = i * 4;
+                    imgData.data[idx]     = 45;
+                    imgData.data[idx + 1] = 45;
+                    imgData.data[idx + 2] = 45;
                 }
             }
-            if (overlap) continue;
-
-            placed.push({ x1, y1, x2, y2 });
-
-            // 白色描边
-            ctx2d.strokeStyle = '#ffffff';
-            ctx2d.lineWidth = STROKE_W;
-            ctx2d.strokeText(c.acronym, c.cx, c.cy);
-            // 深色填充
-            ctx2d.fillStyle = '#1e1e1e';
-            ctx2d.fillText(c.acronym, c.cx, c.cy);
         }
+
+        ctx2d.putImageData(imgData, 0, 0);
+
+        // ---- Pass 3: 文字标注 — 像素统计质心 + 碰撞检测 + 面积优先 ----
+        if (showLabels && currentAnnotationData) {
+            const MIN_AREA = 500;           // 最小像素面积（太小不标注）
+            const FONT_SIZE = 10;           // px
+            const STROKE_W = 2;             // 描边宽度
+
+            // Step A: 遍历全图，统计每个脑区的真实面积、质心、边界框
+            const stats = {};   // ri → { area, sumX, sumY, minX, maxX, minY, maxY }
+            const total = currentAnnotationData.length;
+            for (let i = 0; i < total; i++) {
+                const ri = currentAnnotationData[i];
+                if (ri <= 1) continue;
+
+                const x = i % W;
+                const y = (i / W) | 0;
+
+                let s = stats[ri];
+                if (!s) {
+                    s = stats[ri] = { area: 0, sumX: 0, sumY: 0,
+                                      minX: W, maxX: 0, minY: H, maxY: 0 };
+                }
+                s.area++;
+                s.sumX += x;
+                s.sumY += y;
+                if (x < s.minX) s.minX = x;
+                if (x > s.maxX) s.maxX = x;
+                if (y < s.minY) s.minY = y;
+                if (y > s.maxY) s.maxY = y;
+            }
+
+            // Step B: 过滤 + 按面积降序排序（大脑区优先放置）
+            const candidates = [];
+            for (const [ri, s] of Object.entries(stats)) {
+                if (s.area < MIN_AREA) continue;
+                const info = brainDict[ri];
+                if (!info || !info.acronym || info.acronym.length === 0) continue;
+                const bw = s.maxX - s.minX;
+                const bh = s.maxY - s.minY;
+                if (bw < 8 || bh < 8) continue;   // bbox 太小，文字放不下
+                candidates.push({
+                    cx: s.sumX / s.area,
+                    cy: s.sumY / s.area,
+                    area: s.area,
+                    acronym: info.acronym,
+                    bw, bh
+                });
+            }
+            candidates.sort((a, b) => b.area - a.area);
+
+            // Step C: 准备绘制
+            ctx2d.font = `bold ${FONT_SIZE}px "Segoe UI", -apple-system, sans-serif`;
+            ctx2d.textAlign = 'center';
+            ctx2d.textBaseline = 'middle';
+
+            const placed = [];   // 已放置标签的包围盒 [{ x1, y1, x2, y2 }]
+            const PAD = 4;       // 包围盒额外边距
+
+            for (const c of candidates) {
+                const tw = ctx2d.measureText(c.acronym).width;
+                const th = FONT_SIZE;
+                const x1 = c.cx - tw / 2 - PAD;
+                const y1 = c.cy - th / 2 - PAD;
+                const x2 = c.cx + tw / 2 + PAD;
+                const y2 = c.cy + th / 2 + PAD;
+
+                // 碰撞检测：与已放置标签的包围盒逐一比对
+                let overlap = false;
+                for (const p of placed) {
+                    if (x1 < p.x2 && x2 > p.x1 && y1 < p.y2 && y2 > p.y1) {
+                        overlap = true;
+                        break;
+                    }
+                }
+                if (overlap) continue;
+
+                placed.push({ x1, y1, x2, y2 });
+
+                // 白色描边
+                ctx2d.strokeStyle = '#ffffff';
+                ctx2d.lineWidth = STROKE_W;
+                ctx2d.strokeText(c.acronym, c.cx, c.cy);
+                // 深色填充
+                ctx2d.fillStyle = '#1e1e1e';
+                ctx2d.fillText(c.acronym, c.cx, c.cy);
+            }
+            currentBaseImageData = ctx2d.getImageData(0, 0, W, H);
+        } else {
+            currentBaseImageData = imgData;
+        }
+        currentBaseImageKey = baseImageKey;
+    } else {
+        ctx2d.putImageData(currentBaseImageData, 0, 0);
     }
 
     // ---- 探针十字线 + 尖点标记 ----

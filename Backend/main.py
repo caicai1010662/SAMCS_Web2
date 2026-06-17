@@ -57,7 +57,7 @@ app.mount("/js", StaticFiles(directory=os.path.join(FRONTEND_DIR, "js")), name="
 # mmap_mode='r' 表示文件留在硬盘上，按需读取，不会一次性加载 ~2GB 数据到 RAM
 # 这对于 1320×800×1140 的体素矩阵至关重要
 # ---------------------------------------------------------------------------
-print(">>> 正在启动 SAMCS 医疗导航引擎 (双数据流模式)...")
+print(">>> 正在启动 SAMCS 微电极植入模块...")
 
 try:
     annotation_mmap = np.load(ANNOTATION_PATH, mmap_mode='r')
