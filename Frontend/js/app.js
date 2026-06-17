@@ -45,7 +45,6 @@ let lastVoxelML = -1, lastVoxelDV = -1;  // 当前探针在 CCF 中的 ML/DV 体
 
 let showTemplate = true;                 // 是否显示灰度模板底图
 let showOverlay = false;               // 是否显示彩色脑区覆盖层
-let showOutline = false;               // 是否显示脑区边界轮廓描边
 
 
 const sliceStatusEl = document.getElementById('sliceStatus');
@@ -551,7 +550,7 @@ function updateOblique3dTexture() {
     }
 
     // 轮廓描边
-    if (showOutline && oblique3dAnnotationData) {
+    if (oblique3dAnnotationData) {
         const boundaryMask = buildBoundaryMask8(oblique3dAnnotationData, W, H);
         drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [255, 255, 255], 0.5);
         drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [32, 32, 32], 0.6);
@@ -661,13 +660,6 @@ document.getElementById('showTemplate').addEventListener('change', (e) => {
 // 彩色覆盖开关
 document.getElementById('showOverlay').addEventListener('change', (e) => {
     showOverlay = e.target.checked;
-    updateOblique3dTexture();
-    draw2DFromCurrentCoords();
-});
-
-// 轮廓描边开关
-document.getElementById('showOutline').addEventListener('change', (e) => {
-    showOutline = e.target.checked;
     updateOblique3dTexture();
     draw2DFromCurrentCoords();
 });
@@ -1168,7 +1160,6 @@ function draw2DCanvas(W, H, crossX, crossY) {
         H,
         showTemplate ? 1 : 0,
         showOverlay ? 1 : 0,
-        showOutline ? 1 : 0,
         0.9.toFixed(3)
     ].join('|');
 
@@ -1213,7 +1204,7 @@ function draw2DCanvas(W, H, crossX, crossY) {
         }
 
         // ---- Pass 2: 轮廓描边 — 八邻域边界 + 双层抗锯齿式叠加 ----
-        if (showOutline && currentAnnotationData) {
+        if (currentAnnotationData) {
             const boundaryMask = buildBoundaryMask8(currentAnnotationData, W, H);
             drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [255, 255, 255], 0.5);
             drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [32, 32, 32], 0.6);
