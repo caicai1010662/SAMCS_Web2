@@ -708,6 +708,10 @@ function drawSliceForPlane(vAP, vML, vDV) {
     const { W, H, crossX, crossY } = getSliceGeometry(vAP, vML, vDV);
     if (canvas2d.width !== W) canvas2d.width = W;
     if (canvas2d.height !== H) canvas2d.height = H;
+
+    // 非冠状切面补偿 CCF 5° 解剖偏转
+    canvas2d.style.transform = (currentPlane !== 'coronal') ? 'rotate(-5deg)' : '';
+
     draw2DCanvas(W, H, crossX, crossY);
 }
 
