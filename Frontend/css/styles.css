@@ -444,6 +444,29 @@ input[type="range"]::-moz-range-thumb {
     border-color: var(--accent-blue);
 }
 
+/* 切片图层控制 — 2D 视图左侧 */
+#sliceOverlayCtrls {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    z-index: 10;
+}
+#sliceOverlayCtrls label {
+    font-size: 11px;
+    color: var(--text-main);
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.75);
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+}
+#sliceOverlayCtrls input[type="checkbox"] {
+    margin: 0 4px 0 0;
+    accent-color: var(--accent-blue);
+}
+
 /* 切面切换按钮 — 2D 视图左下角 */
 #sliceViewBtns {
     position: absolute;
