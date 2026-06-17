@@ -31,6 +31,9 @@ let oblique3dTexture = null;           // THREE.CanvasTexture
 let offscreenCanvas3d = null;          // OffscreenCanvas 用于生成纹理
 let offscreenCtx3d = null;
 let showOblique3D = true;              // 3D 斜切面显示开关
+let oblique3dSliceData = null;         // 3D 斜切面专用灰度数据，独立于 2D 当前切片
+let oblique3dAnnotationData = null;    // 3D 斜切面专用标注数据
+let oblique3dRequestId = 0;            // 3D 斜切面请求序号，用于忽略过期响应
 let obliqueHMin = -6, obliqueHMax = 6; // Bregma mm 水平轴范围
 let obliqueDvMin = -1, obliqueDvMax = 7; // Bregma mm DV 轴范围
 let obliqueHdirAp = 0, obliqueHdirMl = 1; // 水平轴方向（Bregma AP/ML 分量）
@@ -43,7 +46,6 @@ let lastVoxelML = -1, lastVoxelDV = -1;  // 当前探针在 CCF 中的 ML/DV 体
 let showTemplate = true;                 // 是否显示灰度模板底图
 let showOverlay = false;               // 是否显示彩色脑区覆盖层
 let showOutline = false;               // 是否显示脑区边界轮廓描边
-let showLabels = false;                // 是否显示脑区文字标注
 
 
 const sliceStatusEl = document.getElementById('sliceStatus');
@@ -58,8 +60,10 @@ const slicePane = document.getElementById('slicePane');
 const SLICE_CACHE_LIMIT = 8;
 const VOXEL_CACHE_LIMIT = 600;
 const sliceCache = new Map();
+const oblique3dCache = new Map();
 const voxelCache = new Map();
 let activeSliceAbortController = null;
+let activeOblique3dAbortController = null;
 let activeVoxelAbortController = null;
 let currentSliceKey = "";
 let currentVoxelKey = "";
@@ -145,9 +149,13 @@ function getBregmaPlaneCoord(ap, ml, dv) {
     return currentPlane === 'coronal' ? ap : (currentPlane === 'sagittal' ? ml : dv);
 }
 
+function getObliqueSliceKey(ap, ml, dv, bl, pitch, yaw) {
+    return `bregma:oblique:p=${pitch.toFixed(1)}:y=${yaw.toFixed(1)}:ap=${ap.toFixed(2)}:ml=${ml.toFixed(2)}:dv=${dv.toFixed(2)}:bl=${bl.toFixed(3)}`;
+}
+
 function getSliceKey(ap, ml, dv, bl, pitch, yaw) {
     if (currentPlane === 'oblique') {
-        return `bregma:oblique:p=${pitch.toFixed(1)}:y=${yaw.toFixed(1)}:ap=${ap.toFixed(2)}:ml=${ml.toFixed(2)}:dv=${dv.toFixed(2)}:bl=${bl.toFixed(3)}`;
+        return getObliqueSliceKey(ap, ml, dv, bl, pitch, yaw);
     }
     return `bregma:${currentPlane}:${getBregmaPlaneCoord(ap, ml, dv).toFixed(3)}:bl=${bl.toFixed(3)}`;
 }
@@ -172,8 +180,31 @@ function useSliceData(cacheKey, sliceEntry) {
         obliqueSliceH = sliceEntry.obliqueH;
         obliqueTipX = sliceEntry.obliqueTX;
         obliqueTipY = sliceEntry.obliqueTY;
+        obliqueHMin = sliceEntry.obliqueHMin;
+        obliqueHMax = sliceEntry.obliqueHMax;
+        obliqueDvMin = sliceEntry.obliqueDvMin;
+        obliqueDvMax = sliceEntry.obliqueDvMax;
+        obliqueHdirAp = sliceEntry.obliqueHdirAp;
+        obliqueHdirMl = sliceEntry.obliqueHdirMl;
+        oblique3dSliceData = sliceEntry.gray;
+        oblique3dAnnotationData = sliceEntry.annotation;
     }
     invalidateBaseLayer();
+}
+
+function applyOblique3dEntry(sliceEntry) {
+    obliqueSliceW = sliceEntry.obliqueW;
+    obliqueSliceH = sliceEntry.obliqueH;
+    obliqueTipX = sliceEntry.obliqueTX;
+    obliqueTipY = sliceEntry.obliqueTY;
+    obliqueHMin = sliceEntry.obliqueHMin;
+    obliqueHMax = sliceEntry.obliqueHMax;
+    obliqueDvMin = sliceEntry.obliqueDvMin;
+    obliqueDvMax = sliceEntry.obliqueDvMax;
+    obliqueHdirAp = sliceEntry.obliqueHdirAp;
+    obliqueHdirMl = sliceEntry.obliqueHdirMl;
+    oblique3dSliceData = sliceEntry.gray;
+    oblique3dAnnotationData = sliceEntry.annotation;
 }
 
 function requestDrawSlice(ap, ml, dv, bl) {
@@ -189,10 +220,13 @@ function requestDrawSlice(ap, ml, dv, bl) {
 
 function abortActiveRequests() {
     if (activeSliceAbortController) activeSliceAbortController.abort();
+    if (activeOblique3dAbortController) activeOblique3dAbortController.abort();
     if (activeVoxelAbortController) activeVoxelAbortController.abort();
     activeSliceAbortController = null;
+    activeOblique3dAbortController = null;
     activeVoxelAbortController = null;
     sliceRequestId++;
+    oblique3dRequestId++;
     voxelRequestId++;
 }
 
@@ -419,12 +453,13 @@ const _dummyGeom = new THREE.PlaneGeometry(1, 1);
 const _obliqueMat = new THREE.MeshBasicMaterial({
     map: oblique3dTexture,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.82,
     side: THREE.DoubleSide,
     depthWrite: false,
+    depthTest: false,
 });
 oblique3dMesh = new THREE.Mesh(_dummyGeom, _obliqueMat);
-oblique3dMesh.renderOrder = 0;
+oblique3dMesh.renderOrder = 20;
 oblique3dMesh.visible = false;
 oblique3dMesh.name = 'oblique3dSlice';
 scene.add(oblique3dMesh);
@@ -473,7 +508,7 @@ function updateOblique3dMesh(ap, ml) {
  * 将当前 2D 基底图像（无标签/十字线）渲染到离屏 Canvas 并刷新 3D 纹理。
  */
 function updateOblique3dTexture() {
-    if (!currentSliceData || !offscreenCtx3d) return;
+    if (!oblique3dSliceData || !offscreenCtx3d) return;
     const W = obliqueSliceW, H = obliqueSliceH;
     if (W <= 0 || H <= 0) return;
 
@@ -483,17 +518,17 @@ function updateOblique3dTexture() {
     // 复用 2D 渲染管线生成 ImageData
     const imgData = offscreenCtx3d.createImageData(W, H);
 
-    for (let i = 0; i < currentSliceData.length; i++) {
+    for (let i = 0; i < oblique3dSliceData.length; i++) {
         let r = 0, g = 0, b = 0;
 
         if (showTemplate) {
-            let gray = currentSliceData[i] * 0.5;
+            let gray = oblique3dSliceData[i] * 0.5;
             if (gray > 255) gray = 255;
             r = gray; g = gray; b = gray;
         }
 
-        if (showOverlay && currentAnnotationData) {
-            const regionIndex = currentAnnotationData[i];
+        if (showOverlay && oblique3dAnnotationData) {
+            const regionIndex = oblique3dAnnotationData[i];
             if (regionIndex > 1) {
                 const info = brainDict[regionIndex];
                 if (info && info.rgb) {
@@ -518,8 +553,8 @@ function updateOblique3dTexture() {
     }
 
     // 轮廓描边
-    if (showOutline && currentAnnotationData) {
-        const boundaryMask = buildBoundaryMask8(currentAnnotationData, W, H);
+    if (showOutline && oblique3dAnnotationData) {
+        const boundaryMask = buildBoundaryMask8(oblique3dAnnotationData, W, H);
         drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [255, 255, 255], 0.5);
         drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [32, 32, 32], 0.6);
     }
@@ -560,8 +595,11 @@ function setMainView(view) {
 
     // 切换后下一帧再计算尺寸，确保浏览器已经应用 display 状态。
     if (view === '3d') {
+        if (oblique3dMesh) oblique3dMesh.visible = showOblique3D && !!oblique3dSliceData;
         requestAnimationFrame(resizeThreeView);
+        updateKinematics();
     } else {
+        if (oblique3dMesh) oblique3dMesh.visible = false;
         requestAnimationFrame(draw2DFromCurrentCoords);
     }
 }
@@ -610,8 +648,6 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
     document.querySelectorAll('#sliceViewBtns button').forEach(b => b.classList.remove('active'));
     e.target.classList.add('active');
     currentPlane = e.target.dataset.plane;
-    // 非斜切面时隐藏 3D 斜切网格
-    if (oblique3dMesh) oblique3dMesh.visible = (currentPlane === 'oblique' && showOblique3D);
     lastSliceCoord = -1;  // 强制重新加载
     updateKinematics();
 });
@@ -638,24 +674,21 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
 // 模板开关
 document.getElementById('showTemplate').addEventListener('change', (e) => {
     showTemplate = e.target.checked;
+    updateOblique3dTexture();
     draw2DFromCurrentCoords();
 });
 
 // 彩色覆盖开关
 document.getElementById('showOverlay').addEventListener('change', (e) => {
     showOverlay = e.target.checked;
+    updateOblique3dTexture();
     draw2DFromCurrentCoords();
 });
 
 // 轮廓描边开关
 document.getElementById('showOutline').addEventListener('change', (e) => {
     showOutline = e.target.checked;
-    draw2DFromCurrentCoords();
-});
-
-// 文字标注开关
-document.getElementById('showLabels').addEventListener('change', (e) => {
-    showLabels = e.target.checked;
+    updateOblique3dTexture();
     draw2DFromCurrentCoords();
 });
 
@@ -663,10 +696,10 @@ document.getElementById('showLabels').addEventListener('change', (e) => {
 document.getElementById('showOblique3D').addEventListener('change', (e) => {
     showOblique3D = e.target.checked;
     if (oblique3dMesh) {
-        oblique3dMesh.visible = (currentPlane === 'oblique' && showOblique3D);
+        oblique3dMesh.visible = (currentMainView === '3d' && showOblique3D && !!oblique3dSliceData);
     }
-    if (showOblique3D && currentPlane === 'oblique') {
-        updateOblique3dTexture();
+    if (showOblique3D) {
+        updateKinematics();
     }
 });
 
@@ -678,6 +711,85 @@ function draw2DFromCurrentCoords() {
     if (lastVoxelML < 0 || lastVoxelDV < 0 || lastVoxelAP < 0) return;
     invalidateBaseLayer();
     requestDrawSlice(lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL);
+}
+
+async function loadOblique3dSliceData(ap, ml, dv, bl, pitch, yaw) {
+    if (!showOblique3D) {
+        if (oblique3dMesh) oblique3dMesh.visible = false;
+        return;
+    }
+
+    const cacheKey = getObliqueSliceKey(ap, ml, dv, bl, pitch, yaw);
+    const cached = getLruCache(oblique3dCache, cacheKey);
+    if (cached) {
+        applyOblique3dEntry(cached);
+        updateOblique3dMesh(ap, ml);
+        updateOblique3dTexture();
+        if (oblique3dMesh) oblique3dMesh.visible = currentMainView === '3d';
+        return;
+    }
+
+    if (activeOblique3dAbortController) activeOblique3dAbortController.abort();
+    const controller = new AbortController();
+    activeOblique3dAbortController = controller;
+    const requestId = ++oblique3dRequestId;
+
+    try {
+        const params = new URLSearchParams({ ap, ml, dv, pitch, yaw, bl });
+        const [resGray, resAnno] = await Promise.all([
+            fetch(`/get_oblique_slice?${params}`, { signal: controller.signal }),
+            fetch(`/get_oblique_annotation_slice?${params}`, { signal: controller.signal })
+        ]);
+        if (!resGray.ok || !resAnno.ok) {
+            throw new Error(`3D斜切面请求失败: gray=${resGray.status}, anno=${resAnno.status}`);
+        }
+
+        const W = parseInt(resGray.headers.get('X-Slice-Width'));
+        const H = parseInt(resGray.headers.get('X-Slice-Height'));
+        const grayBuffer = await resGray.arrayBuffer();
+        const annoBuffer = await resAnno.arrayBuffer();
+        if (requestId !== oblique3dRequestId || controller.signal.aborted) return;
+
+        const numPixels = W * H;
+        const sliceEntry = {
+            planeCoord: 0,
+            gray: new Uint16Array(grayBuffer),
+            annotation: annoBuffer.byteLength === numPixels * 4
+                ? new Uint32Array(annoBuffer)
+                : (annoBuffer.byteLength === numPixels * 2 ? new Uint16Array(annoBuffer) : new Uint8Array(annoBuffer)),
+            obliqueW: W,
+            obliqueH: H,
+            obliqueTX: parseFloat(resGray.headers.get('X-Slice-TipX')),
+            obliqueTY: parseFloat(resGray.headers.get('X-Slice-TipY')),
+            obliqueHMin: parseFloat(resGray.headers.get('X-Slice-HMin')),
+            obliqueHMax: parseFloat(resGray.headers.get('X-Slice-HMax')),
+            obliqueDvMin: parseFloat(resGray.headers.get('X-Slice-DvMin')),
+            obliqueDvMax: parseFloat(resGray.headers.get('X-Slice-DvMax')),
+        };
+
+        const pRad = THREE.MathUtils.degToRad(90 - pitch);
+        const yRad = THREE.MathUtils.degToRad(-yaw);
+        const dx = Math.sin(yRad);
+        const dz = Math.sin(pRad) * Math.cos(yRad);
+        const hMag = Math.sqrt(dx * dx + dz * dz);
+        if (hMag < 1e-10) {
+            sliceEntry.obliqueHdirAp = 0;
+            sliceEntry.obliqueHdirMl = 1;
+        } else {
+            sliceEntry.obliqueHdirAp = dx / hMag;
+            sliceEntry.obliqueHdirMl = dz / hMag;
+        }
+
+        setLruCache(oblique3dCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
+        applyOblique3dEntry(sliceEntry);
+        updateOblique3dMesh(ap, ml);
+        updateOblique3dTexture();
+        if (oblique3dMesh) oblique3dMesh.visible = currentMainView === '3d';
+    } catch (e) {
+        if (e.name !== 'AbortError') console.error("3D斜切面加载失败", e);
+    } finally {
+        if (activeOblique3dAbortController === controller) activeOblique3dAbortController = null;
+    }
 }
 
 // =============================================================================
@@ -697,6 +809,11 @@ async function loadSliceData(ap, ml, dv, bl, pitch, yaw) {
     const cached = getLruCache(sliceCache, cacheKey);
     if (cached) {
         if (currentSliceKey !== cacheKey) useSliceData(cacheKey, cached);
+        if (isOblique) {
+            updateOblique3dMesh(ap, ml);
+            updateOblique3dTexture();
+            oblique3dMesh.visible = currentMainView === '3d' && showOblique3D;
+        }
         return true;
     }
 
@@ -788,6 +905,12 @@ async function loadSliceData(ap, ml, dv, bl, pitch, yaw) {
             obliqueH: isOblique ? H : undefined,
             obliqueTX: isOblique ? obliqueTipX : undefined,
             obliqueTY: isOblique ? obliqueTipY : undefined,
+            obliqueHMin: isOblique ? obliqueHMin : undefined,
+            obliqueHMax: isOblique ? obliqueHMax : undefined,
+            obliqueDvMin: isOblique ? obliqueDvMin : undefined,
+            obliqueDvMax: isOblique ? obliqueDvMax : undefined,
+            obliqueHdirAp: isOblique ? obliqueHdirAp : undefined,
+            obliqueHdirMl: isOblique ? obliqueHdirMl : undefined,
         };
         setLruCache(sliceCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
         useSliceData(cacheKey, sliceEntry);
@@ -796,7 +919,7 @@ async function loadSliceData(ap, ml, dv, bl, pitch, yaw) {
         if (isOblique) {
             updateOblique3dMesh(ap, ml);
             updateOblique3dTexture();
-            oblique3dMesh.visible = showOblique3D;
+            oblique3dMesh.visible = currentMainView === '3d' && showOblique3D;
         }
 
         sliceStatusEl.innerText = "切片数据加载成功";
@@ -926,8 +1049,14 @@ async function updateKinematics() {
         regionAcronym3dEl.innerText = "❌ 探针位于脑外";
         regionAcronym3dEl.style.color = "#f44336";
         regionFullName3dEl.innerText = "";
+        if (oblique3dMesh) oblique3dMesh.visible = false;
         ctx2d.clearRect(0, 0, canvas2d.width, canvas2d.height);
         return;
+    }
+
+    // 3D 斜切面是 NTE-style 的空间 surface，默认独立于 2D 当前切面选择。
+    if (currentMainView === '3d' && currentPlane !== 'oblique') {
+        loadOblique3dSliceData(ap, ml, dv, bl, pitch, yaw);
     }
 
     // ---- Step 7: 根据切面类型请求切片数据 ----
@@ -1069,7 +1198,6 @@ function draw2DCanvas(W, H, crossX, crossY) {
         showTemplate ? 1 : 0,
         showOverlay ? 1 : 0,
         showOutline ? 1 : 0,
-        showLabels ? 1 : 0,
         0.9.toFixed(3)
     ].join('|');
 
@@ -1130,95 +1258,7 @@ function draw2DCanvas(W, H, crossX, crossY) {
             oblique3dTexture.needsUpdate = true;
         }
 
-        // ---- Pass 3: 文字标注 — 像素统计质心 + 碰撞检测 + 面积优先 ----
-        if (showLabels && currentAnnotationData) {
-            const MIN_AREA = 10;           // 最小像素面积（太小不标注）
-            const FONT_SIZE = 10;           // px
-            const STROKE_W = 1;             // 描边宽度
-
-            // Step A: 遍历全图，统计每个脑区的真实面积、质心、边界框
-            const stats = {};   // ri → { area, sumX, sumY, minX, maxX, minY, maxY }
-            const total = currentAnnotationData.length;
-            for (let i = 0; i < total; i++) {
-                const ri = currentAnnotationData[i];
-                if (ri <= 1) continue;
-
-                const x = i % W;
-                const y = (i / W) | 0;
-
-                let s = stats[ri];
-                if (!s) {
-                    s = stats[ri] = { area: 0, sumX: 0, sumY: 0,
-                                      minX: W, maxX: 0, minY: H, maxY: 0 };
-                }
-                s.area++;
-                s.sumX += x;
-                s.sumY += y;
-                if (x < s.minX) s.minX = x;
-                if (x > s.maxX) s.maxX = x;
-                if (y < s.minY) s.minY = y;
-                if (y > s.maxY) s.maxY = y;
-            }
-
-            // Step B: 过滤 + 按面积降序排序（大脑区优先放置）
-            const candidates = [];
-            for (const [ri, s] of Object.entries(stats)) {
-                if (s.area < MIN_AREA) continue;
-                const info = brainDict[ri];
-                if (!info || !info.acronym || info.acronym.length === 0) continue;
-                const bw = s.maxX - s.minX;
-                const bh = s.maxY - s.minY;
-                if (bw < 8 || bh < 8) continue;   // bbox 太小，文字放不下
-                candidates.push({
-                    cx: s.sumX / s.area,
-                    cy: s.sumY / s.area,
-                    area: s.area,
-                    acronym: info.acronym,
-                    bw, bh
-                });
-            }
-            candidates.sort((a, b) => b.area - a.area);
-
-            // Step C: 准备绘制
-            ctx2d.font = `bold ${FONT_SIZE}px "Microsoft YaHei", "微软雅黑", sans-serif`;
-            ctx2d.textAlign = 'center';
-            ctx2d.textBaseline = 'middle';
-
-            const placed = [];   // 已放置标签的包围盒 [{ x1, y1, x2, y2 }]
-            const PAD = 4;       // 包围盒额外边距
-
-            for (const c of candidates) {
-                const tw = ctx2d.measureText(c.acronym).width;
-                const th = FONT_SIZE;
-                const x1 = c.cx - tw / 2 - PAD;
-                const y1 = c.cy - th / 2 - PAD;
-                const x2 = c.cx + tw / 2 + PAD;
-                const y2 = c.cy + th / 2 + PAD;
-
-                // 碰撞检测：与已放置标签的包围盒逐一比对
-                let overlap = false;
-                for (const p of placed) {
-                    if (x1 < p.x2 && x2 > p.x1 && y1 < p.y2 && y2 > p.y1) {
-                        overlap = true;
-                        break;
-                    }
-                }
-                if (overlap) continue;
-
-                placed.push({ x1, y1, x2, y2 });
-
-                // 白色描边
-                ctx2d.strokeStyle = '#ffffff';
-                ctx2d.lineWidth = STROKE_W;
-                ctx2d.strokeText(c.acronym, c.cx, c.cy);
-                // 深色填充
-                ctx2d.fillStyle = '#000000';
-                ctx2d.fillText(c.acronym, c.cx, c.cy);
-            }
-            currentBaseImageData = ctx2d.getImageData(0, 0, W, H);
-        } else {
-            currentBaseImageData = imgData;
-        }
+        currentBaseImageData = imgData;
         currentBaseImageKey = baseImageKey;
     } else {
         ctx2d.putImageData(currentBaseImageData, 0, 0);
