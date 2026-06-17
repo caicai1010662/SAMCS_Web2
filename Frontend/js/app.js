@@ -223,7 +223,7 @@ threeContainer.appendChild(renderer.domElement);
 
 // OrbitControls：鼠标旋转/缩放/平移控制器
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.copy(brainCenter);
+controls.target.set(0, 0, 0);  // 聚焦 Bregma 原点
 controls.update();
 
 // 光照：环境光 + 相机跟随方向光（旋转时亮度不变）
@@ -295,8 +295,6 @@ function loadBrainModel(resolution) {
             // 计算模型包围盒中心，用于 OrbitControls 注视点
             const box = new THREE.Box3().setFromObject(brainMesh);
             brainCenter.copy(box.getCenter(new THREE.Vector3()));
-            controls.target.copy(brainCenter);
-
             applyBrainScale();
             scene.add(brainMesh);
         },
@@ -388,15 +386,30 @@ document.getElementById('viewBtns').addEventListener('click', (e) => {
     document.querySelectorAll('#viewBtns button').forEach(b => b.classList.remove('active'));
     e.target.classList.add('active');
 
+    controls.target.set(0, 0, 0);  // 聚焦 Bregma
     const cy = brainCenter.y;
-    camera.up.set(0, 1, 0);
     switch (e.target.dataset.view) {
-        case 'coronal':     camera.position.set(-15, cy, 0); break;
-        case 'sagittal':    camera.position.set(0, cy, -15); break;
-        case 'horizontal':  camera.position.set(brainCenter.x, 15, brainCenter.z); camera.up.set(1, 0, 0); break;
-        default:            camera.position.set(9, 9, 9); break;
+        case 'coronal':
+            camera.up.set(0, 1, 0);
+            camera.position.set(-15, cy, 0);
+            controls.enableRotate = false;
+            break;
+        case 'sagittal':
+            camera.up.set(0, 1, 0);
+            camera.position.set(0, cy, -15);
+            controls.enableRotate = false;
+            break;
+        case 'horizontal':
+            camera.up.set(1, 0, 0);
+            camera.position.set(brainCenter.x, 15, brainCenter.z);
+            controls.enableRotate = false;
+            break;
+        default:
+            camera.up.set(0, 1, 0);
+            camera.position.set(9, 9, 9);
+            controls.enableRotate = true;
+            break;
     }
-    controls.target.copy(brainCenter);
     controls.update();
 });
 
