@@ -26,7 +26,7 @@ export const camera = new THREE.PerspectiveCamera(
     0.1,
     1000
 );
-camera.position.set(9, 9, 9);  // 🔧可调: 相机初始位置
+camera.position.set(7, 7, 7);  // 🔧可调: 相机初始位置
 
 // WebGL 渲染器: 开启抗锯齿
 export const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -35,8 +35,9 @@ threeContainer.appendChild(renderer.domElement);
 
 // OrbitControls: 鼠标旋转/缩放/平移
 export const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 0, 0);  // 聚焦 Bregma 原点
+controls.target.set(-2, -2, -1);  // 聚焦 Bregma 原点
 controls.mouseButtons.RIGHT = -1;  // 禁用右键拖动平移
+controls.enableZoom = false;       // 禁用滚轮缩放
 controls.update();
 
 // ══════════════════════════════════════════════════════════
