@@ -26,7 +26,9 @@
     <!-- 主工作区：顶部工具栏 + 单主视图 -->
     <!-- ============================================================ -->
     <div id="workspace" class="view-3d">
-        <!-- 顶部栏：主视图切换按钮固定在左侧，当前脑区信息固定在右侧 -->
+        <!-- ═══════════════════════════════════════════════════════════ -->
+        <!-- 顶部栏：主视图切换 + 脑区名称（3D 可见，2D 时 JS 隐藏）-->
+        <!-- ═══════════════════════════════════════════════════════════ -->
         <div id="topBar">
             <div id="mainViewBtns">
                 <button data-main-view="3d" class="active">3D 模型</button>
@@ -38,7 +40,9 @@
             </div>
         </div>
 
-        <!-- 工具栏：3D 模型与 2D 切片共用同一位置，由 workspace 的视图状态控制显示 -->
+        <!-- ═══════════════════════════════════════════════════════════ -->
+        <!-- 工具栏：切面按钮 / 切片图层复选框 -->
+        <!-- ═══════════════════════════════════════════════════════════ -->
         <div id="toolBar">
             <div id="sliceViewBtns">
                 <button data-plane="coronal" class="active">冠状</button>
@@ -46,6 +50,7 @@
                 <button data-plane="horizontal">水平</button>
                 <button data-plane="oblique">斜切</button>
             </div>
+            <!-- 🔧可调: 复选框默认勾选 (checked 属性) -->
             <div id="sliceOverlayCtrls">
                 <label><input type="checkbox" id="showTemplate" checked> 尼氏染色</label>
                 <label><input type="checkbox" id="showOverlay"> 分区着色</label>
@@ -53,11 +58,14 @@
             </div>
         </div>
 
-        <!-- 舞台区：只保留一个主面板可见，避免 3D 与 2D 上下堆叠占用空间 -->
+        <!-- ═══════════════════════════════════════════════════════════ -->
+        <!-- 舞台区：3D 面板 ↔ 2D 面板 互斥切换 -->
+        <!-- ═══════════════════════════════════════════════════════════ -->
         <div id="stage">
-            <!-- 3D 主面板：Three.js 容器占满舞台，立体定位参数浮在右下角 -->
+            <!-- ─── 3D 面板：脑模型 + 立体定位控件 ─── -->
             <div id="threePane" class="glass-pane main-pane active">
                 <div id="threejs-container"></div>
+                <!-- 🔧可调: 6 个滑块 — min/max=范围, step=步进, value=默认值 -->
                 <div id="stereotaxicCtrls">
                     <div class="ctrl-row"><label for="sliderBL">B-L <span id="valBL"
                                 class="val">4.100</span></label><input type="range" id="sliderBL" min="3.0" max="5.0"
@@ -80,7 +88,7 @@
                 </div>
             </div>
 
-            <!-- 2D 主面板：Canvas 只在切片视图激活时显示并重绘 -->
+            <!-- ─── 2D 面板：切片 Canvas ─── -->
             <div id="slicePane" class="glass-pane main-pane">
                 <div id="slice-row">
                     <div id="canvas-wrapper">

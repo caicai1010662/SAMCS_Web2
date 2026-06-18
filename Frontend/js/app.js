@@ -1,7 +1,32 @@
 // =============================================================================
-// SAMCS 前端核心引擎 - 3D 轨迹导航 + 2D 冠状面脑区覆盖
+// SAMCS 前端核心引擎 — 3D 轨迹导航 + 2D 切片覆盖
 // 技术栈：Three.js (3D渲染) + Canvas 2D (切片叠加) + PapaParse (CSV解析)
 // 数据来源：同源 FastAPI 服务（使用相对路径，无需关心端口）
+//
+// ╔══════════════════════════════════════════════════════════════╗
+// ║  参数速查 — 搜索 "🔧可调" 快速定位                            ║
+// ╠══════════════════════════════════════════════════════════════╣
+// ║  🔧 脑模型精度   loadBrainModel('10um')    (L378)           ║
+// ║  🔧 场景背景色    scene.background = 0xffffff  (L280)       ║
+// ║  🔧 模型透明度    opacity 0.25              (L347)           ║
+// ║  🔧 模型粗糙度    roughness 0.7             (L348)           ║
+// ║  🔧 环境光强度    0.5                       (L298)           ║
+// ║  🔧 方向光强度    0.75                      (L300)           ║
+// ║  🔧 相机位置      camera.position (9,9,9)   (L286)           ║
+// ║  🔧 Nissl 亮度    gray = data[i] * 0.5      (L1158)          ║
+// ║  🔧 覆盖层透明度  alpha 0.9                 (L1173)          ║
+// ║  🔧 轮廓内/外层   [255,255,255]/[32,32,32]  (L1193-1194)     ║
+// ║  🔧 轮廓半径      radius=1                  (L1193)          ║
+// ║  🔧 轴长          AXIS_LEN 1.0              (L308)           ║
+// ║  🔧 探针轴长/径   shaftLength 2.0 / r 0.03  (L400-401)       ║
+// ║  🔧 探针轴颜色    0x2266cc                  (L405)           ║
+// ║  🔧 引导线颜色    0xff3333                  (L422)           ║
+// ║  🔧 斜切面透明度  opacity 0.82              (L450)           ║
+// ║  🔧 滑块位数      digits = 3                (L611)           ║
+// ║  📐 BREGMA_CCF    (520, 44, 570.5)         (L82)            ║
+// ║  📐 CCF_SCALE_MM  (-1.031/100, ...)        (L83)            ║
+// ║  📐 STD_BL_DIST   4.1                       (L87)            ║
+// ╚══════════════════════════════════════════════════════════════╝
 // =============================================================================
 
 import * as THREE from 'three';
@@ -9,9 +34,9 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
-// =============================================================================
-// 全局状态变量
-// =============================================================================
+// ═══════════════════════════════════════════════════════════
+//   1. 导入 & 全局状态
+// ═══════════════════════════════════════════════════════════
 
 let brainDict = {};                    // 脑区字典：索引 → { acronym, name, color_hex_triplet, rgb }
 const canvas2d = document.getElementById('sliceCanvas');
@@ -44,6 +69,7 @@ let brainMesh = null;                  // Three.js 中大脑 3D 模型的引用
 const brainCenter = new THREE.Vector3(0, -3.5, 0);  // 包围盒中心，模型加载后自动更新
 let lastVoxelML = -1, lastVoxelDV = -1;  // 当前探针在 CCF 中的 ML/DV 体素坐标（替代 DOM 查询）
 
+// 🔧可调: 切片图层默认开关
 let showTemplate = true;                 // 是否显示灰度模板底图
 let showOverlay = false;               // 是否显示彩色脑区覆盖层
 
@@ -72,9 +98,10 @@ let pendingDrawArgs = null;
 let lastBregmaAP = 0, lastBregmaML = 0, lastBregmaDV = 0, lastBL = 4.1;
 let currentMainView = '3d';
 
-// =============================================================================
-// 坐标系基准常量 - Allen CCF v3 坐标系核心参数
-// =============================================================================
+// ═══════════════════════════════════════════════════════════
+//   2. 坐标系基准常量
+//   📐 BREGMA_CCF / CCF_SCALE_MM / STD_BL_DIST
+// ═══════════════════════════════════════════════════════════
 
 // Bregma 点在 CCF 体素空间中的坐标
 // CCF 坐标系：X=AP(前后), Y=DV(深度), Z=ML(左右)
@@ -86,9 +113,10 @@ const CCF_SCALE_MM = new THREE.Vector3(-1.031 / 100, 0.885 / 100, 0.952 / 100);
 // 用于个体差异缩放：用户实测距离 / 标准距离 = 缩放因子
 const STD_BL_DIST = 4.1;
 
-// =============================================================================
-// 坐标变换矩阵 - CCF 体素空间 ↔ Bregma 立体定位空间
-// =============================================================================
+// ═══════════════════════════════════════════════════════════
+//   3. 坐标变换矩阵 (CCF ↔ Bregma)
+//   R × S × T — 与后端/OBJ烘焙完全一致
+// ═══════════════════════════════════════════════════════════
 
 /**
  * 构建两个 4×4 变换矩阵，实现 CCF 体素坐标与 Bregma 立体定位坐标的双向转换
@@ -236,9 +264,9 @@ dracoLoader.setDecoderPath('https://unpkg.com/three@0.160.0/examples/jsm/libs/dr
 const gltfLoader = new GLTFLoader();
 gltfLoader.setDRACOLoader(dracoLoader);
 
-// =============================================================================
-// 脑区字典加载 - 从 CSV 解析 Allen CCF 结构树
-// =============================================================================
+// ═══════════════════════════════════════════════════════════
+//   4. 脑区字典加载 (CSV → brainDict)
+// ═══════════════════════════════════════════════════════════
 
 /**
  * 自动加载脑区结构字典 (structure_tree_safe_2017.csv)
@@ -282,9 +310,10 @@ async function autoLoadDictionary() {
 }
 autoLoadDictionary();
 
-// =============================================================================
-// Three.js 场景初始化 - 3D 视图
-// =============================================================================
+// ═══════════════════════════════════════════════════════════
+//   5. Three.js 场景 & 相机 & 光照
+//   🔧可调: camera.position / 光照强度
+// ═══════════════════════════════════════════════════════════
 
 const threeContainer = document.getElementById('threejs-container');
 const scene = new THREE.Scene();
@@ -309,13 +338,12 @@ scene.add(new THREE.AmbientLight(0xffffff, 0.5));
 const headLight = new THREE.DirectionalLight(0xffffff, 0.75);
 scene.add(headLight);
 
-	// ================================================================
-	// 坐标轴指示器 — 仅正半轴 1mm，位于原点，放入 gridGroup 便于显隐切换
-	// 坐标系：X=AP(前后), Y=-DV(背腹反向), Z=ML(左右)，单位 mm
-	// ================================================================
+		// --- 6a. 坐标轴指示器 ---
+		// 🔧可调: AXIS_LEN 轴长 / COL_AP,COL_DV,COL_ML 颜色
+		// 坐标系: X=AP(前后), Y=-DV(背腹反向), Z=ML(左右)
 	const gridGroup = new THREE.Group();
 	(function () {
-	    const AXIS_LEN = 1.0;           // 轴长（仅正方向）
+	    const AXIS_LEN = 1.0;           // 🔧可调: 轴长 (mm)，仅正方向
 
 	    // 轴颜色：AP=红, DV=蓝, ML=绿
 	    const COL_AP = 0xc62828, COL_DV = 0x1565c0, COL_ML = 0x2e7d32;
@@ -339,9 +367,11 @@ scene.add(headLight);
 	    scene.add(gridGroup);
 	})();
 
-// =============================================================================
-// 大脑 3D 模型加载 - OBJ 格式
-// =============================================================================
+// ═══════════════════════════════════════════════════════════
+//   6. 脑模型加载 (GLTF + Draco)
+//   🔧可调: material 参数 (opacity/roughness/metalness/color)
+//   🔧可调: loadBrainModel('10um') 精度选择
+// ═══════════════════════════════════════════════════════════
 
 /**
  * 加载指定精度的脑模型 GLB 文件（由 make_3d_model.py 生成，Draco 压缩）
@@ -354,10 +384,10 @@ function loadBrainModel(resolution) {
             if (brainMesh) scene.remove(brainMesh);
             const material = new THREE.MeshStandardMaterial({
                 color: 0x808080,
-                roughness: 0.7,
+                roughness: 0.7,    // 🔧可调: 表面粗糙度
                 metalness: 0.05,
                 transparent: true,
-                opacity: 0.25,
+                opacity: 0.25,     // 🔧可调: 脑模型透明度 (0~1)
                 depthWrite: false,
                 side: THREE.FrontSide,
             });
@@ -401,14 +431,16 @@ function applyBrainScale() {
     brainMesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
 }
 
-// =============================================================================
-// 探针 3D 模型 — 蓝色细线 + 红色虚线轨迹
-// =============================================================================
+// ═══════════════════════════════════════════════════════════
+//   8. 探针 3D 模型
+//   🔧可调: shaftLength/shaftRadius/颜色
+//   🔧可调: 引导线 dashSize/gapSize/颜色
+// ═══════════════════════════════════════════════════════════
 
 const probeGroup = new THREE.Group();
 
-const shaftLength = 2.0;  // 探针轴长 (mm)
-const shaftRadius = 0.03;
+const shaftLength = 2.0;  // 🔧可调: 探针轴长 (mm)
+const shaftRadius = 0.03; // 🔧可调: 探针轴半径 (mm)
 probeGroup.add(new THREE.Mesh(
     new THREE.CylinderGeometry(shaftRadius, shaftRadius, shaftLength, 8),
     new THREE.MeshStandardMaterial({
@@ -440,9 +472,10 @@ probeGroup.renderOrder = 0;
 
 scene.add(probeGroup);
 
-// =============================================================================
-// 3D 斜切面 — 脑内半透明纹理平面（与 NTE surface 等价）
-// =============================================================================
+// ═══════════════════════════════════════════════════════════
+//   9. 3D 斜切面
+//   🔧可调: 纹理 opacity 0.82
+// ═══════════════════════════════════════════════════════════
 
 // 离屏 Canvas 用于生成 3D 纹理
 offscreenCanvas3d = document.createElement('canvas');
@@ -539,6 +572,7 @@ function updateOblique3dTexture() {
                 const info = brainDict[regionIndex];
                 if (info && info.rgb) {
                     if (showTemplate) {
+                        // 🔧可调: 覆盖层透明度 — 0.1=底图保留 0.9=覆盖层混合
                         r = r * 0.1 + info.rgb[0] * 0.9;
                         g = g * 0.1 + info.rgb[1] * 0.9;
                         b = b * 0.1 + info.rgb[2] * 0.9;
@@ -569,9 +603,9 @@ function updateOblique3dTexture() {
     oblique3dTexture.needsUpdate = true;
 }
 
-// =============================================================================
-// 渲染循环
-// =============================================================================
+// ═══════════════════════════════════════════════════════════
+//  10. 渲染循环 & 视角切换
+// ═══════════════════════════════════════════════════════════
 
 function animate() {
     requestAnimationFrame(animate);
@@ -627,9 +661,10 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
     updateKinematics();
 });
 
-// =============================================================================
-// UI 事件绑定 - 滑块同步与运动学更新
-// =============================================================================
+// ═══════════════════════════════════════════════════════════
+//  11. UI 事件绑定
+//   🔧可调: 滑块小数位数 (digits = 3)
+// ═══════════════════════════════════════════════════════════
 
 /**
  * 为所有控制滑块绑定 input 事件
@@ -760,9 +795,10 @@ async function loadOblique3dSliceData(ap, ml, dv, bl, pitch, yaw) {
     }
 }
 
-// =============================================================================
-// 运动学计算 - 核心功能：坐标变换 + 脑区查询 + 2D 渲染
-// =============================================================================
+// ═══════════════════════════════════════════════════════════
+//  13. 运动学更新 (核心)
+//   坐标变换 → 探针定位 → 切片请求 → 脑区查询 → 渲染
+// ═══════════════════════════════════════════════════════════
 
 async function loadSliceData(ap, ml, dv, bl, pitch, yaw) {
     const isOblique = currentPlane === 'oblique';
@@ -1029,9 +1065,10 @@ async function updateKinematics() {
     updateRegionInfo(vAP, vDV, vML);
 }
 
-// =============================================================================
-// 2D Canvas 渲染 - 三切面切片绘制
-// =============================================================================
+// ═══════════════════════════════════════════════════════════
+//  14. 2D Canvas 渲染管线
+//   🔧可调: Nissl亮度(*0.5) / 覆盖层alpha(0.9) / 轮廓颜色/半径
+// ═══════════════════════════════════════════════════════════
 
 /**
  * 在 Canvas 上绘制当前切面切片
@@ -1168,7 +1205,7 @@ function draw2DCanvas(W, H, crossX, crossY) {
 
             // 灰度模板底图
             if (showTemplate) {
-                let gray = currentSliceData[i] * 0.5;
+                let gray = currentSliceData[i] * 0.5;  // 🔧可调: Nissl 亮度系数
                 if (gray > 255) gray = 255;
                 r = gray; g = gray; b = gray;
             }
