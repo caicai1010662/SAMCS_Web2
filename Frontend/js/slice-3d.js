@@ -44,7 +44,7 @@ slice3dMesh.visible = false;
 slice3dMesh.name = 'slice3d';
 scene.add(slice3dMesh);
 
-export let showSlice3D = true;
+export let showSlice3D = false;  // 默认关闭，由复选框控制
 
 export function setShowSlice3D(value) {
     showSlice3D = value;
