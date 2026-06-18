@@ -392,5 +392,5 @@ window.addEventListener('resize', () => {
 // ═══════════════════════════════════════════════════════════════════════════
 
 autoLoadDictionary();
-loadBrainModel('10um');   // 🔧可调: 初始脑模型精度
+loadBrainModel('50um');   // 🔧可调: 初始脑模型精度
 animate();
