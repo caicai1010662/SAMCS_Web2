@@ -1,5 +1,9 @@
 # SAMCS — 小鼠脑立体定位导航系统
 
+> 📘 **本文档的定位**：这份 CLAUDE.md 是给 AI 编程助手（Claude Code）看的项目说明书。当你让 AI 帮你改代码时，
+> AI 会先读这份文档来理解项目。所以里面都是"干货"——精确的路径、函数名、参数值。
+> 如果你想了解"这个项目是干什么的"、"怎么跑起来"，请先看 [README.md](README.md)。
+
 基于 Allen CCF v3 脑图谱的三维立体定位导航 Web 应用。
 
 ## 技术栈
@@ -31,7 +35,7 @@ SAMCS_Web2/
 │   ├── main.py              # FastAPI 入口：App初始化、CORS、静态托管、启动
 │   ├── make_3d_model.py     # 脑模型 GLB 离线生成器 (Marching Cubes + Draco)
 │   ├── core/
-│   │   └── coord.py         # 坐标变换工��：Bregma↔CCF、切片网格、采样
+│   │   └── coord.py         # 坐标变换工具：Bregma↔CCF、切片网格、采样
 │   └── routes/
 │       ├── slices.py        # 切片路由：Bregma对齐切片 + 原始CCF切片
 │       └── regions.py       # 脑区路由：单点查询 + 探针轨迹采样
@@ -48,12 +52,14 @@ SAMCS_Web2/
 │       ├── slice-3d.js      # 3D正交切片平面 (离屏Canvas→纹理)
 │       ├── slice-2d.js      # 2D切片渲染管线 (灰度+彩色+轮廓+十字线)
 │       └── probe-areas.js   # 探针脑区条带 (API请求+3D着色+2D面板)
-└── Data/
-    ├── annotation_volume_10um_by_index.npy  # 脑区标签矩阵 (int16, ~2.4GB)
-    ├── template_volume_10um.npy            # Nissl模板矩阵 (uint16, ~2.4GB)
-    ├── structure_tree_safe_2017.csv        # 脑区结构字典 (1327条)
-    ├── brain_*.glb                         # 预烘焙脑模型 (10档精度, Draco压缩)
-    └── BlackCatSheriff.ico                 # 网站图标
+├── Data/
+│   ├── annotation_volume_10um_by_index.npy  # 脑区标签矩阵 (int16, ~2.3GB)
+│   ├── template_volume_10um.npy            # Nissl模板矩阵 (uint16, ~2.3GB)
+│   ├── structure_tree_safe_2017.csv        # 脑区结构字典 (1327条)
+│   ├── brain_*.glb                         # 预烘焙脑模型 (10档精度, Draco压缩)
+│   └── BlackCatSheriff.ico                 # 网站图标
+├── requirements.txt        # Python 依赖清单（pip install -r requirements.txt）
+└── README.md               # 人类阅读的项目文档
 ```
 
 ## 前端模块地图
