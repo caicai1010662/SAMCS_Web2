@@ -24,26 +24,65 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   脑立体定位控件 — 3D 视图右侧竖排
+   脑立体定位控件 — 右侧可折叠面板
    ═══════════════════════════════════════════════════════════════════════════ */
 
-#stereotaxicCtrls {
+#stereotaxicPanel {
     position: absolute;
     top: 8px;
-    right: 8px;
-    bottom: 54px;               /* 留出底部按钮空间 */
-    z-index: 15;
+    right: 0;
+    bottom: 54px;
+    z-index: 18;
+    display: flex;
+    flex-direction: row;
+    transform: translateX(calc(100% - 24px));  /* 默认隐藏，只露箭头 */
+    transition: transform 0.28s ease;
+}
+
+#stereotaxicPanel.open {
+    transform: translateX(0);
+}
+
+/* 折叠箭头 */
+#stereoToggle {
+    flex-shrink: 0;
+    width: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.88);
+    border: 1px solid var(--border-light);
+    border-right: none;
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--text-muted);
+    user-select: none;
+    transition: background 0.15s, transform 0.28s ease;
+}
+
+#stereoToggle:hover {
+    background: var(--bg-hover);
+    color: var(--text-main);
+}
+
+#stereotaxicPanel.open #stereoToggle {
+    transform: rotate(180deg);  /* 箭头翻转指向右 */
+}
+
+/* 控件面板 */
+#stereotaxicCtrls {
     display: flex;
     flex-direction: column;
     gap: 0;
     pointer-events: auto;
-    /* 半透明白底 */
     background: rgba(255, 255, 255, 0.88);
     padding: 6px 10px;
-    border-radius: var(--radius-sm);
     border: 1px solid var(--border-light);
+    border-left: none;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-    width: 155px;
+    width: 140px;
     overflow-y: auto;
 }
 

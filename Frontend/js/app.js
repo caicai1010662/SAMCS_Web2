@@ -392,6 +392,11 @@ window.addEventListener('resize', () => {
     );
 });
 
+// ── 立体定位面板折叠/展开 ──
+document.getElementById('stereoToggle').addEventListener('click', () => {
+    document.getElementById('stereotaxicPanel').classList.toggle('open');
+});
+
 // ═══════════════════════════════════════════════════════════════════════════
 // 启动
 // ═══════════════════════════════════════════════════════════════════════════
