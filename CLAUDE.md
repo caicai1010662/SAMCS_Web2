@@ -35,34 +35,40 @@ SAMCS_Web2/
 │   ├── main.py              # FastAPI 入口：App初始化、中间件、路由注册、启动
 │   ├── make_3d_model.py     # 脑模型 GLB 离线生成器 (Marching Cubes + Draco)
 │   ├── core/
+│   │   ├── __init__.py      # 包导出：统一对外接口
 │   │   ├── config.py        # 路径、数据文件、HOST/PORT 配置
 │   │   ├── volumes.py       # Allen CCF .npy 体数据 mmap 加载
-│   │   ├── coord.py         # 坐标变换工具：Bregma↔CCF、切片网格、采样
+│   │   ├── coord.py         # 坐标变换 + 切片网格 + 采样 + 共享校验
 │   │   └── probe_sampling.py # 探针轨迹脑区采样算法
 │   └── routes/
+│       ├── __init__.py      # 包导出：函数式注册模式
 │       ├── static.py        # 前端、favicon、模型、CSS、JS 静态资源
-│       ├── slices.py        # 切片路由：Bregma对齐切片 + 原始CCF切片
+│       ├── slices.py        # 切片路由：Bregma对齐 + 原始CCF (4个端点)
 │       └── regions.py       # 脑区路由：单点查询 + 探针轨迹采样
 ├── Frontend/
 │   ├── index.html           # 主页面 (3D/2D 单视图切换)
 │   ├── css/
-│   │   ├── styles.css       # CSS 入口：通过 @import 组织模块
-│   │   ├── tokens.css       # 主题变量、颜色、边框、圆角
-│   │   ├── base.css         # html/body 基础排版
-│   │   ├── layout.css       # sidebar/workspace/topBar/stage
-│   │   ├── controls.css     # 表单、滑块、复选框、控制组
-│   │   ├── views.css        # 2D/3D 视图、定位控件、脑区信息
+│   │   ├── styles.css       # CSS 入口：@import 聚合 (7个子模块)
+│   │   ├── tokens.css       # 设计令牌：颜色、圆角、过渡变量
+│   │   ├── base.css         # html/body 重置与排版基准
+│   │   ├── layout.css       # 页面大布局容器
+│   │   ├── controls.css     # 表单控件 + .btn-segmented 按钮基类
+│   │   ├── views-2d.css     # 2D 切片视图 (Canvas + 切面按钮 + 叠加层)
+│   │   ├── views-3d.css     # 3D 脑模型视图 (渲染容器 + 定位控件 + 脑区信息)
 │   │   └── probe-strip.css  # 探针脑区条带面板
 │   └── js/
-│       ├── app.js           # 入口：导入、字典加载、事件绑定、运动学主循环
-│       ├── cache.js         # LRU缓存工具 + 请求去重高阶函数
+│       ├── app.js           # 入口 orchestrator：导入/字典/运动学循环/事件
+│       ├── data-fetch.js    # 数据获取层：切片+体素查询 (LRU+Abort去重)
+│       ├── cache.js         # LRU缓存 + createCachedFetcher 通用获取器
 │       ├── coords.js        # Bregma↔CCF坐标变换、体积边界、cache key
 │       ├── three-scene.js   # Three.js 场景/相机/渲染器/光照/动画循环
 │       ├── brain-model.js   # 脑模型 GLB 加载/材质/精度切换/B-L缩放
-│       ├── probe-model.js   # 探针3D模型创建/位姿更新
+│       ├── probe-model.js   # 探针3D模型 (杆+分段容器+引导线)
 │       ├── slice-3d.js      # 3D正交切片平面 (离屏Canvas→纹理)
 │       ├── slice-2d.js      # 2D切片渲染管线 (灰度+彩色+轮廓+十字线)
-│       └── probe-areas.js   # 探针脑区条带 (API请求+3D着色+2D面板)
+│       ├── slice-boundary.js # 八邻域边界检测 + 轮廓膨胀 (纯算法)
+│       ├── probe-areas.js   # 探针脑区条带数据获取 (基于CachedFetcher)
+│       └── probe-area-strip.js # 探针条带 Canvas 2D 绘制
 ├── Data/
 │   ├── annotation_volume_10um_by_index.npy  # 脑区标签矩阵 (int16, ~2.3GB)
 │   ├── template_volume_10um.npy            # Nissl模板矩阵 (uint16, ~2.3GB)
@@ -70,7 +76,8 @@ SAMCS_Web2/
 │   ├── brain_*.glb                         # 预烘焙脑模型 (10档精度, Draco压缩)
 │   └── BlackCatSheriff.ico                 # 网站图标
 ├── requirements.txt        # Python 依赖清单（pip install -r requirements.txt）
-└── README.md               # 人类阅读的项目文档
+├── README.md               # 人类阅读的项目文档（新手友好）
+└── CLAUDE.md               # AI 助手的项目说明书（你正在看的）
 ```
 
 ## 前端模块地图
@@ -79,7 +86,7 @@ SAMCS_Web2/
 - **导出**: `SLICE_CACHE_LIMIT`, `VOXEL_CACHE_LIMIT`, `PROBE_AREAS_CACHE_LIMIT`
 - **导出**: `setLruCache(map, key, value, limit)`, `getLruCache(map, key)`
 - **导出**: `createCachedFetcher(config)` — 封装 AbortController + requestId 去重模式
-- **依赖**: 无
+- **依赖**: 无（纯 JS）
 
 ### `coords.js` — 坐标系统
 - **导出**: `BREGMA_CCF`, `CCF_SCALE_MM`, `STD_BL_DIST`
@@ -95,50 +102,70 @@ SAMCS_Web2/
 
 ### `brain-model.js` — 脑模型
 - **导出**: `brainMesh`, `brainCenter`
-- **导出**: `loadBrainModel(resolution)`, `applyBrainScale()`
+- **导出**: `loadBrainModel(resolution, onLoaded)`, `applyBrainScale(bl)`
 - **依赖**: Three.js, GLTFLoader, DRACOLoader, three-scene.js, coords.js
 
 ### `probe-model.js` — 探针 3D 模型
 - **导出**: `probeGroup`, `probeShaftCylinder`, `probeAreaGroup`
 - **导出**: `updateProbePose(tipPoint, direction)`
-- **依赖**: Three.js
+- **依赖**: Three.js, three-scene.js
 
 ### `slice-3d.js` — 3D 切片平面
 - **导出**: `slice3dMesh`, `showSlice3D`
-- **导出**: `updateSlice3dMesh(ap, ml, dv, bl)`, `refreshSlice3D(ap, ml, dv, bl)`
+- **导出**: `setShowSlice3D()`, `updateSlice3dMesh()`, `refreshSlice3D()`
 - **依赖**: Three.js, coords.js
 
 ### `slice-2d.js` — 2D 切片渲染
 - **导出**: `currentSliceData`, `currentAnnotationData`, `showTemplate`, `showOverlay`
-- **导出**: `invalidateBaseLayer()`, `useSliceData()`, `draw2DFromCurrentCoords()`
-- **导出**: `drawSliceForPlane()`, `draw2DCanvas()`
-- **依赖**: coords.js, cache.js
+- **导出**: `currentBaseImageData`, `currentBaseImageKey`
+- **导出**: `setShowTemplate()`, `setShowOverlay()`, `invalidateBaseLayer()`
+- **导出**: `useSliceData()`, `draw2DFromCurrentCoords()`, `drawSliceForPlane()`, `draw2DCanvas()`
+- **依赖**: coords.js, cache.js, slice-boundary.js
 
-### `probe-areas.js` — 脑区条带
+### `slice-boundary.js` — 脑区边界检测
+- **导出**: `buildBoundaryMask8()` — 八邻域扫描检测标注边界
+- **导出**: `drawDilatedBoundary()` — 轮廓膨胀 + alpha 混合
+- **依赖**: 无（纯 TypedArray 计算，零 DOM）
+
+### `probe-areas.js` — 脑区条带数据
 - **导出**: `probeAreaSegments`
-- **导出**: `fetchProbeAreas(ap, ml, dv, pitch, rot, bl)`
+- **导出**: `fetchProbeAreas(ap, ml, dv, pitch, rot, bl, brainDict)`
 - **导出**: `update3DProbeShaftColors()`, `drawProbeAreaStrip()`, `updateProbeAreaStripSize()`
-- **依赖**: coords.js, cache.js, probe-model.js, brain-model.js (brainDict)
+- **导出**: `abortProbeAreasRequest()`, `clearProbeAreas()`
+- **依赖**: coords.js, cache.js (createCachedFetcher), probe-model.js, probe-area-strip.js
 
-### `app.js` — 应用入口
+### `probe-area-strip.js` — 探针条带 Canvas 渲染
+- **导出**: `drawProbeAreaStripView(brainDict, probeAreaSegments)`
+- **导出**: `updateProbeAreaStripSizeView(brainDict, probeAreaSegments)`
+- **依赖**: DOM (probeAreaStrip canvas)
+
+### `data-fetch.js` — 数据获取层
+- **导出**: `loadSliceData(ap, ml, dv, bl, currentPlane)` → Promise<bool>
+- **导出**: `updateRegionInfo(vAP, vDV, vML, brainDict)`
+- **导出**: `abortActiveRequests()`
+- **导出**: `currentSliceKey`, `resetSliceCoord()`
+- **依赖**: cache.js, coords.js, slice-2d.js
+
+### `app.js` — 应用入口 (orchestrator)
 - 导入所有模块，组装应用
 - `autoLoadDictionary()` — PapaParse 加载 CSV
-- `loadSliceData()` / `updateRegionInfo()` / `renderRegionInfo()` — 数据获取
-- `updateKinematics()` — 主循环：坐标变换 → 探针位姿 → 切片请求 → 脑区查询
+- `updateKinematics()` — 主循环：坐标变换 → 探针位姿 → 数据请求 → 渲染
 - `setMainView()` — 3D/2D 视图切换
 - 事件绑定：滑块 input、复选框 change、按钮 click、window resize
-- **依赖**: 所有上述模块
+- **依赖**: 所有上述模块（数据获取委托给 data-fetch.js）
 
 ## 后端模块地图
 
 ### `core/coord.py` — 坐标变换核心
-- BREGMA_CCF, SCALE_MM, ROTATION_DEG
+- `BREGMA_CCF`, `SCALE_MM`, `ROTATION_DEG`, `STD_BL_DIST`
+- `AP_SIZE`, `DV_SIZE`, `ML_SIZE`, `VALID_PLANES`
 - `bregma_to_ccf()`, `ccf_to_bregma()`
 - `bregma_volume_bounds()`, `bregma_slice_grid()`
 - `sample_volume_nearest()`, `get_bregma_aligned_slice()`
+- `validate_voxel_coords()` — 体素坐标校验，routes 层共享使用
 
 ### `core/config.py` — 路径和运行配置
-- `BASE_DIR`, `DATA_DIR`, `FRONTEND_DIR`
+- `BASE_DIR`, `DATA_DIR`, `FRONTEND_DIR`, `BACKEND_DIR`
 - `ANNOTATION_PATH`, `TEMPLATE_PATH`
 - `HOST`, `PORT`
 
@@ -146,7 +173,7 @@ SAMCS_Web2/
 - `load_atlas_volumes()` — mmap 方式加载 template 和 annotation 体数据
 
 ### `core/probe_sampling.py` — 探针轨迹采样
-- `PROBE_MAX_DEPTH_MM`, `PROBE_STEP_MM`
+- `PROBE_MAX_DEPTH_MM` (1.0 mm), `PROBE_STEP_MM` (0.01 mm)
 - `sample_probe_areas()` — 沿探针方向采样 annotation volume 并压缩为脑区分段
 
 ### `routes/static.py` — 静态资源路由
@@ -174,17 +201,17 @@ SAMCS_Web2/
 
 ```
 用户拖动滑块
-  → updateKinematics()
-    ├─ applyBrainScale()                     # B-L个体差异缩放
-    ├─ updateProbePose(tipPoint, direction)   # 探针3D位姿
-    ├─ bregmaToCcf.transform(tipVoxel)        # Bregma→CCF反算
-    ├─ [越界?] → 清空条带+隐藏切片+提示"脑外"
-    ├─ fetchProbeAreas()  ───→ GET /get_probe_areas  → 后端101点采样
-    │   └─ drawProbeAreaStrip() + update3DProbeShaftColors()
-    ├─ loadSliceData()     ───→ GET /get_bregma_slice + /get_bregma_annotation_slice
-    │   └─ draw2DCanvas() + refreshSlice3D()
-    └─ updateRegionInfo()  ───→ GET /get_voxel
-        └─ renderRegionInfo() → 更新脑区名称显示
+  → updateKinematics()                          [app.js]
+    ├─ applyBrainScale(bl)                      [brain-model.js]
+    ├─ updateProbePose(tipPoint, direction)     [probe-model.js]
+    ├─ bregmaToCcf.transform(tipVoxel)          [coords.js]
+    ├─ [越界?] → abortActiveRequests() + 提示   [data-fetch.js]
+    ├─ fetchProbeAreas() ──→ GET /get_probe_areas  [probe-areas.js → 后端]
+    │   └─ drawProbeAreaStrip()                 [probe-area-strip.js]
+    ├─ loadSliceData() ──→ GET /get_bregma_slice*2  [data-fetch.js → 后端]
+    │   └─ draw2DCanvas() + refreshSlice3D()    [slice-2d.js, slice-3d.js]
+    └─ updateRegionInfo() ──→ GET /get_voxel    [data-fetch.js → 后端]
+        └─ renderRegionInfo()                   [data-fetch.js]
 ```
 
 ## 坐标变换链
@@ -205,13 +232,13 @@ CCF→Bregma (模型烘焙):
 
 | 参数 | 位置 | 默认值 | 说明 |
 |------|------|--------|------|
-| 脑模型精度 | `app.js` loadBrainModel() | `'30um'` | 30μm最均衡 |
+| 脑模型精度 | `app.js` loadBrainModel() | `'10um'` | 启动加载10μm最高精度 |
 | B-L距离 | `coords.js` STD_BL_DIST | `4.1` | C57BL/6J标准 |
 | Bregma CCF | `coords.js` BREGMA_CCF | `(520,44,570.5)` | 10μm分辨率 |
 | 探针采样深度 | `core/probe_sampling.py` PROBE_MAX_DEPTH_MM | `1.0` mm | 沿探针方向 |
 | 探针采样步长 | `core/probe_sampling.py` PROBE_STEP_MM | `0.01` mm | 每步一个采样点 |
 | 切片缓存上限 | `cache.js` SLICE_CACHE_LIMIT | `8` | LRU淘汰 |
-| 体素缓存上限 | `cache.js` VOXEL_CACHE_LIMIT | `600` | 覆盖轨迹 |
+| 体素缓存上限 | `cache.js` VOXEL_CACHE_LIMIT | `600` | 覆盖拖拽轨迹 |
 | 探针条带缓存 | `cache.js` PROBE_AREAS_CACHE_LIMIT | `10` | LRU淘汰 |
 | 探针轴长 | `probe-model.js` shaftLength | `2.0` mm | 蓝色圆柱 |
 | 脑模型透明度 | `brain-model.js` opacity | `0.25` | 0~1 |

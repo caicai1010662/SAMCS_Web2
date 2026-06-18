@@ -4,16 +4,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SAMCS</title>
+    <title>SAMCS — 小鼠脑立体定位导航</title>
     <link rel="icon" href="/favicon.ico">
 
-    <!-- 自定义样式表 -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- 样式表 — 单入口，由 styles.css 通过 @import 加载 7 个子模块    -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <link rel="stylesheet" href="./css/styles.css">
 
-    <!-- PapaParse：前端 CSV 解析库，用于加载脑区字典 -->
+    <!-- PapaParse — 前端 CSV 解析库，用于加载 brainDict 脑区字典       -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 
-    <!-- Three.js 导入映射：使用 ES Module 方式加载 Three.js 及其扩展 -->
+    <!-- Three.js 导入映射 — 使用 ES Module 方式按需加载 Three.js 模块  -->
     <script type="importmap">
       { "imports": {
           "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
@@ -23,13 +25,13 @@
 </head>
 
 <body>
-    <!-- ============================================================ -->
-    <!-- 主工作区：顶部工具栏 + 单主视图 -->
-    <!-- ============================================================ -->
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- 主工作区 — 弹性布局：topBar → toolBar → stage                   -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <div id="workspace" class="view-3d">
-        <!-- ═══════════════════════════════════════════════════════════ -->
-        <!-- 顶部栏：主视图切换 + 脑区名称（3D 可见，2D 时 JS 隐藏）-->
-        <!-- ═══════════════════════════════════════════════════════════ -->
+
+        <!-- ── 顶部栏：视图切换 + 当前脑区名称（3D 可见，2D 时 JS 隐藏）── -->
         <div id="topBar">
             <div id="mainViewBtns">
                 <button data-main-view="3d" class="btn-segmented active">3D 模型</button>
@@ -39,58 +41,71 @@
                 <div id="regionAcronym3d">计算中...</div>
                 <div id="regionFullName3d"></div>
             </div>
-        </div>
+        </div><!-- /#topBar -->
 
-        <!-- ═══════════════════════════════════════════════════════════ -->
-        <!-- 工具栏：切面按钮 / 切片图层复选框 -->
-        <!-- ═══════════════════════════════════════════════════════════ -->
+        <!-- ── 工具栏：切面切换按钮 + 图层复选框 ── -->
         <div id="toolBar">
             <div id="sliceViewBtns">
                 <button data-plane="coronal" class="btn-segmented active">冠状</button>
                 <button data-plane="sagittal" class="btn-segmented">矢状</button>
                 <button data-plane="horizontal" class="btn-segmented">水平</button>
             </div>
-            <!-- 🔧可调: 复选框默认勾选 (checked 属性) -->
+            <!-- 🔧可调: 复选框默认勾选状态 — 修改 checked 属性即可 -->
             <div id="sliceOverlayCtrls">
                 <label><input type="checkbox" id="showTemplate" checked> 灰度模板</label>
-                <label><input type="checkbox" id="showOverlay"> Brain regions</label>
-                <label><input type="checkbox" id="showSlice3D" checked> 3D切片</label>
+                <label><input type="checkbox" id="showOverlay"> 脑区标注</label>
+                <label><input type="checkbox" id="showSlice3D" checked> 3D 切片平面</label>
             </div>
-        </div>
+        </div><!-- /#toolBar -->
 
-        <!-- ═══════════════════════════════════════════════════════════ -->
-        <!-- 舞台区：3D 面板 ↔ 2D 面板 互斥切换 -->
-        <!-- ═══════════════════════════════════════════════════════════ -->
+        <!-- ── 舞台区：3D 面板 / 2D 面板互斥切换（通过 .active 类控制）── -->
         <div id="stage">
-            <!-- ─── 3D 面板：脑模型 + 立体定位控件 ─── -->
-            <div id="threePane" class="glass-pane main-pane active">
-                <div id="threejs-container"></div>
-                <!-- 🔧可调: 6 个滑块 — min/max=范围, step=步进, value=默认值 -->
-                <div id="stereotaxicCtrls">
-                    <div class="ctrl-row"><label for="sliderBL">B-L <span id="valBL"
-                                class="val">4.100</span></label><input type="range" id="sliderBL" min="3.0" max="5.0"
-                            step="0.001" value="4.1"></div>
-                    <div class="ctrl-row"><label for="sliderRot">Rot <span id="valRot"
-                                class="val">0.000</span></label><input type="range" id="sliderRot" min="-180" max="180"
-                            step="0.5" value="0"></div>
-                    <div class="ctrl-row"><label for="sliderPitch">Pit <span id="valPitch"
-                                class="val">90.000</span></label><input type="range" id="sliderPitch" min="0" max="90"
-                            step="0.5" value="90"></div>
-                    <div class="ctrl-row"><label for="sliderAP">AP <span id="valAP"
-                                class="val">0.000</span></label><input type="range" id="sliderAP" min="-8.5" max="6.0"
-                            step="0.05" value="0"></div>
-                    <div class="ctrl-row"><label for="sliderML">ML <span id="valML"
-                                class="val">0.000</span></label><input type="range" id="sliderML" min="-5.0" max="5.0"
-                            step="0.05" value="0"></div>
-                    <div class="ctrl-row"><label for="sliderDV">DV <span id="valDV"
-                                class="val">0.000</span></label><input type="range" id="sliderDV" min="-1.0" max="6.5"
-                            step="0.05" value="0"></div>
-                </div>
-                <!-- 探针脑区条带面板：深度-脑区颜色映射 -->
-                <canvas id="probeAreaStrip" width="64" height="300"></canvas>
-            </div>
 
-            <!-- ─── 2D 面板：切片 Canvas ─── -->
+            <!-- ══════════════════════════════════════════════════════════ -->
+            <!-- 3D 面板：Three.js WebGL 渲染 + 立体定位控件 + 探针条带 -->
+            <!-- ══════════════════════════════════════════════════════════ -->
+            <div id="threePane" class="glass-pane main-pane active">
+
+                <!-- Three.js 渲染容器 — JS 自动挂载 WebGL canvas -->
+                <div id="threejs-container"></div>
+
+                <!-- 立体定位坐标控件 — 6 轴滑块浮动于 3D 视图底部 -->
+                <!-- 🔧可调: min/max = 范围, step = 步进, value = 默认值 -->
+                <div id="stereotaxicCtrls">
+                    <div class="ctrl-row">
+                        <label for="sliderBL">B-L <span id="valBL" class="val">4.100</span></label>
+                        <input type="range" id="sliderBL" min="3.0" max="5.0" step="0.001" value="4.1">
+                    </div>
+                    <div class="ctrl-row">
+                        <label for="sliderRot">Rot <span id="valRot" class="val">0.000</span></label>
+                        <input type="range" id="sliderRot" min="-180" max="180" step="0.5" value="0">
+                    </div>
+                    <div class="ctrl-row">
+                        <label for="sliderPitch">Pit <span id="valPitch" class="val">90.000</span></label>
+                        <input type="range" id="sliderPitch" min="0" max="90" step="0.5" value="90">
+                    </div>
+                    <div class="ctrl-row">
+                        <label for="sliderAP">AP <span id="valAP" class="val">0.000</span></label>
+                        <input type="range" id="sliderAP" min="-8.5" max="6.0" step="0.05" value="0">
+                    </div>
+                    <div class="ctrl-row">
+                        <label for="sliderML">ML <span id="valML" class="val">0.000</span></label>
+                        <input type="range" id="sliderML" min="-5.0" max="5.0" step="0.05" value="0">
+                    </div>
+                    <div class="ctrl-row">
+                        <label for="sliderDV">DV <span id="valDV" class="val">0.000</span></label>
+                        <input type="range" id="sliderDV" min="-1.0" max="6.5" step="0.05" value="0">
+                    </div>
+                </div><!-- /#stereotaxicCtrls -->
+
+                <!-- 探针脑区条带 — Canvas 2D 绘制，仅 3D 视图可见 -->
+                <canvas id="probeAreaStrip" width="64" height="300"></canvas>
+
+            </div><!-- /#threePane -->
+
+            <!-- ══════════════════════════════════════════════════════════ -->
+            <!-- 2D 面板：切片 Canvas + 状态提示                          -->
+            <!-- ══════════════════════════════════════════════════════════ -->
             <div id="slicePane" class="glass-pane main-pane">
                 <div id="slice-row">
                     <div id="canvas-wrapper">
@@ -98,12 +113,15 @@
                         <canvas id="sliceCanvas" width="1140" height="800"></canvas>
                     </div>
                 </div>
-            </div>
-        </div>
-    </div>
+            </div><!-- /#slicePane -->
 
-    <!-- 主应用脚本：Three.js 3D 引擎 + 2D Canvas 渲染 + 运动学计算 -->
+        </div><!-- /#stage -->
+    </div><!-- /#workspace -->
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- 应用入口 — ES Module，浏览器自动加载所有 JS 依赖链             -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <script type="module" src="./js/app.js"></script>
-</body>
 
+</body>
 </html>

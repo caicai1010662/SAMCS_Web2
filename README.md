@@ -148,18 +148,19 @@ INFO:     Uvicorn running on http://127.0.0.1:8000
 
 ```
 SAMCS_Web2/
-├── Backend/               ← 后端（Python）
+├── Backend/               ← 后端（Python FastAPI）
 │   ├── main.py            ← 启动入口，运行这个就启动了整个后端
 │   ├── make_3d_model.py   ← 离线生成 3D 脑模型（一般不需要跑）
-│   ├── core/coord.py      ← 坐标变换的核心数学
-│   └── routes/            ← API 接口（接收前端请求，返回数据）
+│   ├── core/              ← 核心算法：坐标变换、体数据加载、探针采样
+│   └── routes/            ← API 接口：静态资源、切片、脑区查询
 ├── Frontend/              ← 前端（HTML + JS + CSS）
 │   ├── index.html         ← 网页入口
-│   └── js/                ← 所有 JavaScript 逻辑
-├── Data/                  ← 数据文件（脑图谱、模型、字典）
+│   ├── css/               ← 7 个 CSS 模块（tokens → base → layout → controls → views → probe）
+│   └── js/                ← 12 个 JS 模块（app 入口 + data-fetch 数据层 + 8 个渲染/工具模块）
+├── Data/                  ← 数据文件（脑图谱 .npy + 模型 .glb + 字典 .csv）
 ├── requirements.txt       ← Python 依赖清单
-├── CLAUDE.md              ← 给 AI 助手的项目文档（人类也可以看）
-└── README.md              ← 你正在读的文件
+├── CLAUDE.md              ← 给 AI 助手的项目文档（技术细节）
+└── README.md              ← 你正在读的文件（新手友好）
 ```
 
 ---
