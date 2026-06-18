@@ -384,7 +384,7 @@ function loadBrainModel(resolution) {
 }
 
 // 默认加载 40μm 模型
-loadBrainModel('40um');
+loadBrainModel('10um');
 
 
 /**
