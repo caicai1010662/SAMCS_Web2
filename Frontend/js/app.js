@@ -21,7 +21,7 @@ import { scene, camera, threeContainer, animate, resizeThreeView } from './three
 import { brainCenter, loadBrainModel, applyBrainScale } from './brain-model.js';
 import { probeGroup, updateProbePose } from './probe-model.js';
 import {
-    slice3dMesh, showSlice3D, setShowSlice3D, refreshSlice3D,
+    slice3dMesh, slice3dPlane, isSlice3dActive, setSlice3dPlane, refreshSlice3D,
 } from './slice-3d.js';
 import {
     currentSliceData, currentAnnotationData, showTemplate, showOverlay,
@@ -255,8 +255,11 @@ function switchTo3D() {
     workspaceEl.classList.add('view-3d');
     workspaceEl.classList.remove('view-2d');
 
+    // 如果 3D 切片平面激活，恢复其切面方向
+    if (slice3dPlane) currentPlane = slice3dPlane;
+
     // 3D 切片平面可见性
-    if (slice3dMesh) slice3dMesh.visible = showSlice3D && !!currentSliceData;
+    if (slice3dMesh) slice3dMesh.visible = isSlice3dActive() && !!currentSliceData;
 
     requestAnimationFrame(() => {
         resizeThreeView();
@@ -332,20 +335,28 @@ document.getElementById('btnOverlay').addEventListener('click', function () {
     triggerDraw2D();
 });
 
-document.getElementById('showSlice3D').addEventListener('change', (e) => {
-    setShowSlice3D(e.target.checked);
-    if (showSlice3D) {
-        refreshSlice3D(
-            lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL,
-            currentPlane, !!currentSliceData, currentBaseImageData,
-        );
+// ── 3D 切片平面选择（右下角按钮，toggle 行为）──
+document.getElementById('slice3dPlaneBtns').addEventListener('click', (e) => {
+    if (e.target.tagName !== 'BUTTON') return;
+    const plane = e.target.dataset.plane3d;  // 'coronal'|'sagittal'|'horizontal'
+
+    // 同一平面再次点击 → 关闭 3D 切片平面
+    if (slice3dPlane === plane) {
+        setSlice3dPlane(null);
+        e.target.classList.remove('active');
+        if (slice3dMesh) slice3dMesh.visible = false;
+        return;
     }
-    // 3D 切片平面仅在 3D 面板激活时可见
-    if (slice3dMesh) {
-        slice3dMesh.visible = (
-            threePane.classList.contains('active') && showSlice3D && !!currentSliceData
-        );
-    }
+
+    // 切换平面：更新按钮状态
+    document.querySelectorAll('#slice3dPlaneBtns button')
+        .forEach(b => b.classList.toggle('active', b.dataset.plane3d === plane));
+    setSlice3dPlane(plane);
+
+    // 同步 currentPlane + 重取数据 + 刷新 3D 切片
+    currentPlane = plane;
+    resetSliceCoord();
+    updateKinematics();
 });
 
 // ── 窗口缩放 ──
@@ -373,5 +384,5 @@ window.addEventListener('resize', () => {
 // ═══════════════════════════════════════════════════════════════════════════
 
 autoLoadDictionary();
-loadBrainModel('100um');   // 🔧可调: 初始脑模型精度
+loadBrainModel('10um');   // 🔧可调: 初始脑模型精度
 animate();

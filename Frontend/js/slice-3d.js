@@ -44,10 +44,14 @@ slice3dMesh.visible = false;
 slice3dMesh.name = 'slice3d';
 scene.add(slice3dMesh);
 
-export let showSlice3D = false;  // 默认关闭，由复选框控制
+/** 当前 3D 切片平面类型，null=关闭 */
+export let slice3dPlane = null;
 
-export function setShowSlice3D(value) {
-    showSlice3D = value;
+/** 便捷访问：3D 切片是否激活 */
+export function isSlice3dActive() { return slice3dPlane !== null; }
+
+export function setSlice3dPlane(plane) {
+    slice3dPlane = plane;
 }
 
 // ══════════════════════════════════════════════════════════
@@ -90,7 +94,7 @@ export function updateSlice3dMesh(ap, ml, dv, bl, currentPlane) {
 /**
  * 将 currentBaseImageData 刷到 3D 切片纹理上。
  *
- * 可见性由调用方管理（switchTo3D / switchToSlice / showSlice3D change），
+ * 可见性由调用方管理（switchTo3D / switchToSlice / slice3dPlaneBtns），
  * 本函数只负责纹理更新，不再设置 slice3dMesh.visible。
  *
  * @param {number} ap, ml, dv, bl - Bregma 坐标
@@ -99,12 +103,13 @@ export function updateSlice3dMesh(ap, ml, dv, bl, currentPlane) {
  * @param {ImageData|null} baseImageData - 预渲染的 2D 基底图
  */
 export function refreshSlice3D(ap, ml, dv, bl, currentPlane, hasSliceData, baseImageData) {
-    if (!showSlice3D || !slice3dMesh || !hasSliceData) {
+    if (!slice3dPlane || !slice3dMesh || !hasSliceData) {
         if (slice3dMesh) slice3dMesh.visible = false;
         return;
     }
 
-    updateSlice3dMesh(ap, ml, dv, bl, currentPlane);
+    // 3D 切片平面使用独立选择的切面方向
+    updateSlice3dMesh(ap, ml, dv, bl, slice3dPlane);
 
     if (baseImageData) {
         const w = baseImageData.width, h = baseImageData.height;

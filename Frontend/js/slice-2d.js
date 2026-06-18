@@ -114,7 +114,7 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
         // ══ 构建透明度蒙版：基于 annotation 提取脑区边界并向外膨胀 ══
         //   🔧可调: dilateRadius = 膨胀半径 (px)，二次轮廓超出脑边界的距离
         const alphaMask = currentAnnotationData
-            ? buildAlphaMask(currentAnnotationData, W, H, 15)
+            ? buildAlphaMask(currentAnnotationData, W, H, 6)
             : null;
 
         const imgData = ctx2d.createImageData(W, H);
