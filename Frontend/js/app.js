@@ -409,6 +409,7 @@ const probeGroup = new THREE.Group();
 
 const shaftLength = 2.0;  // 🔧可调: 探针轴长 (mm)
 const shaftRadius = 0.03; // 🔧可调: 探针轴半径 (mm)
+const PROBE_RENDER_ORDER = 100;
 probeGroup.add(new THREE.Mesh(
     new THREE.CylinderGeometry(shaftRadius, shaftRadius, shaftLength, 8),
     new THREE.MeshStandardMaterial({
@@ -417,6 +418,10 @@ probeGroup.add(new THREE.Mesh(
         metalness: 0.3,
         emissive: 0x001133,
         emissiveIntensity: 0.3,
+        transparent: true,
+        opacity: 1.0,
+        depthTest: false,
+        depthWrite: false,
     })
 ));
 // 圆柱默认中心在原点，向上移到 y=0 为尖端
@@ -432,11 +437,18 @@ const guideMat = new THREE.LineDashedMaterial({
     color: 0xff3333,
     dashSize: 0.15,
     gapSize: 0.08,
+    transparent: true,
+    opacity: 1.0,
+    depthTest: false,
+    depthWrite: false,
 });
 const guideLine = new THREE.Line(guideGeom, guideMat);
 guideLine.computeLineDistances();
 probeGroup.add(guideLine);
-probeGroup.renderOrder = 0;
+probeGroup.renderOrder = PROBE_RENDER_ORDER;
+probeGroup.traverse(child => {
+    child.renderOrder = PROBE_RENDER_ORDER;
+});
 
 scene.add(probeGroup);
 
