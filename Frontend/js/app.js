@@ -878,52 +878,14 @@ async function fetchProbeAreas(ap, ml, dv, pitch, rot, bl) {
  * 每段生成一个短圆柱，颜色从 brainDict 查找。
  */
 function update3DProbeShaftColors() {
-    // 清理旧分段
+    // 清理旧分段（如有），始终保持蓝色探针杆原貌
     while (probeAreaGroup.children.length > 0) {
         const child = probeAreaGroup.children[0];
         if (child.geometry) child.geometry.dispose();
         if (child.material) child.material.dispose();
         probeAreaGroup.remove(child);
     }
-
-    const segs = probeAreaSegments.segments;
-    const insDepth = probeAreaSegments.insertion_depth || 0;
-
-    if (!segs || segs.length === 0) {
-        probeShaftCylinder.visible = true;
-        return;
-    }
-
-    probeShaftCylinder.visible = false;
-
-    segs.forEach(seg => {
-        const h = seg.depth_end - seg.depth_start;
-        if (h <= 0) return;
-
-        const centerY = insDepth + seg.depth_start + h / 2;
-
-        // 颜色：从 brainDict 查脑区 hex 色值
-        let hexColor = 0x808080;
-        const info = brainDict[seg.region_id];
-        if (info && info.color_hex_triplet) {
-            hexColor = parseInt(info.color_hex_triplet, 16);
-        }
-
-        const geom = new THREE.CylinderGeometry(SHAFT_SEG_RADIUS, SHAFT_SEG_RADIUS, h, 8);
-        const mat = new THREE.MeshStandardMaterial({
-            color: hexColor,
-            roughness: 0.3,
-            metalness: 0.1,
-            transparent: true,
-            opacity: 0.95,
-            depthTest: false,
-            depthWrite: false,
-        });
-        const mesh = new THREE.Mesh(geom, mat);
-        mesh.position.y = centerY;
-        mesh.renderOrder = PROBE_RENDER_ORDER;
-        probeAreaGroup.add(mesh);
-    });
+    probeShaftCylinder.visible = true;
 }
 
 /**
