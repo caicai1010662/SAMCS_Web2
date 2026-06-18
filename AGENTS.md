@@ -11,7 +11,7 @@
 - 前端缓存工具：`Frontend/js/cache.js`
 - 探针脑区条带绘制：`Frontend/js/probe-area-strip.js`
 - 2D 边界绘制工具：`Frontend/js/slice-boundary.js`
-- 前端样式：`Frontend/css/styles.css`
+- 前端样式入口：`Frontend/css/styles.css`
 - 后端入口：`Backend/main.py`
 - 后端配置：`Backend/core/config.py`
 - 后端数据加载：`Backend/core/volumes.py`
@@ -41,6 +41,16 @@
 - 运动学主流程：`updateKinematics()`。
 - 2D 切片渲染：`getSliceGeometry()`、`drawSliceForPlane()`、`draw2DCanvas()`。
 
+## 前端 CSS 地图
+
+- `Frontend/css/styles.css`：CSS 入口，仅通过 `@import` 组织模块。
+- `Frontend/css/tokens.css`：主题变量、颜色、边框、圆角、过渡。
+- `Frontend/css/base.css`：`html` / `body` 基础排版和页面 reset。
+- `Frontend/css/layout.css`：sidebar、workspace、topBar、toolBar、stage、主视图按钮。
+- `Frontend/css/controls.css`：表单标签、数值、checkbox、range slider、精度按钮、图层控制。
+- `Frontend/css/views.css`：2D 切片、3D 容器、立体定位控件、脑区名称、切面按钮、加载文字。
+- `Frontend/css/probe-strip.css`：探针脑区条带 `#probeAreaStrip`。
+
 ## 后端模块地图
 
 - `Backend/main.py`：FastAPI app 初始化、中间件、路由注册、uvicorn 启动。
@@ -60,6 +70,7 @@
   - `Frontend/js/cache.js`：缓存容量常量、`setLruCache()`、`getLruCache()`。
   - `Frontend/js/slice-boundary.js`：2D 脑区边界检测、像素混合、膨胀描边。
   - `Frontend/js/probe-area-strip.js`：探针脑区条带 Canvas 绘制和响应式缩放。
+  - `Frontend/css/*.css`：CSS 按 tokens/base/layout/controls/views/probe-strip 拆分，`styles.css` 保持入口。
   - `Backend/core/config.py`：后端路径和运行端口配置。
   - `Backend/core/volumes.py`：后端 atlas 体数据 mmap 加载。
   - `Backend/core/probe_sampling.py`：后端探针轨迹脑区采样算法。

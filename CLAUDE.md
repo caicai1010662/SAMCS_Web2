@@ -45,7 +45,14 @@ SAMCS_Web2/
 │       └── regions.py       # 脑区路由：单点查询 + 探针轨迹采样
 ├── Frontend/
 │   ├── index.html           # 主页面 (3D/2D 单视图切换)
-│   ├── css/styles.css       # VSCode Light+ 主题样式
+│   ├── css/
+│   │   ├── styles.css       # CSS 入口：通过 @import 组织模块
+│   │   ├── tokens.css       # 主题变量、颜色、边框、圆角
+│   │   ├── base.css         # html/body 基础排版
+│   │   ├── layout.css       # sidebar/workspace/topBar/stage
+│   │   ├── controls.css     # 表单、滑块、复选框、控制组
+│   │   ├── views.css        # 2D/3D 视图、定位控件、脑区信息
+│   │   └── probe-strip.css  # 探针脑区条带面板
 │   └── js/
 │       ├── app.js           # 入口：导入、字典加载、事件绑定、运动学主循环
 │       ├── cache.js         # LRU缓存工具 + 请求去重高阶函数

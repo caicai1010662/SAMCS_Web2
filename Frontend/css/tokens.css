@@ -1,0 +1,37 @@
+/* ==========================================================================
+   Design tokens - Visual Studio Code Light+ theme
+   ========================================================================== */
+
+:root {
+    /* 背景层级 */
+    --bg-page:        #f8f8f8;
+    --bg-sidebar:     #f3f3f3;
+    --bg-card:        #ffffff;
+    --bg-input:       #ffffff;
+    --bg-hover:       #e8e8e8;
+    --bg-active:      #e4e6f1;
+    --bg-toolbar:     #f0f0f0;
+
+    /* 边框 */
+    --border-main:    #e0e0e0;
+    --border-light:   #ececec;
+    --border-input:   #cecece;
+
+    /* 文字 */
+    --text-main:      #1f1f1f;
+    --text-muted:     #616161;
+    --text-subtle:    #999999;
+
+    /* 强调色 */
+    --accent-blue:        #007acc;
+    --accent-blue-hover:  #106ebe;
+    --accent-green:       #388a34;
+    --accent-red:         #a1260d;
+
+    /* 圆角 */
+    --radius-sm:      2px;
+    --radius-md:      3px;
+
+    /* 过渡 */
+    --transition-fast: 0.1s ease;
+}

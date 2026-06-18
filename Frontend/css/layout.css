@@ -1,0 +1,151 @@
+/* ==========================================================================
+   Layout: sidebar, workspace, toolbar, stage
+   ========================================================================== */
+
+#sidebar {
+    width: 320px;
+    min-width: 320px;
+    background: var(--bg-sidebar);
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    border-left: 1px solid var(--border-main);
+    box-sizing: border-box;
+    order: 2;
+}
+
+#sidebar::-webkit-scrollbar { width: 6px; }
+#sidebar::-webkit-scrollbar-track { background: transparent; }
+#sidebar::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 3px;
+}
+#sidebar::-webkit-scrollbar-thumb:hover { background: #a1a1a1; }
+#sidebar { scrollbar-width: thin; scrollbar-color: #c1c1c1 transparent; }
+
+.section-title {
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    padding: 8px 20px 4px;
+    margin: 0;
+    flex-shrink: 0;
+}
+
+#status-box,
+.control-group {
+    background: var(--bg-card);
+    margin: 4px 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+#status-box { margin-top: 12px; }
+.control-group { margin-bottom: 8px; }
+
+#workspace {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 8px;
+    gap: 6px;
+    background: var(--bg-page);
+    min-width: 0;
+    min-height: 0;
+}
+
+#topBar,
+#toolBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 34px;
+    flex-shrink: 0;
+}
+
+#topBar {
+    padding: 0 8px;
+}
+
+#toolBar {
+    padding: 0 8px 2px;
+    border-bottom: 1px solid var(--border-light);
+    justify-content: flex-start;
+}
+
+#workspace.view-3d #sliceViewBtns,
+#workspace.view-3d #sliceOverlayCtrls {
+    display: none;
+}
+
+#workspace.view-2d #sliceOverlayCtrls {
+    margin-left: auto;
+}
+
+#stage {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+    border: 1px solid var(--border-main);
+    background: transparent;
+    overflow: hidden;
+}
+
+.glass-pane {
+    display: flex;
+    flex-direction: column;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    overflow: hidden;
+    position: relative;
+    min-height: 0;
+}
+
+.main-pane {
+    position: absolute;
+    inset: 0;
+    display: none;
+}
+
+.main-pane.active {
+    display: flex;
+}
+
+#mainViewBtns {
+    display: flex;
+    gap: 2px;
+}
+
+#mainViewBtns button {
+    padding: 4px 10px;
+    background: rgba(255, 255, 255, 0.9);
+    color: var(--text-muted);
+    border: 1px solid var(--border-main);
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+
+#mainViewBtns button:hover {
+    background: var(--bg-hover);
+    color: var(--text-main);
+}
+
+#mainViewBtns button.active {
+    background: var(--accent-blue);
+    color: #fff;
+    border-color: var(--accent-blue);
+}

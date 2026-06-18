@@ -17,6 +17,7 @@ const shaftLength = 2.0;      // 🔧可调: 探针轴长 (mm)
 const shaftRadius = 0.03;     // 🔧可调: 探针轴半径 (mm)
 export const SHAFT_SEG_RADIUS = 0.035;
 const PROBE_RENDER_ORDER = 100;
+const LOCAL_SHAFT_DIRECTION = new THREE.Vector3(0, 1, 0);
 
 // ══════════════════════════════════════════════════════════
 // 模型构建
@@ -83,9 +84,13 @@ probeGroup.traverse(child => {
  */
 export function updateProbePose(tipPoint, direction) {
     probeGroup.position.copy(tipPoint);
+
+    // The dashed line points along insertion direction (tip -> brain).
+    // The blue shaft points opposite it (tip -> probe body).
+    const shaftDirection = direction.clone().negate();
     const quaternion = new THREE.Quaternion().setFromUnitVectors(
-        new THREE.Vector3(0, -1, 0),
-        direction
+        LOCAL_SHAFT_DIRECTION,
+        shaftDirection
     );
     probeGroup.setRotationFromQuaternion(quaternion);
 }

@@ -1,0 +1,176 @@
+/* ==========================================================================
+   Views: 2D slice canvas, 3D viewport, region readout, view controls
+   ========================================================================== */
+
+#slice-row {
+    flex: 1;
+    display: flex;
+    flex-direction: row;
+    min-height: 0;
+}
+#canvas-wrapper {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    overflow: hidden;
+    background: transparent;
+}
+#sliceCanvas {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    image-rendering: auto;
+    background: transparent;
+}
+
+#threejs-container {
+    flex: 1;
+    background: transparent;
+    overflow: hidden;
+    position: relative;
+    min-height: 0;
+}
+
+#sliceOverlayCtrls {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+}
+#sliceOverlayCtrls label {
+    font-size: 12px;
+    color: var(--text-main);
+    cursor: pointer;
+    background: transparent;
+    padding: 0;
+    margin: 0;
+    justify-content: flex-start;
+}
+#sliceOverlayCtrls input[type="checkbox"] {
+    margin: 0 4px 0 0;
+    accent-color: var(--accent-blue);
+}
+
+#stereotaxicCtrls {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 12px;
+    background: rgba(255, 255, 255, 0.92);
+    padding: 6px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-main);
+    width: auto;
+    max-width: calc(100% - 24px);
+    box-sizing: border-box;
+}
+#stereotaxicCtrls .ctrl-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 22px;
+}
+#stereotaxicCtrls label {
+    font-size: 11px;
+    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
+    color: var(--text-main);
+    min-width: auto;
+    white-space: nowrap;
+    margin: 0;
+    justify-content: flex-start;
+}
+#stereotaxicCtrls .val {
+    font-size: 10px;
+    font-family: "Consolas", monospace;
+    color: var(--accent-blue);
+    min-width: 36px;
+    text-align: right;
+}
+#stereotaxicCtrls input[type="range"] {
+    width: 100px;
+    min-width: 60px;
+}
+
+@media (max-width: 1100px) {
+    #stereotaxicCtrls {
+        bottom: 8px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: auto;
+        max-width: calc(100% - 16px);
+        gap: 2px 8px;
+        padding: 4px 10px;
+    }
+    #stereotaxicCtrls input[type="range"] {
+        width: 70px;
+    }
+}
+
+#regionInfo3d {
+    text-align: right;
+    pointer-events: none;
+    min-width: 240px;
+    max-width: 45vw;
+}
+#regionInfo3d #regionAcronym3d {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent-blue);
+    letter-spacing: 0.2px;
+}
+#regionInfo3d #regionFullName3d {
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-muted);
+    padding-top: 2px;
+}
+
+#sliceViewBtns {
+    display: flex;
+    gap: 2px;
+}
+#sliceViewBtns button {
+    padding: 3px 8px;
+    background: rgba(255, 255, 255, 0.85);
+    color: var(--text-muted);
+    border: 1px solid var(--border-main);
+    border-radius: var(--radius-sm);
+    font-size: 11px;
+    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
+    cursor: pointer;
+    transition: all var(--transition-fast);
+}
+#sliceViewBtns button:hover {
+    background: var(--bg-hover);
+    color: var(--text-main);
+}
+#sliceViewBtns button.active {
+    background: var(--accent-blue);
+    color: #fff;
+    border-color: var(--accent-blue);
+}
+
+.slice-status {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: var(--text-muted);
+    font-size: 11px;
+    pointer-events: none;
+    z-index: 5;
+    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
+}
