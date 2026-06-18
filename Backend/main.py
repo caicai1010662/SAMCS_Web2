@@ -120,6 +120,12 @@ def serve_frontend():
     return FileResponse(os.path.join(FRONTEND_DIR, "index.html"))
 
 
+@app.get("/favicon.ico")
+def serve_favicon():
+    """浏览器标签页图标"""
+    return FileResponse(os.path.join(FRONTEND_DIR, "BlackCatSheriff.ico"))
+
+
 @app.get("/get_voxel")
 def get_voxel(x: int, y: int, z: int):
     """
