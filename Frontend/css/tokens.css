@@ -1,37 +1,44 @@
 /* ==========================================================================
-   Design tokens - Visual Studio Code Light+ theme
+   tokens.css — 设计令牌（CSS 自定义属性）
+
+   本文件是 SAMCS 视觉体系的唯一真相源。
+   所有颜色、圆角、过渡均通过 CSS 变量定义，
+   修改主题只需编辑此文件，所有组件自动响应。
+
+   色调：Visual Studio Code Light+ 风格
    ========================================================================== */
 
 :root {
-    /* 背景层级 */
-    --bg-page:        #f8f8f8;
-    --bg-sidebar:     #f3f3f3;
-    --bg-card:        #ffffff;
-    --bg-input:       #ffffff;
-    --bg-hover:       #e8e8e8;
-    --bg-active:      #e4e6f1;
-    --bg-toolbar:     #f0f0f0;
+    /* ── 背景层级 ──
+       从深到浅：页面底 → 侧栏 → 卡片 → 输入框 → 悬停/激活 */
+    --bg-page:        #f8f8f8;   /* 工作区底色 */
+    --bg-sidebar:     #f3f3f3;   /* 侧栏底色 */
+    --bg-card:        #ffffff;   /* 控制面板卡片 */
+    --bg-input:       #ffffff;   /* 输入框背景 */
+    --bg-hover:       #e8e8e8;   /* 按钮/列表悬停 */
+    --bg-active:      #e4e6f1;   /* 列表项选中 */
+    --bg-toolbar:     #f0f0f0;   /* 工具栏底色 */
 
-    /* 边框 */
-    --border-main:    #e0e0e0;
-    --border-light:   #ececec;
-    --border-input:   #cecece;
+    /* ── 边框 ── */
+    --border-main:    #e0e0e0;   /* 主边框（stage、sidebar） */
+    --border-light:   #ececec;   /* 轻边框（卡片、分隔线） */
+    --border-input:   #cecece;   /* 输入框边框 */
 
-    /* 文字 */
-    --text-main:      #1f1f1f;
-    --text-muted:     #616161;
-    --text-subtle:    #999999;
+    /* ── 文字 ── */
+    --text-main:      #1f1f1f;   /* 正文 */
+    --text-muted:     #616161;   /* 辅助说明 */
+    --text-subtle:    #999999;   /* 占位 / 禁用 */
 
-    /* 强调色 */
-    --accent-blue:        #007acc;
-    --accent-blue-hover:  #106ebe;
-    --accent-green:       #388a34;
-    --accent-red:         #a1260d;
+    /* ── 强调色 ── */
+    --accent-blue:        #007acc;   /* 主强调色（滑块、选中按钮） */
+    --accent-blue-hover:  #106ebe;   /* 蓝色悬停加深 */
+    --accent-green:       #388a34;   /* 成功/开启状态 */
+    --accent-red:         #a1260d;   /* 危险/关闭状态 */
 
-    /* 圆角 */
-    --radius-sm:      2px;
-    --radius-md:      3px;
+    /* ── 圆角 ── */
+    --radius-sm:      2px;   /* 卡片、按钮 */
+    --radius-md:      3px;   /* 较大面板 */
 
-    /* 过渡 */
-    --transition-fast: 0.1s ease;
+    /* ── 过渡 ── */
+    --transition-fast: 0.1s ease;   /* 悬停/激活瞬时反馈 */
 }

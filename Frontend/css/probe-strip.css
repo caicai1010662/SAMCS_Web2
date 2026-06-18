@@ -1,30 +1,44 @@
 /* ==========================================================================
-   Probe brain-area strip panel
+   probe-strip.css — 探针脑区条带面板
+
+   本文件定义浮动在 3D 视图右上角的探针脑区分段着色条带：
+     - 固定位置于视口右上，随窗口大小自适应
+     - 仅 3D 视图模式可见 (#workspace.view-3d)
+     - pointer-events: none 确保不阻挡鼠标操作
+     - 半透明白底 + 轻微阴影，不抢夺 3D 场景注意力
+
+   条带内容由前端 Canvas 2D 动态绘制（见 probe-areas.js），
+   本文件仅负责容器定位与尺寸。
+
+   依赖: tokens.css (CSS 变量)
    ========================================================================== */
 
 #probeAreaStrip {
     position: absolute;
-    top: 48px;
-    right: 24px;
+    top: 48px;                     /* 留出 topBar 空间 */
+    right: 24px;                   /* 距右边缘 */
     width: 120px;
-    height: min(58vh, 520px);
+    height: min(58vh, 520px);      /* 高度自适应，但有上下限 */
     min-height: 320px;
     max-height: calc(100% - 280px);
     z-index: 10;
-    pointer-events: none;
+    pointer-events: none;          /* 不拦截鼠标事件 */
+    /* 半透明白底：既可见条带内容，又不完全遮挡脑模型 */
     background: rgba(255, 255, 255, 0.78);
     border: 1px solid rgba(0, 0, 0, 0.12);
     border-radius: var(--radius-sm);
     box-sizing: border-box;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
     image-rendering: auto;
-    display: none;
+    display: none;                 /* 默认隐藏，仅 3D 模式显示 */
 }
 
+/* 仅 3D 视图模式下显示条带 */
 #workspace.view-3d #probeAreaStrip {
     display: block;
 }
 
+/* ── 窄屏适配 (≤1100px)：缩小条带尺寸 ── */
 @media (max-width: 1100px) {
     #probeAreaStrip {
         top: 46px;

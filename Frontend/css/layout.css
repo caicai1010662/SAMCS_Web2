@@ -1,6 +1,19 @@
 /* ==========================================================================
-   Layout: sidebar, workspace, toolbar, stage
+   layout.css — 页面大布局与容器
+
+   本文件定义 SAMCS 的骨架结构：
+     - 侧栏 (#sidebar) — 右侧控制面板，320px 固定宽度
+     - 工作区 (#workspace) — 左侧弹性区域，包含 topBar/toolBar/stage
+     - 舞台 (#stage) — 2D Canvas / 3D WebGL 渲染区
+     - 视图切换 (view-3d / view-2d) — 控制不同视图下的元素显隐
+     - 玻璃面板 (.glass-pane, .main-pane) — 2D/3D 视图切换容器
+
+   依赖: tokens.css (CSS 变量)
    ========================================================================== */
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   侧栏 — 右侧控制面板
+   ═══════════════════════════════════════════════════════════════════════════ */
 
 #sidebar {
     width: 320px;
@@ -9,12 +22,13 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    overflow-y: auto;
+    overflow-y: auto;           /* 控件过多时侧栏内部滚动 */
     border-left: 1px solid var(--border-main);
     box-sizing: border-box;
-    order: 2;
+    order: 2;                   /* Flex 排序：workspace(1) sidebar(2) */
 }
 
+/* ── 侧栏滚动条（细条，不占太多空间）── */
 #sidebar::-webkit-scrollbar { width: 6px; }
 #sidebar::-webkit-scrollbar-track { background: transparent; }
 #sidebar::-webkit-scrollbar-thumb {
@@ -24,6 +38,7 @@
 #sidebar::-webkit-scrollbar-thumb:hover { background: #a1a1a1; }
 #sidebar { scrollbar-width: thin; scrollbar-color: #c1c1c1 transparent; }
 
+/* 区块标题：大写、小字号、灰色 */
 .section-title {
     color: var(--text-muted);
     font-size: 11px;
@@ -35,6 +50,7 @@
     flex-shrink: 0;
 }
 
+/* 控制面板卡片：白底、轻边框、小圆角 */
 #status-box,
 .control-group {
     background: var(--bg-card);
@@ -52,6 +68,10 @@
 #status-box { margin-top: 12px; }
 .control-group { margin-bottom: 8px; }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   工作区 — 左侧主区域
+   ═══════════════════════════════════════════════════════════════════════════ */
+
 #workspace {
     flex: 1;
     display: flex;
@@ -63,6 +83,7 @@
     min-height: 0;
 }
 
+/* ── 顶栏 & 工具栏 ── */
 #topBar,
 #toolBar {
     display: flex;
@@ -83,14 +104,40 @@
     justify-content: flex-start;
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   视图切换 — 2D / 3D 模式下的元素显隐
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* 3D 模式：隐藏切面按钮和叠加层控制 */
 #workspace.view-3d #sliceViewBtns,
 #workspace.view-3d #sliceOverlayCtrls {
     display: none;
 }
 
+/* 2D 模式：叠加层控制靠右对齐 */
 #workspace.view-2d #sliceOverlayCtrls {
     margin-left: auto;
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   主视图切换按钮组 — 3D 模型 / 2D 切片
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+#mainViewBtns {
+    display: flex;
+    gap: 2px;
+}
+
+/* 配色与状态由 .btn-segmented (controls.css) 统一提供，
+   此处仅覆写本组专用的尺寸 */
+#mainViewBtns button {
+    padding: 4px 10px;
+    font-size: 12px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   舞台 — 2D / 3D 渲染区
+   ═══════════════════════════════════════════════════════════════════════════ */
 
 #stage {
     flex: 1;
@@ -101,6 +148,7 @@
     overflow: hidden;
 }
 
+/* 玻璃面板：透明容器，用于 2D/3D 视图的绝对定位叠加 */
 .glass-pane {
     display: flex;
     flex-direction: column;
@@ -112,6 +160,7 @@
     min-height: 0;
 }
 
+/* 主视图面板：2D / 3D 二选一，通过 .active 切换 */
 .main-pane {
     position: absolute;
     inset: 0;
@@ -120,32 +169,4 @@
 
 .main-pane.active {
     display: flex;
-}
-
-#mainViewBtns {
-    display: flex;
-    gap: 2px;
-}
-
-#mainViewBtns button {
-    padding: 4px 10px;
-    background: rgba(255, 255, 255, 0.9);
-    color: var(--text-muted);
-    border: 1px solid var(--border-main);
-    border-radius: var(--radius-sm);
-    font-size: 12px;
-    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
-    cursor: pointer;
-    transition: all var(--transition-fast);
-}
-
-#mainViewBtns button:hover {
-    background: var(--bg-hover);
-    color: var(--text-main);
-}
-
-#mainViewBtns button.active {
-    background: var(--accent-blue);
-    color: #fff;
-    border-color: var(--accent-blue);
 }

@@ -1,29 +1,17 @@
 /* ==========================================================================
-   Views: 2D slice canvas, 3D viewport, region readout, view controls
+   views-3d.css — 3D 脑模型视图
+
+   本文件定义 Three.js 3D 视口及相关叠加控件：
+     - 3D 渲染容器 (#threejs-container)
+     - 立体定位坐标控件 (#stereotaxicCtrls) — AP/ML/DV 三轴滑块
+     - 脑区信息显示 (#regionInfo3d) — 缩写 + 全称，显示在顶部工具栏
+
+   依赖: tokens.css, controls.css (.btn-segmented)
    ========================================================================== */
 
-#slice-row {
-    flex: 1;
-    display: flex;
-    flex-direction: row;
-    min-height: 0;
-}
-#canvas-wrapper {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 8px;
-    overflow: hidden;
-    background: transparent;
-}
-#sliceCanvas {
-    max-width: 100%;
-    max-height: 100%;
-    object-fit: contain;
-    image-rendering: auto;
-    background: transparent;
-}
+/* ═══════════════════════════════════════════════════════════════════════════
+   3D 渲染容器
+   ═══════════════════════════════════════════════════════════════════════════ */
 
 #threejs-container {
     flex: 1;
@@ -33,30 +21,9 @@
     min-height: 0;
 }
 
-#sliceOverlayCtrls {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    padding: 0;
-}
-#sliceOverlayCtrls label {
-    font-size: 12px;
-    color: var(--text-main);
-    cursor: pointer;
-    background: transparent;
-    padding: 0;
-    margin: 0;
-    justify-content: flex-start;
-}
-#sliceOverlayCtrls input[type="checkbox"] {
-    margin: 0 4px 0 0;
-    accent-color: var(--accent-blue);
-}
+/* ═══════════════════════════════════════════════════════════════════════════
+   立体定位坐标控件 — 浮动在 3D 视图底部
+   ═══════════════════════════════════════════════════════════════════════════ */
 
 #stereotaxicCtrls {
     position: absolute;
@@ -69,6 +36,7 @@
     flex-wrap: wrap;
     justify-content: center;
     gap: 4px 12px;
+    /* 半透明白底，确保在深色脑模型上可读 */
     background: rgba(255, 255, 255, 0.92);
     padding: 6px 14px;
     border-radius: var(--radius-sm);
@@ -77,12 +45,14 @@
     max-width: calc(100% - 24px);
     box-sizing: border-box;
 }
+
 #stereotaxicCtrls .ctrl-row {
     display: flex;
     align-items: center;
     gap: 4px;
     min-height: 22px;
 }
+
 #stereotaxicCtrls label {
     font-size: 11px;
     font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
@@ -92,6 +62,7 @@
     margin: 0;
     justify-content: flex-start;
 }
+
 #stereotaxicCtrls .val {
     font-size: 10px;
     font-family: "Consolas", monospace;
@@ -99,11 +70,13 @@
     min-width: 36px;
     text-align: right;
 }
+
 #stereotaxicCtrls input[type="range"] {
     width: 100px;
     min-width: 60px;
 }
 
+/* ── 窄屏适配 (≤1100px)：缩小间距和滑块宽度 ── */
 @media (max-width: 1100px) {
     #stereotaxicCtrls {
         bottom: 8px;
@@ -119,58 +92,27 @@
     }
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   脑区信息显示 — 位于 topBar 右侧
+   ═══════════════════════════════════════════════════════════════════════════ */
+
 #regionInfo3d {
     text-align: right;
     pointer-events: none;
     min-width: 240px;
     max-width: 45vw;
 }
+
 #regionInfo3d #regionAcronym3d {
     font-size: 13px;
     font-weight: 600;
     color: var(--accent-blue);
     letter-spacing: 0.2px;
 }
+
 #regionInfo3d #regionFullName3d {
     font-size: 11px;
     font-weight: 400;
     color: var(--text-muted);
     padding-top: 2px;
-}
-
-#sliceViewBtns {
-    display: flex;
-    gap: 2px;
-}
-#sliceViewBtns button {
-    padding: 3px 8px;
-    background: rgba(255, 255, 255, 0.85);
-    color: var(--text-muted);
-    border: 1px solid var(--border-main);
-    border-radius: var(--radius-sm);
-    font-size: 11px;
-    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
-    cursor: pointer;
-    transition: all var(--transition-fast);
-}
-#sliceViewBtns button:hover {
-    background: var(--bg-hover);
-    color: var(--text-main);
-}
-#sliceViewBtns button.active {
-    background: var(--accent-blue);
-    color: #fff;
-    border-color: var(--accent-blue);
-}
-
-.slice-status {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    color: var(--text-muted);
-    font-size: 11px;
-    pointer-events: none;
-    z-index: 5;
-    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
 }
