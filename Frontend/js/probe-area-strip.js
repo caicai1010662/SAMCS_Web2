@@ -26,11 +26,12 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
 
     if (!segs || segs.length === 0) return;
 
-    const padTop = 16;
-    const padBottom = 16;
+    // 条带占画布中间 70%，上下各留 15% 空白
+    const padTop = height * 0.15;
+    const padBottom = height * 0.15;
     const stripX = 40;
     const stripW = Math.max(40, Math.min(58, width - stripX - 14));
-    const usableH = Math.max(40, height - padTop - padBottom);
+    const usableH = Math.max(40, height * 0.70);
     const maxDepth = segs[segs.length - 1].depth_end;
     if (maxDepth <= 0) return;
 
