@@ -37,23 +37,33 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# GZip 压缩：减少 ~4.8GB 切片数据的网络传输体积
+# GZip 压缩：减少切片数据的网络传输体积
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
-# ═══════════════════════════════════════════════════════════
-# 数据文件映射
-# ═══════════════════════════════════════════════════════════
-
-template_mmap, annotation_mmap = load_atlas_volumes()
-
-
-# ═══════════════════════════════════════════════════════════
-# 注册路由模块
-# ═══════════════════════════════════════════════════════════
-
+# ---------- 静态资源路由（无数据依赖） ----------
 register_static_routes(app)
-register_slice_routes(app, template_mmap, annotation_mmap)
-register_region_routes(app, annotation_mmap)
+
+
+# ═══════════════════════════════════════════════════════════
+# 启动入口：加载 mmap 数据 → 注册业务路由 → 启动服务
+#
+# 将数据加载与业务路由注册延迟到此函数中，而非模块顶层，
+# 这样 import main 做测试或文档生成时不会触发 ~4.6GB
+# 的 mmap 加载。
+# ═══════════════════════════════════════════════════════════
+
+def _bootstrap():
+    """
+    加载体数据并注册依赖 mmap 的路由。
+
+    返回:
+        (template_mmap, annotation_mmap) — 可供外部（如测试）
+        直接访问 mmap 对象。
+    """
+    template_mmap, annotation_mmap = load_atlas_volumes()
+    register_slice_routes(app, template_mmap, annotation_mmap)
+    register_region_routes(app, annotation_mmap)
+    return template_mmap, annotation_mmap
 
 
 # ═══════════════════════════════════════════════════════════
@@ -77,6 +87,7 @@ def _ensure_port_free(host: str, port: int):
 
 
 if __name__ == "__main__":
+    _bootstrap()
     _ensure_port_free(HOST, PORT)
 
     try:

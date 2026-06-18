@@ -11,23 +11,19 @@
 # =============================================================================
 
 from fastapi import APIRouter, HTTPException
-from core.coord import AP_SIZE, DV_SIZE, ML_SIZE
+from core.coord import validate_voxel_coords, AP_SIZE, DV_SIZE, ML_SIZE
 from core.probe_sampling import sample_probe_areas
 
 router = APIRouter()
-
-
-def _validate_voxel_coords(ap: int, dv: int, ml: int):
-    if not (0 <= ap < AP_SIZE and 0 <= dv < DV_SIZE and 0 <= ml < ML_SIZE):
-        raise HTTPException(status_code=400, detail="坐标越界")
 
 
 def register_region_routes(app, annotation_mmap):
     """
     将脑区查询路由注册到 FastAPI app。
 
-    使用闭包模式注入 annotation_mmap，
-    避免全局变量依赖。
+    使用闭包模式注入 annotation_mmap —— 避免模块级全局变量，
+    同时保持路由函数可访问 mmap 对象。这是 FastAPI 中处理大体积
+    只读数据的推荐模式。
     """
 
     @router.get("/get_voxel")
@@ -36,7 +32,10 @@ def register_region_routes(app, annotation_mmap):
         单点查询：根据 CCF 坐标 (x, y, z) 返回该体素所属的脑区 ID。
         x=AP(前后), y=DV(深度), z=ML(左右)
         """
-        _validate_voxel_coords(x, y, z)
+        try:
+            validate_voxel_coords(x, y, z)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
         region_id = int(annotation_mmap[x, y, z])
         return {"status": "success", "region_id": region_id}
 

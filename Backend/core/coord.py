@@ -31,6 +31,23 @@ DV_SIZE = 800
 ML_SIZE = 1140
 STD_BL_DIST = 4.1
 
+# 合法切面类型 — 领域常量，routes 层共享引用
+VALID_PLANES = {"coronal", "sagittal", "horizontal"}
+
+
+# ═══════════════════════════════════════════════════════════
+# 共享校验工具
+# ═══════════════════════════════════════════════════════════
+
+def validate_voxel_coords(ap: int, dv: int, ml: int):
+    """
+    校验 CCF 体素坐标是否在有效体积范围内。
+
+    任一轴越界则抛出 ValueError，由 routes 层转译为 HTTPException。
+    """
+    if not (0 <= ap < AP_SIZE and 0 <= dv < DV_SIZE and 0 <= ml < ML_SIZE):
+        raise ValueError(f"坐标越界: ap={ap}, dv={dv}, ml={ml}")
+
 
 # ═══════════════════════════════════════════════════════════
 # 坐标变换

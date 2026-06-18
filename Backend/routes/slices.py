@@ -10,25 +10,26 @@
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
-from core.coord import get_bregma_aligned_slice, AP_SIZE, DV_SIZE, ML_SIZE
+from core.coord import (
+    get_bregma_aligned_slice, validate_voxel_coords,
+    VALID_PLANES, AP_SIZE, DV_SIZE, ML_SIZE,
+)
 
 router = APIRouter()
 
-VALID_PLANES = {"coronal", "sagittal", "horizontal"}
-
-
-def _validate_voxel_coords(ap: int, dv: int, ml: int):
-    if not (0 <= ap < AP_SIZE and 0 <= dv < DV_SIZE and 0 <= ml < ML_SIZE):
-        raise HTTPException(status_code=400, detail="坐标越界")
-
 
 def _validate_slice_request(plane: str, ap: int, ml: int, dv: int):
+    """校验原始 CCF 切片请求参数。越界→HTTP 400。"""
     if plane not in VALID_PLANES:
         raise HTTPException(status_code=400, detail="非法切面类型")
-    _validate_voxel_coords(ap, dv, ml)
+    try:
+        validate_voxel_coords(ap, dv, ml)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 
 def _validate_bregma_slice_request(plane: str, bl: float):
+    """校验 Bregma 对齐切片请求参数。BL距离须在 C57BL/6J 合理范围。"""
     if plane not in VALID_PLANES:
         raise HTTPException(status_code=400, detail="非法切面类型")
     if not (3.0 <= bl <= 5.5):

@@ -1,7 +1,7 @@
-"""Core backend utilities.
+"""后端核心模块 — 配置、坐标变换、体数据加载、探针采样。
 
-This package contains pure configuration, coordinate transforms, atlas volume
-loading, and probe sampling logic. HTTP route handlers live in Backend/routes.
+本包不依赖任何 HTTP 框架，可独立导入和测试。
+路由处理逻辑在 Backend/routes/ 中。
 """
 
 from core.config import (
@@ -21,9 +21,11 @@ from core.coord import (
     ROTATION_DEG,
     SCALE_MM,
     STD_BL_DIST,
+    VALID_PLANES,
     bregma_to_ccf,
     ccf_to_bregma,
     get_bregma_aligned_slice,
+    validate_voxel_coords,
 )
 from core.probe_sampling import (
     PROBE_MAX_DEPTH_MM,
@@ -49,9 +51,11 @@ __all__ = [
     "SCALE_MM",
     "STD_BL_DIST",
     "TEMPLATE_PATH",
+    "VALID_PLANES",
     "bregma_to_ccf",
     "ccf_to_bregma",
     "get_bregma_aligned_slice",
     "load_atlas_volumes",
     "sample_probe_areas",
+    "validate_voxel_coords",
 ]
