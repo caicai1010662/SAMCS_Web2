@@ -27,17 +27,9 @@
 <body>
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
-    <!-- 主工作区 — 弹性布局：topBar → toolBar → stage                   -->
+    <!-- 主工作区 — 弹性布局：toolBar → stage                            -->
     <!-- ═══════════════════════════════════════════════════════════════════ -->
     <div id="workspace" class="view-3d">
-
-        <!-- ── 顶部栏：当前脑区名称 ── -->
-        <div id="topBar">
-            <div id="regionInfo3d">
-                <div id="regionAcronym3d">计算中...</div>
-                <div id="regionFullName3d"></div>
-            </div>
-        </div><!-- /#topBar -->
 
         <!-- ── 工具栏：图层复选框 ── -->
         <div id="toolBar">
@@ -60,9 +52,15 @@
             </div>
 
             <!-- ══════════════════════════════════════════════════════════ -->
-            <!-- 3D 面板：Three.js WebGL 渲染 + 探针条带 -->
+            <!-- 3D 面板：Three.js WebGL 渲染 + 探针条带 + 脑区名称 -->
             <!-- ══════════════════════════════════════════════════════════ -->
             <div id="threePane" class="glass-pane main-pane active">
+
+                <!-- 脑区名称 — 3D 模型上方居中，格式 "简称 - 全称" -->
+                <div id="regionInfo3d">
+                    <span id="regionAcronym3d">计算中...</span>
+                    <span id="regionFullName3d"></span>
+                </div>
 
                 <!-- Three.js 渲染容器 — JS 自动挂载 WebGL canvas -->
                 <div id="threejs-container"></div>

@@ -181,7 +181,7 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * 渲染脑区名称到顶部信息栏。
+ * 渲染脑区名称到 3D 模型上方居中位置，格式 "简称 - 全称"。
  *
  * @param {number} regionId - Allen CCF v3 脑区 ID
  * @param {Object} brainDict - 脑区字典（由 PapaParse 加载）
@@ -191,6 +191,7 @@ function renderRegionInfo(regionId, brainDict) {
     if (info) {
         regionAcronym3dEl.innerText = info.acronym;
         regionAcronym3dEl.style.color = `#${info.color_hex_triplet}`;
+        // 全称拼在 span 后面，CSS ::after 伪元素自动插入 " — " 分隔
         regionFullName3dEl.innerText = info.name || '';
     } else {
         regionAcronym3dEl.innerText = '背景区域';

@@ -82,23 +82,14 @@
     min-height: 0;
 }
 
-/* ── 顶栏 & 工具栏 ── */
-#topBar,
+/* ── 工具栏 ── */
 #toolBar {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 12px;
     min-height: 34px;
     flex-shrink: 0;
-}
-
-#topBar {
-    padding: 0 8px;
-    justify-content: flex-end;  /* 只剩脑区名称，靠右对齐 */
-}
-
-#toolBar {
     padding: 0 8px 2px;
     border-bottom: 1px solid var(--border-light);
     justify-content: flex-start;

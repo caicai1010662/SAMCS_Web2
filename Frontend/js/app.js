@@ -176,9 +176,10 @@ async function updateKinematics() {
         clearProbeAreas();
         update3DProbeShaftColors();
         drawProbeAreaStrip(brainDict);
+        // 探针越界提示 — 直接用简称位显示，全称位留空
         regionAcronym3dEl.innerText = '探针位于脑外';
         regionAcronym3dEl.style.color = '#f44336';
-        regionFullName3dEl.innerText = '';
+        regionFullName3dEl.innerText = '拖动滑块移回脑内';
         if (slice3dMesh) slice3dMesh.visible = false;
         ctx2d.clearRect(0, 0, canvas2d.width, canvas2d.height);
         return;
@@ -253,7 +254,6 @@ function switchTo3D() {
     slicePane.classList.remove('active');
     workspaceEl.classList.add('view-3d');
     workspaceEl.classList.remove('view-2d');
-    document.getElementById('regionInfo3d').style.display = '';
 
     // 3D 切片平面可见性
     if (slice3dMesh) slice3dMesh.visible = showSlice3D && !!currentSliceData;
@@ -288,7 +288,6 @@ function switchToSlice(plane) {
     slicePane.classList.add('active');
     workspaceEl.classList.remove('view-3d');
     workspaceEl.classList.add('view-2d');
-    document.getElementById('regionInfo3d').style.display = 'none';
 
     // 隐藏 3D 切片平面
     if (slice3dMesh) slice3dMesh.visible = false;
