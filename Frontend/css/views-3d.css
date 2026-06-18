@@ -197,7 +197,7 @@
     text-align: right;
     white-space: nowrap;
     /* 深色底，无阴影 */
-    background: rgba(20, 20, 20, 0.78);
+    background: rgba(10, 10, 10, 0.88);
     padding: 6px 22px;
     border-radius: var(--radius-sm);
     border: none;
@@ -212,11 +212,11 @@
 #regionInfo3d #regionFullName3d {
     font-size: 16px;
     font-weight: 700;
-    color: #bbb;
+    color: #fff;
 }
 
 #regionInfo3d #regionAcronym3d::after {
     content: ' — ';
-    color: #888;
+    color: #fff;
     font-weight: 400;
 }
