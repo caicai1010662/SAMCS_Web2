@@ -6,7 +6,7 @@
 // ╔══════════════════════════════════════════════════════════════╗
 // ║  参数速查 — 搜索 "🔧可调" 快速定位                            ║
 // ╠══════════════════════════════════════════════════════════════╣
-// ║  🔧 脑模型精度   loadBrainModel('10um')    (L378)           ║
+// ║  🔧 脑模型精度   loadBrainModel('30um')    (L378)           ║
 // ║  🔧 场景背景色    scene.background = 0xffffff  (L280)       ║
 // ║  🔧 模型透明度    opacity 0.25              (L347)           ║
 // ║  🔧 模型粗糙度    roughness 0.7             (L348)           ║
@@ -355,7 +355,7 @@ scene.add(headLight);
 // ═══════════════════════════════════════════════════════════
 //   6. 脑模型加载 (GLTF + Draco)
 //   🔧可调: material 参数 (opacity/roughness/metalness/color)
-//   🔧可调: loadBrainModel('10um') 精度选择
+//   🔧可调: loadBrainModel('30um') 精度选择
 // ═══════════════════════════════════════════════════════════
 
 /**
@@ -399,7 +399,7 @@ function loadBrainModel(resolution) {
 }
 
 // 默认加载 10 μm 模型
-loadBrainModel('10um');
+loadBrainModel('30um');
 
 
 /**
