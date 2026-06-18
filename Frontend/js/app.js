@@ -34,14 +34,399 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
+// ═══════════════════════════════════════════════════════════
+//   1. 导入 & 全局状态
+// ═══════════════════════════════════════════════════════════
+
+let brainDict = {};                    // 脑区字典：索引 → { acronym, name, color_hex_triplet, rgb }
+const canvas2d = document.getElementById('sliceCanvas');
+const ctx2d = canvas2d.getContext('2d');
+
+let currentSliceData = null;           // 当前 AP 位置的灰度切片数据 (Uint16Array)
+let currentAnnotationData = null;      // 当前 AP 位置的标注切片数据 (Uint32Array/Uint16Array/Uint8Array)
+let lastVoxelAP = -1;                  // 上一次请求的切片坐标，用于减少不必要的网络请求
+let currentPlane = 'coronal';          // 当前切面: coronal / sagittal / horizontal
+let lastSliceCoord = -1;               // 当前切面上次请求的坐标值
+let slice3dMesh = null;              // THREE.Mesh — 3D 正交切片平面
+let slice3dTexture = null;           // THREE.CanvasTexture
+let offscreen3d = null;              // OffscreenCanvas
+let offscreen3dCtx = null;
+let showSlice3D = true;              // 3D 切片显示开关
+let sliceRequestId = 0;                // 切片请求序号，用于忽略过期响应
+let voxelRequestId = 0;                // 单点脑区查询序号，用于忽略过期响应
+let brainMesh = null;                  // Three.js 中大脑 3D 模型的引用
+const brainCenter = new THREE.Vector3(0, -3.5, 0);  // 包围盒中心，模型加载后自动更新
+let lastVoxelML = -1, lastVoxelDV = -1;  // 当前探针在 CCF 中的 ML/DV 体素坐标（替代 DOM 查询）
+
+// 🔧可调: 切片图层默认开关
+let showTemplate = true;                 // 是否显示灰度模板底图
+let showOverlay = false;               // 是否显示彩色脑区覆盖层
+
+
+const sliceStatusEl = document.getElementById('sliceStatus');
+const regionAcronym3dEl = document.getElementById('regionAcronym3d');
+const regionFullName3dEl = document.getElementById('regionFullName3d');
+const workspaceEl = document.getElementById('workspace');
+const threePane = document.getElementById('threePane');
+const slicePane = document.getElementById('slicePane');
+
+const SLICE_CACHE_LIMIT = 8;
+const VOXEL_CACHE_LIMIT = 600;
+const sliceCache = new Map();
+const voxelCache = new Map();
+let activeSliceAbortController = null;
+let activeVoxelAbortController = null;
+let currentSliceKey = "";
+let currentVoxelKey = "";
+let currentBaseImageKey = "";
+let currentBaseImageData = null;
+let pendingDrawFrame = 0;
+let pendingDrawArgs = null;
+let lastBregmaAP = 0, lastBregmaML = 0, lastBregmaDV = 0, lastBL = 4.1;
+let currentMainView = '3d';
+
+// ═══════════════════════════════════════════════════════════
+//   2. 坐标系基准常量
+//   📐 BREGMA_CCF / CCF_SCALE_MM / STD_BL_DIST
+// ═══════════════════════════════════════════════════════════
+
+// Bregma 点在 CCF 体素空间中的坐标
+// CCF 坐标系：X=AP(前后), Y=DV(深度), Z=ML(左右)
+// 体素分辨率：10 μm
+const BREGMA_CCF = new THREE.Vector3(520, 44, 570.5);
+const CCF_SCALE_MM = new THREE.Vector3(-1.031 / 100, 0.885 / 100, 0.952 / 100);
+
+// 标准 C57BL/6J 小鼠 Bregma-Lambda 距离 (mm)
+// 用于个体差异缩放：用户实测距离 / 标准距离 = 缩放因子
+const STD_BL_DIST = 4.1;
+
+// ═══════════════════════════════════════════════════════════
+//   3. 坐标变换矩阵 (CCF ↔ Bregma)
+//   R × S × T — 与后端/OBJ烘焙完全一致
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * 构建两个 4×4 变换矩阵，实现 CCF 体素坐标与 Bregma 立体定位坐标的双向转换
+ *
+ * 变换链路：
+ *   CCF 体素 → 平移到 Bregma 原点 → 物理缩放 (μm→mm, 含 xy 翻转)
+ *   → Z 轴微旋转 (5°) → Bregma 空间
+ *
+ * @param {number} bl_distance - 用户实测的 Bregma-Lambda 距离 (mm)
+ * @returns {{ ccfToBregma: Matrix4, bregmaToCcf: Matrix4 }}
+ */
+function getTransformMatrices(bl_distance) {
+    const scaleFactor = bl_distance / STD_BL_DIST;
+
+    // Step 1: 平移矩阵 - 将 Bregma 点移到原点
+    const matTranslate = new THREE.Matrix4().makeTranslation(-BREGMA_CCF.x, -BREGMA_CCF.y, -BREGMA_CCF.z);
+
+    // Step 2: 缩放矩阵 - 体素 → 毫米，并修正坐标轴方向
+    // 三个轴的缩放系数不同（解剖学上的各向异性），并除以 100 将 μm 转为 mm
+    const matScale = new THREE.Matrix4().makeScale(
+        (-1.031 / 100) * scaleFactor,  // X 轴取反：CCF 前=正，Bregma 前=负
+        (0.885 / 100) * scaleFactor,   // Y 轴: DV 正值=腹侧（与 MATLAB 一致）
+        (0.952 / 100) * scaleFactor
+    );
+
+    // Step 3: 旋转矩阵 - Z 轴微调 5°（解剖学偏转角）
+    const matRotate = new THREE.Matrix4().makeRotationZ(THREE.MathUtils.degToRad(5));
+
+    // 组合变换：CCF → Bregma = R × S × T
+    const ccfToBregma = new THREE.Matrix4().multiply(matRotate).multiply(matScale).multiply(matTranslate);
+
+    // 逆变换：Bregma → CCF（用于从立体定位坐标反查体素坐标）
+    const bregmaToCcf = new THREE.Matrix4().copy(ccfToBregma).invert();
+
+    return { ccfToBregma, bregmaToCcf };
+}
+
+function setLruCache(map, key, value, limit) {
+    if (map.has(key)) map.delete(key);
+    map.set(key, value);
+    while (map.size > limit) {
+        map.delete(map.keys().next().value);
+    }
+}
+
+function getLruCache(map, key) {
+    if (!map.has(key)) return null;
+    const value = map.get(key);
+    map.delete(key);
+    map.set(key, value);
+    return value;
+}
+
+function getBregmaPlaneCoord(ap, ml, dv) {
+    return currentPlane === 'coronal' ? ap : (currentPlane === 'sagittal' ? ml : dv);
+}
+
+function getSliceKey(ap, ml, dv, bl) {
+    return `bregma:${currentPlane}:${getBregmaPlaneCoord(ap, ml, dv).toFixed(3)}:bl=${bl.toFixed(3)}`;
+}
+
+function getVoxelKey(vAP, vDV, vML) {
+    return `${vAP}:${vDV}:${vML}`;
+}
+
+function invalidateBaseLayer() {
+    currentBaseImageKey = "";
+    currentBaseImageData = null;
+}
+
+function useSliceData(cacheKey, sliceEntry) {
+    currentSliceKey = cacheKey;
+    lastSliceCoord = sliceEntry.planeCoord;
+    currentSliceData = sliceEntry.gray;
+    currentAnnotationData = sliceEntry.annotation;
+    invalidateBaseLayer();
+}
+
+function requestDrawSlice(ap, ml, dv, bl) {
+    pendingDrawArgs = { ap, ml, dv, bl };
+    if (pendingDrawFrame) return;
+    pendingDrawFrame = requestAnimationFrame(() => {
+        pendingDrawFrame = 0;
+        const args = pendingDrawArgs;
+        pendingDrawArgs = null;
+        if (args) drawSliceForPlane(args.ap, args.ml, args.dv, args.bl);
+    });
+}
+
+function abortActiveRequests() {
+    if (activeSliceAbortController) activeSliceAbortController.abort();
+    if (activeVoxelAbortController) activeVoxelAbortController.abort();
+    activeSliceAbortController = null;
+    activeVoxelAbortController = null;
+    sliceRequestId++;
+    voxelRequestId++;
+}
+
+// =============================================================================
+// GLTF + Draco 加载器初始化
+// =============================================================================
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath('https://unpkg.com/three@0.160.0/examples/jsm/libs/draco/');
+const gltfLoader = new GLTFLoader();
+gltfLoader.setDRACOLoader(dracoLoader);
+
+// ═══════════════════════════════════════════════════════════
+//   4. 脑区字典加载 (CSV → brainDict)
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * 自动加载脑区结构字典 (structure_tree_safe_2017.csv)
+ *
+ * CSV 格式字段：id, atlas_id, name, acronym, color_hex_triplet, ...
+ *
+ * 关键设计：使用数组物理索引（而非 CSV 中的 id 字段）作为字典键
+ * 这是因为 annotation 矩阵中存储的标签值对应的是排列序号而非原始 id
+ */
+async function autoLoadDictionary() {
+    try {
+        const response = await fetch('/models/structure_tree_safe_2017.csv');
+        // 404/500 等响应不能交给 PapaParse，否则会把错误页当成 CSV 解析。
+        if (!response.ok) {
+            throw new Error(`Dictionary request failed: ${response.status}`);
+        }
+        Papa.parse(await response.text(), {
+            header: true,
+            skipEmptyLines: true,
+            complete: function(results) {
+                results.data.forEach((row, index) => {
+                    if (row.color_hex_triplet) {
+                        row.rgb = [
+                            parseInt(row.color_hex_triplet.substring(0, 2), 16) || 0,
+                            parseInt(row.color_hex_triplet.substring(2, 4), 16) || 0,
+                            parseInt(row.color_hex_triplet.substring(4, 6), 16) || 0
+                        ];
+                    }
+                    brainDict[index] = row;
+                });
+                console.log('脑区字典加载完成，共', Object.keys(brainDict).length, '条记录');
+                invalidateBaseLayer();
+                updateKinematics();
+            }
+        });
+    } catch (e) {
+        console.error('脑区字典加载失败:', e);
+        // 字典只影响脑区名称和颜色，失败时仍然先渲染切片与模型，避免首页空白。
+        updateKinematics();
+    }
+}
+autoLoadDictionary();
+
+// ═══════════════════════════════════════════════════════════
+//   5. Three.js 场景 & 相机 & 光照
+//   🔧可调: camera.position / 光照强度
+// ═══════════════════════════════════════════════════════════
+
+const threeContainer = document.getElementById('threejs-container');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xffffff);
+
+// 透视相机：50° 视场角，近裁面 0.1，远裁面 1000
+const camera = new THREE.PerspectiveCamera(50, threeContainer.clientWidth / threeContainer.clientHeight, 0.1, 1000);
+camera.position.set(9, 9, 9);
+
+// WebGL 渲染器：开启抗锯齿
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(threeContainer.clientWidth, threeContainer.clientHeight);
+threeContainer.appendChild(renderer.domElement);
+
+// OrbitControls：鼠标旋转/缩放/平移控制器
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0, 0);  // 聚焦 Bregma 原点
+controls.update();
+
+// 光照：环境光 + 相机跟随方向光（旋转时亮度不变）
+scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+const headLight = new THREE.DirectionalLight(0xffffff, 0.75);
+scene.add(headLight);
+
+		// --- 6a. 坐标轴指示器 ---
+		// 🔧可调: AXIS_LEN 轴长 / COL_AP,COL_DV,COL_ML 颜色
+		// 坐标系: X=AP(前后), Y=-DV(背腹反向), Z=ML(左右)
+	const gridGroup = new THREE.Group();
+	(function () {
+	    const AXIS_LEN = 1.0;           // 🔧可调: 轴长 (mm)，仅正方向
+
+	    // 轴颜色：AP=红, DV=蓝, ML=绿
+	    const COL_AP = 0xc62828, COL_DV = 0x1565c0, COL_ML = 0x2e7d32;
+
+	    const axesGroup = new THREE.Group();
+
+	    // 主轴（原点 → +1）
+	    axesGroup.add(new THREE.Line(
+	        new THREE.BufferGeometry().setFromPoints([
+	            new THREE.Vector3(0, 0, 0), new THREE.Vector3(AXIS_LEN, 0, 0)]),
+	        new THREE.LineBasicMaterial({ color: COL_AP })));
+	    axesGroup.add(new THREE.Line(
+	        new THREE.BufferGeometry().setFromPoints([
+	            new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -AXIS_LEN, 0)]),
+	        new THREE.LineBasicMaterial({ color: COL_DV })));
+	    axesGroup.add(new THREE.Line(
+	        new THREE.BufferGeometry().setFromPoints([
+	            new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, AXIS_LEN)]),
+	        new THREE.LineBasicMaterial({ color: COL_ML })));
+	    gridGroup.add(axesGroup);
+	    scene.add(gridGroup);
+	})();
+
+// ═══════════════════════════════════════════════════════════
+//   6. 脑模型加载 (GLTF + Draco)
+//   🔧可调: material 参数 (opacity/roughness/metalness/color)
+//   🔧可调: loadBrainModel('10um') 精度选择
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * 加载指定精度的脑模型 GLB 文件（由 make_3d_model.py 生成，Draco 压缩）
+ * 切换精度时先移除旧模型，再加载新模型。
+ */
+function loadBrainModel(resolution) {
+    gltfLoader.load(
+        `/models/brain_${resolution}.glb`,
+        function (gltf) {
+            if (brainMesh) scene.remove(brainMesh);
+            const material = new THREE.MeshStandardMaterial({
+                color: 0x808080,
+                roughness: 0.7,    // 🔧可调: 表面粗糙度
+                metalness: 0.05,
+                transparent: true,
+                opacity: 0.25,     // 🔧可调: 脑模型透明度 (0~1)
+                depthWrite: false,
+                side: THREE.FrontSide,
+            });
+            gltf.scene.traverse(child => {
+                if (child.isMesh) {
+                    child.material = material;
+                }
+            });
+            brainMesh = gltf.scene;
+            brainMesh.renderOrder = 1;
+            brainMesh.position.set(0, 0, 0);
+
+            // 计算模型包围盒中心，用于 OrbitControls 注视点
+            const box = new THREE.Box3().setFromObject(brainMesh);
+            brainCenter.copy(box.getCenter(new THREE.Vector3()));
+            applyBrainScale();
+            scene.add(brainMesh);
+        },
+        undefined,
+        function (err) {
+            console.error(`脑模型加载失败 [${resolution}]:`, err);
+        }
+    );
+}
+
+// 默认加载 40μm 模型
+loadBrainModel('10um');
+
+
+/**
+ * 按当前 B-L 距离均匀缩放大脑模型。
+ * 模型坐标已在 Python 端烘焙为 Bregma mm（标准 B-L=4.1mm），
+ * 前端只需对个体差异做围绕 Bregma 原点的均匀缩放。
+ */
+function applyBrainScale() {
+    if (!brainMesh) return;
+    const bl = parseFloat(document.getElementById('sliderBL').value);
+    // B-L 调整系数为均匀缩放——各向异性已烘焙在 OBJ 导出坐标中
+    // (AP=-1.031/100, DV=0.885/100, ML=0.952/100 已在 CCF→Bregma 变换中处理)
+    const scaleFactor = bl / STD_BL_DIST;
+    brainMesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
+}
+
+// ═══════════════════════════════════════════════════════════
+//   8. 探针 3D 模型
+//   🔧可调: shaftLength/shaftRadius/颜色
+//   🔧可调: 引导线 dashSize/gapSize/颜色
+// ═══════════════════════════════════════════════════════════
+
+const probeGroup = new THREE.Group();
+
+const shaftLength = 2.0;  // 🔧可调: 探针轴长 (mm)
+const shaftRadius = 0.03; // 🔧可调: 探针轴半径 (mm)
+probeGroup.add(new THREE.Mesh(
+    new THREE.CylinderGeometry(shaftRadius, shaftRadius, shaftLength, 8),
+    new THREE.MeshStandardMaterial({
+        color: 0x2266cc,
+        roughness: 0.4,
+        metalness: 0.3,
+        emissive: 0x001133,
+        emissiveIntensity: 0.3,
+    })
+));
+// 圆柱默认中心在原点，向上移到 y=0 为尖端
+probeGroup.children[0].position.y = shaftLength / 2;
+
+// ---- 轨迹引导虚线：红色虚线从尖端(y=0)向前延伸 ----
+const guideHalf = 1.0;  // 虚线长度的一半 (mm)
+const guideGeom = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(0, -guideHalf, 0),
+    new THREE.Vector3(0, 0, 0),
+]);
+const guideMat = new THREE.LineDashedMaterial({
+    color: 0xff3333,
+    dashSize: 0.15,
+    gapSize: 0.08,
+});
+const guideLine = new THREE.Line(guideGeom, guideMat);
+guideLine.computeLineDistances();
+probeGroup.add(guideLine);
+probeGroup.renderOrder = 0;
+
+scene.add(probeGroup);
 
 // ═══════════════════════════════════════════════════════════
 //   9. 正交切面 3D 显示
-//   复用在 2D Canvas 已算好的基底图，0 额外 API 请求
+//   复用 2D Canvas 已算好的基底图，0 额外 API 请求
 //   🔧可调: 平面透明度 opacity
 // ═══════════════════════════════════════════════════════════
 
-// 离屏 Canvas 用于生成 3D 纹理
+const AP_SIZE_FULL = 1320, DV_SIZE_FULL = 800, ML_SIZE_FULL = 1140;
+
+// 离屏 Canvas
 offscreen3d = document.createElement('canvas');
 offscreen3dCtx = offscreen3d.getContext('2d', { willReadFrequently: true });
 
@@ -51,11 +436,11 @@ slice3dTexture.flipY = false;
 slice3dTexture.minFilter = THREE.LinearFilter;
 slice3dTexture.magFilter = THREE.LinearFilter;
 
-// 网格初始几何体（4 顶点矩形，等数据到达后更新位置）
+// 网格
 const _sliceMat = new THREE.MeshBasicMaterial({
     map: slice3dTexture,
     transparent: true,
-    opacity: 0.82,   // 🔧可调: 3D 切片纹理透明度
+    opacity: 0.82,   // 🔧可调: 3D 切片透明度
     side: THREE.DoubleSide,
     depthWrite: false,
     depthTest: false,
@@ -67,13 +452,11 @@ slice3dMesh.name = 'slice3d';
 scene.add(slice3dMesh);
 
 /**
- * 更新 3D 切片平面的空间位置。
+ * 更新正交切面 3D 平面的空间位置。
  * 根据当前切面类型（冠状/矢状/水平）计算四个角在 Bregma 空间的坐标。
  */
 function updateSlice3dMesh(ap, ml, dv, bl) {
     const sf = bl / STD_BL_DIST;
-
-    // Bregma mm 边界
     const apMin = (0 - BREGMA_CCF.x) * CCF_SCALE_MM.x * sf;
     const apMax = (AP_SIZE_FULL - 1 - BREGMA_CCF.x) * CCF_SCALE_MM.x * sf;
     const dvMin = (0 - BREGMA_CCF.y) * CCF_SCALE_MM.y * sf;
@@ -81,55 +464,35 @@ function updateSlice3dMesh(ap, ml, dv, bl) {
     const mlMin = (0 - BREGMA_CCF.z) * CCF_SCALE_MM.z * sf;
     const mlMax = (ML_SIZE_FULL - 1 - BREGMA_CCF.z) * CCF_SCALE_MM.z * sf;
 
-    // Four corners in Bregma space: [BL, BR, TR, TL]
-    // Three.js: X=AP, Y=-DV, Z=ML
+    // [BL, BR, TR, TL], Three.js: X=AP, Y=-DV, Z=ML
     let corners;
-    if (currentPlane === 'coronal') {
-        // 固定 X=ap，平面在 Z(ML) × Y(-DV)
-        corners = [
-            [ap, -dvMax, mlMin], [ap, -dvMax, mlMax],
-            [ap, -dvMin, mlMax], [ap, -dvMin, mlMin],
-        ];
-    } else if (currentPlane === 'sagittal') {
-        // 固定 Z=ml，平面在 X(AP) × Y(-DV)
-        corners = [
-            [apMax, -dvMax, ml], [apMin, -dvMax, ml],
-            [apMin, -dvMin, ml], [apMax, -dvMin, ml],
-        ];
-    } else {
-        // horizontal: 固定 Y=-dv，平面在 X(AP) × Z(ML)
-        corners = [
-            [apMin, -dv, mlMin], [apMax, -dv, mlMin],
-            [apMax, -dv, mlMax], [apMin, -dv, mlMax],
-        ];
-    }
+    if (currentPlane === 'coronal')
+        corners = [[ap,-dvMax,mlMin],[ap,-dvMax,mlMax],[ap,-dvMin,mlMax],[ap,-dvMin,mlMin]];
+    else if (currentPlane === 'sagittal')
+        corners = [[apMax,-dvMax,ml],[apMin,-dvMax,ml],[apMin,-dvMin,ml],[apMax,-dvMin,ml]];
+    else
+        corners = [[apMin,-dv,mlMin],[apMax,-dv,mlMin],[apMax,-dv,mlMax],[apMin,-dv,mlMax]];
 
     const verts = new Float32Array(corners.flat());
     const uvs = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
-    const indices = [0, 1, 2, 0, 2, 3];
-
     const geom = new THREE.BufferGeometry();
     geom.setAttribute('position', new THREE.BufferAttribute(verts, 3));
     geom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    geom.setIndex(indices);
+    geom.setIndex([0, 1, 2, 0, 2, 3]);
     geom.computeVertexNormals();
-
     slice3dMesh.geometry.dispose();
     slice3dMesh.geometry = geom;
 }
 
 /**
- * 刷新 3D 切片平面：复用 2D Canvas 的基底图（不含十字线/标签），
- * 直接写入离屏 Canvas → 更新纹理 → 定位平面。
+ * 刷新 3D 切片：复用 currentBaseImageData → 离屏 Canvas → 纹理。
  */
 function refreshSlice3D(ap, ml, dv, bl) {
     if (!showSlice3D || !slice3dMesh || !currentSliceData) {
         if (slice3dMesh) slice3dMesh.visible = false;
         return;
     }
-
     updateSlice3dMesh(ap, ml, dv, bl);
-
     if (currentBaseImageData) {
         if (offscreen3d.width !== currentBaseImageData.width)
             offscreen3d.width = currentBaseImageData.width;
@@ -138,7 +501,6 @@ function refreshSlice3D(ap, ml, dv, bl) {
         offscreen3dCtx.putImageData(currentBaseImageData, 0, 0);
         slice3dTexture.needsUpdate = true;
     }
-
     slice3dMesh.visible = currentMainView === '3d';
 }
 
@@ -223,27 +585,22 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
 // 模板开关
 document.getElementById('showTemplate').addEventListener('change', (e) => {
     showTemplate = e.target.checked;
-    refreshSlice3D(lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL);
     draw2DFromCurrentCoords();
 });
 
 // 彩色覆盖开关
 document.getElementById('showOverlay').addEventListener('change', (e) => {
     showOverlay = e.target.checked;
-    refreshSlice3D(lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL);
     draw2DFromCurrentCoords();
 });
 
 // 3D 切片显示开关
 document.getElementById('showSlice3D').addEventListener('change', (e) => {
     showSlice3D = e.target.checked;
-    if (slice3dMesh) {
-        slice3dMesh.visible = (currentMainView === '3d' && showSlice3D && !!currentSliceData);
-    }
-    if (showSlice3D) {
-        refreshSlice3D(lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL);
-    }
+    if (showSlice3D) refreshSlice3D(lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL);
+    if (slice3dMesh) slice3dMesh.visible = (currentMainView === '3d' && showSlice3D && !!currentSliceData);
 });
+
 
 /**
  * 根据当前体素坐标重绘 2D 切片
@@ -253,6 +610,7 @@ function draw2DFromCurrentCoords() {
     invalidateBaseLayer();
     requestDrawSlice(lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL);
 }
+
 
 // ═══════════════════════════════════════════════════════════
 //  13. 运动学更新 (核心)
@@ -322,7 +680,7 @@ async function loadSliceData(ap, ml, dv, bl) {
             gray: new Uint16Array(grayBuffer),
             annotation: annoBuffer.byteLength === numPixels * 4
                 ? new Uint32Array(annoBuffer)
-                : (annoBuffer.byteLength === numPixels * 2 ? new Uint16Array(annoBuffer) : new Uint8Array(annoBuffer))
+                : (annoBuffer.byteLength === numPixels * 2 ? new Uint16Array(annoBuffer) : new Uint8Array(annoBuffer)),
         };
         setLruCache(sliceCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
         useSliceData(cacheKey, sliceEntry);
@@ -450,11 +808,11 @@ async function updateKinematics() {
         return;
     }
 
-    // ---- Step 7: 根据切面类型请求切片数据 ----
+    // ---- Step 7: 请求切片数据 ----
     const sliceReady = await loadSliceData(ap, ml, dv, bl);
     if (!sliceReady) return;
 
-    // ---- Step 8: 刷新 3D 切片平面
+    // ---- Step 8: 刷新 3D 切片平面 ----
     refreshSlice3D(ap, ml, dv, bl);
 
     // ---- Step 9: 渲染 2D 切片（灰度底图 + 彩色脑区覆盖 + 十字线）----
@@ -640,6 +998,14 @@ function draw2DCanvas(W, H, crossX, crossY) {
         }
 
         ctx2d.putImageData(imgData, 0, 0);
+
+        // 同步更新 3D 切片纹理（复用 2D 基底图）
+        if (slice3dMesh && showSlice3D) {
+            if (offscreen3d.width !== W) offscreen3d.width = W;
+            if (offscreen3d.height !== H) offscreen3d.height = H;
+            offscreen3dCtx.putImageData(imgData, 0, 0);
+            slice3dTexture.needsUpdate = true;
+        }
 
         currentBaseImageData = imgData;
         currentBaseImageKey = baseImageKey;
