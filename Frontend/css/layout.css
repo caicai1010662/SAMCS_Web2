@@ -3,9 +3,9 @@
 
    本文件定义 SAMCS 的骨架结构：
      - 侧栏 (#sidebar) — 右侧控制面板，320px 固定宽度
-     - 工作区 (#workspace) — 左侧弹性区域，包含 topBar/toolBar/stage
-     - 舞台 (#stage) — 2D Canvas / 3D WebGL 渲染区
-     - 玻璃面板 (.glass-pane, .main-pane) — 2D/3D 视图切换容器
+     - 工作区 (#workspace) — 左侧弹性区域
+     - 舞台 (#stage) — 3D WebGL 渲染 / 2D Canvas
+     - 玻璃面板 (.glass-pane, .main-pane) — 3D/2D 视图切换容器
 
    依赖: tokens.css (CSS 变量)
    ========================================================================== */
@@ -67,6 +67,19 @@
 #status-box { margin-top: 12px; }
 .control-group { margin-bottom: 8px; }
 
+/* 侧边栏内的复选框标签左对齐（覆盖 controls.css 的 space-between） */
+#sliceOverlayCtrls label {
+    justify-content: flex-start;
+    gap: 6px;
+    margin-top: 4px;
+    font-size: 12px;
+}
+#sliceOverlayCtrls {
+    border-top: 1px solid var(--border-light);
+    padding-top: 10px;
+    margin-top: 10px;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    工作区 — 左侧主区域
    ═══════════════════════════════════════════════════════════════════════════ */
@@ -80,19 +93,6 @@
     background: var(--bg-page);
     min-width: 0;
     min-height: 0;
-}
-
-/* ── 工具栏 ── */
-#toolBar {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 12px;
-    min-height: 34px;
-    flex-shrink: 0;
-    padding: 0 8px 2px;
-    border-bottom: 1px solid var(--border-light);
-    justify-content: flex-start;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

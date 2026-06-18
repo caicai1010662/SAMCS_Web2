@@ -27,19 +27,9 @@
 <body>
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
-    <!-- 主工作区 — 弹性布局：toolBar → stage                            -->
+    <!-- 主工作区 — 弹性布局：stage                                     -->
     <!-- ═══════════════════════════════════════════════════════════════════ -->
     <div id="workspace" class="view-3d">
-
-        <!-- ── 工具栏：图层复选框 ── -->
-        <div id="toolBar">
-            <!-- 🔧可调: 复选框默认勾选状态 — 修改 checked 属性即可 -->
-            <div id="sliceOverlayCtrls">
-                <label><input type="checkbox" id="showTemplate" checked> 灰度模板</label>
-                <label><input type="checkbox" id="showOverlay"> 脑区标注</label>
-                <label><input type="checkbox" id="showSlice3D" checked> 3D 切片平面</label>
-            </div>
-        </div><!-- /#toolBar -->
 
         <!-- ── 舞台区：3D 面板 / 2D 面板互斥切换（通过 .active 类控制）── -->
         <div id="stage">
@@ -104,6 +94,13 @@
             <input type="range" id="sliderML" min="-5.0" max="5.0" step="0.05" value="0">
             <label for="sliderDV">DV <span id="valDV" class="val">0.000</span></label>
             <input type="range" id="sliderDV" min="-1.0" max="6.5" step="0.05" value="0">
+
+            <!-- 🔧可调: 复选框默认勾选状态 — 修改 checked 属性即可 -->
+            <div id="sliceOverlayCtrls">
+                <label><input type="checkbox" id="showTemplate" checked> 灰度模板</label>
+                <label><input type="checkbox" id="showOverlay"> 脑区标注</label>
+                <label><input type="checkbox" id="showSlice3D" checked> 3D 切片平面</label>
+            </div>
         </div>
     </div><!-- /#sidebar -->
 
