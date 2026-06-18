@@ -75,7 +75,7 @@ print(">>> 正在启动 SAMCS 微电极植入模块...")
 try:
     annotation_mmap = np.load(ANNOTATION_PATH, mmap_mode='r')
     template_mmap = np.load(TEMPLATE_PATH, mmap_mode='r')
-    print(f">>> 映射成功！图谱维度: {template_mmap.shape}")
+    print(f">>> 映射成功！小鼠脑图谱维度: {template_mmap.shape}")
 except Exception as e:
     print(f">>> 致命错误：读取大文件失败！报错详情: {e}")
     import sys
@@ -353,9 +353,9 @@ def get_probe_areas(ap: float, ml: float, dv: float,
     dy_dv = math.cos(pitch_rad) * math.cos(rot_rad)
     dz_ml = math.sin(pitch_rad) * math.cos(rot_rad)
 
-    # 采样 3mm 长度，每 0.02mm 一个点
-    max_depth = 3.0
-    step_mm = 0.02
+    # 采样 1mm 长度，每 0.01mm 一个点
+    max_depth = 1.0
+    step_mm = 0.01
     depths = np.arange(0, max_depth + step_mm, step_mm)
 
     samples_ap = ap + dx_ap * depths
@@ -438,7 +438,7 @@ def _ensure_port_free(host: str, port: int):
         return  # 端口空闲，无需处理
 
     # 这里只提示，不自动 kill 进程，避免误杀用户正在运行的其他服务。
-    print(f"\n>>> ⚠ 端口 {port} 已被占用，服务可能无法启动。")
+    print(f"\n>>> [WARN] 端口 {port} 已被占用，服务可能无法启动。")
     print(f">>> 请手动执行以下命令后重试：")
     print(f">>>   Windows: netstat -ano | findstr :{port}  →  taskkill /PID <PID> /F")
     print(f">>>   Mac/Linux: lsof -ti tcp:{port} | xargs kill -9")
@@ -455,7 +455,7 @@ if __name__ == "__main__":
     except Exception as e:
         error_msg = str(e)
         if "10048" in error_msg or "address already in use" in error_msg.lower():
-            print(f"\n>>> ❌ 端口 {PORT} 仍然被占用，请按上方提示手动释放端口后重试。")
+            print(f"\n>>> [ERROR] 端口 {PORT} 仍然被占用，请按上方提示手动释放端口后重试。")
             print(f">>> 请手动关闭占用程序后重试。")
         else:
             raise

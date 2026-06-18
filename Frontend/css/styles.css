@@ -568,6 +568,28 @@ input[type="range"]::-moz-range-thumb {
     }
 }
 
+/* ─── 探针脑区条带面板 (3D 视图右侧) ───
+   🔧可调: width, top, right, bottom */
+#probeAreaStrip {
+    position: absolute;
+    top: 8px;
+    right: 16px;
+    width: 64px;
+    bottom: 200px;
+    z-index: 10;
+    pointer-events: none;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid var(--border-main);
+    border-radius: var(--radius-sm);
+    box-sizing: border-box;
+    image-rendering: auto;
+    display: none;
+}
+
+#workspace.view-3d #probeAreaStrip {
+    display: block;
+}
+
 /* ─── 脑区名称 (3D 顶部栏右侧) ───
    🔧可调: 字号/颜色 */
 #regionInfo3d {

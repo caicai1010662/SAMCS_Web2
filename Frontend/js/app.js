@@ -85,6 +85,16 @@ let pendingDrawArgs = null;
 let lastBregmaAP = 0, lastBregmaML = 0, lastBregmaDV = 0, lastBL = 4.1;
 let currentMainView = '3d';
 
+// -- 探针脑区条带状态 --
+let probeAreaSegments = { segments: [], insertion_depth: 0 };
+let activeProbeAreasAbortController = null;
+let probeAreasRequestId = 0;
+const PROBE_AREAS_CACHE_LIMIT = 10;
+const probeAreasCache = new Map();
+let currentProbeAreasKey = "";
+const probeAreaStripCanvas = document.getElementById('probeAreaStrip');
+const probeAreaStripCtx = probeAreaStripCanvas.getContext('2d');
+
 // ═══════════════════════════════════════════════════════════
 //   2. 坐标系基准常量
 //   📐 BREGMA_CCF / CCF_SCALE_MM / STD_BL_DIST
@@ -169,6 +179,10 @@ function getVoxelKey(vAP, vDV, vML) {
     return `${vAP}:${vDV}:${vML}`;
 }
 
+function getProbeAreasKey(ap, ml, dv, pitch, rot, bl) {
+    return `probe:${ap.toFixed(3)}:${ml.toFixed(3)}:${dv.toFixed(3)}:${pitch.toFixed(3)}:${rot.toFixed(3)}:bl=${bl.toFixed(3)}`;
+}
+
 function getBregmaVolumeBounds(bl) {
     const { ccfToBregma } = getTransformMatrices(bl);
     const corners = [
@@ -218,10 +232,13 @@ function requestDrawSlice(ap, ml, dv, bl) {
 function abortActiveRequests() {
     if (activeSliceAbortController) activeSliceAbortController.abort();
     if (activeVoxelAbortController) activeVoxelAbortController.abort();
+    if (activeProbeAreasAbortController) activeProbeAreasAbortController.abort();
     activeSliceAbortController = null;
     activeVoxelAbortController = null;
+    activeProbeAreasAbortController = null;
     sliceRequestId++;
     voxelRequestId++;
+    probeAreasRequestId++;
 }
 
 // =============================================================================
@@ -381,7 +398,7 @@ function loadBrainModel(resolution) {
     );
 }
 
-// 默认加载 40μm 模型
+// 默认加载 10 μm 模型
 loadBrainModel('10um');
 
 
@@ -409,8 +426,11 @@ const probeGroup = new THREE.Group();
 
 const shaftLength = 2.0;  // 🔧可调: 探针轴长 (mm)
 const shaftRadius = 0.03; // 🔧可调: 探针轴半径 (mm)
+const SHAFT_SEG_RADIUS = 0.035; // 🔧可调: 分段着色圆柱半径（略宽于基础杆）
 const PROBE_RENDER_ORDER = 100;
-probeGroup.add(new THREE.Mesh(
+
+// 基础蓝色探针杆（脑区数据未到达时显示）
+const probeShaftCylinder = new THREE.Mesh(
     new THREE.CylinderGeometry(shaftRadius, shaftRadius, shaftLength, 8),
     new THREE.MeshStandardMaterial({
         color: 0x2266cc,
@@ -423,9 +443,14 @@ probeGroup.add(new THREE.Mesh(
         depthTest: false,
         depthWrite: false,
     })
-));
+);
 // 圆柱默认中心在原点，向上移到 y=0 为尖端
-probeGroup.children[0].position.y = shaftLength / 2;
+probeShaftCylinder.position.y = shaftLength / 2;
+probeGroup.add(probeShaftCylinder);
+
+// 脑区分段着色容器（挂在 probeGroup 下，跟随探针移动旋转）
+const probeAreaGroup = new THREE.Group();
+probeGroup.add(probeAreaGroup);
 
 // ---- 轨迹引导虚线：红色虚线从尖端(y=0)向前延伸 ----
 const guideHalf = 1.0;  // 虚线长度的一半 (mm)
@@ -581,7 +606,10 @@ function setMainView(view) {
     // 切换后下一帧再计算尺寸，确保浏览器已经应用 display 状态。
     if (view === '3d') {
         if (slice3dMesh) slice3dMesh.visible = showSlice3D && !!currentSliceData;
-        requestAnimationFrame(resizeThreeView);
+        requestAnimationFrame(() => {
+            resizeThreeView();
+            updateProbeAreaStripSize();
+        });
         updateKinematics();
     } else {
         if (slice3dMesh) slice3dMesh.visible = false;
@@ -789,6 +817,226 @@ function renderRegionInfo(regionId) {
     }
 }
 
+// ═══════════════════════════════════════════════════════════
+//  12.5 探针脑区条带 — 数据获取 + 3D 着色 + 2D 面板
+// ═══════════════════════════════════════════════════════════
+
+/**
+ * 请求后端 /get_probe_areas 获取探针轨迹上的脑区分段数据。
+ * 复用 LRU 缓存 + AbortController + requestId 去重模式。
+ */
+async function fetchProbeAreas(ap, ml, dv, pitch, rot, bl) {
+    const cacheKey = getProbeAreasKey(ap, ml, dv, pitch, rot, bl);
+
+    // 缓存命中
+    const cached = getLruCache(probeAreasCache, cacheKey);
+    if (cached !== null) {
+        currentProbeAreasKey = cacheKey;
+        probeAreaSegments = cached;
+        update3DProbeShaftColors();
+        drawProbeAreaStrip();
+        return;
+    }
+
+    // 去重：abort 旧请求
+    if (activeProbeAreasAbortController) {
+        activeProbeAreasAbortController.abort();
+        activeProbeAreasAbortController = null;
+        probeAreasRequestId++;
+    }
+
+    const controller = new AbortController();
+    activeProbeAreasAbortController = controller;
+    const requestId = ++probeAreasRequestId;
+
+    try {
+        const params = new URLSearchParams({
+            ap: ap.toString(), ml: ml.toString(), dv: dv.toString(),
+            pitch: pitch.toString(), rot: rot.toString(), bl: bl.toString()
+        });
+        const resp = await fetch(`/get_probe_areas?${params}`, { signal: controller.signal });
+        if (!resp.ok) throw new Error(`探针脑区请求失败: ${resp.status}`);
+        const data = await resp.json();
+
+        if (requestId !== probeAreasRequestId || controller.signal.aborted) return;
+
+        setLruCache(probeAreasCache, cacheKey, data, PROBE_AREAS_CACHE_LIMIT);
+        currentProbeAreasKey = cacheKey;
+        probeAreaSegments = data;
+        update3DProbeShaftColors();
+        drawProbeAreaStrip();
+    } catch (err) {
+        if (err.name !== 'AbortError') console.error("探针脑区查询失败", err);
+    } finally {
+        if (activeProbeAreasAbortController === controller)
+            activeProbeAreasAbortController = null;
+    }
+}
+
+/**
+ * 将探针杆按脑区分段着色。
+ * 每段生成一个短圆柱，颜色从 brainDict 查找。
+ */
+function update3DProbeShaftColors() {
+    // 清理旧分段
+    while (probeAreaGroup.children.length > 0) {
+        const child = probeAreaGroup.children[0];
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) child.material.dispose();
+        probeAreaGroup.remove(child);
+    }
+
+    const segs = probeAreaSegments.segments;
+    const insDepth = probeAreaSegments.insertion_depth || 0;
+
+    if (!segs || segs.length === 0) {
+        probeShaftCylinder.visible = true;
+        return;
+    }
+
+    probeShaftCylinder.visible = false;
+
+    segs.forEach(seg => {
+        const h = seg.depth_end - seg.depth_start;
+        if (h <= 0) return;
+
+        const centerY = insDepth + seg.depth_start + h / 2;
+
+        // 颜色：从 brainDict 查脑区 hex 色值
+        let hexColor = 0x808080;
+        const info = brainDict[seg.region_id];
+        if (info && info.color_hex_triplet) {
+            hexColor = parseInt(info.color_hex_triplet, 16);
+        }
+
+        const geom = new THREE.CylinderGeometry(SHAFT_SEG_RADIUS, SHAFT_SEG_RADIUS, h, 8);
+        const mat = new THREE.MeshStandardMaterial({
+            color: hexColor,
+            roughness: 0.3,
+            metalness: 0.1,
+            transparent: true,
+            opacity: 0.95,
+            depthTest: false,
+            depthWrite: false,
+        });
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.position.y = centerY;
+        mesh.renderOrder = PROBE_RENDER_ORDER;
+        probeAreaGroup.add(mesh);
+    });
+}
+
+/**
+ * 绘制 2D 脑区条带面板（参考 NTE 右侧面板风格）。
+ * 深度轴：0=入脑点（顶部），最大值=最深点（底部）。
+ */
+function drawProbeAreaStrip() {
+    const canvas = probeAreaStripCanvas;
+    const ctx = probeAreaStripCtx;
+    const segs = probeAreaSegments.segments;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (!segs || segs.length === 0) return;
+
+    const pad = 12;
+    const usableH = canvas.height - pad * 2;
+    const stripW = canvas.width - pad * 2;   // 条带区域宽度
+    const stripX = pad;
+    const maxDepth = segs[segs.length - 1].depth_end;
+    if (maxDepth <= 0) return;
+
+    // ---- 逐段填色 ----
+    segs.forEach(seg => {
+        const y0 = pad + (seg.depth_start / maxDepth) * usableH;
+        const y1 = pad + (seg.depth_end / maxDepth) * usableH;
+
+        const info = brainDict[seg.region_id];
+        let fillStyle = '#808080';
+        if (info && info.rgb) {
+            fillStyle = `rgb(${info.rgb[0]},${info.rgb[1]},${info.rgb[2]})`;
+        }
+
+        ctx.fillStyle = fillStyle;
+        ctx.fillRect(stripX, y0, stripW, y1 - y0);
+
+        // 段边界白线（非第一段）
+        if (seg.depth_start > 0) {
+            ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(stripX, y0);
+            ctx.lineTo(stripX + stripW, y0);
+            ctx.stroke();
+        }
+    });
+
+    // ---- 入脑标记红线 (depth=0) ----
+    ctx.strokeStyle = '#ff3333';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(stripX, pad);
+    ctx.lineTo(stripX + stripW, pad);
+    ctx.stroke();
+
+    // ---- 深度刻度（左侧短横线 + 标签）----
+    ctx.fillStyle = '#555';
+    ctx.font = '9px "Consolas", monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    const tickInterval = maxDepth > 0.6 ? 0.2 : 0.1;
+    for (let d = 0; d <= maxDepth + tickInterval / 2; d += tickInterval) {
+        const y = pad + (d / maxDepth) * usableH;
+        if (y > pad + usableH + 1) continue;
+        // 刻度线
+        ctx.strokeStyle = '#999';
+        ctx.lineWidth = 0.5;
+        ctx.beginPath();
+        ctx.moveTo(stripX - 3, y);
+        ctx.lineTo(stripX, y);
+        ctx.stroke();
+        // 数值
+        ctx.fillText(d.toFixed(1), stripX - 5, y);
+    }
+
+    // ---- 脑区缩写标签（仅高度 > 12px 的段）----
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    segs.forEach(seg => {
+        const y0 = pad + (seg.depth_start / maxDepth) * usableH;
+        const y1 = pad + (seg.depth_end / maxDepth) * usableH;
+        const segH = y1 - y0;
+        if (segH < 12) return;
+        const info = brainDict[seg.region_id];
+        if (!info || !info.acronym) return;
+        // 描边提高可读性
+        ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+        ctx.lineWidth = 2.5;
+        ctx.strokeText(info.acronym, stripX + stripW / 2, (y0 + y1) / 2);
+        ctx.fillText(info.acronym, stripX + stripW / 2, (y0 + y1) / 2);
+    });
+}
+
+/**
+ * 响应式缩放条带 Canvas：按 CSS 实际尺寸 × devicePixelRatio 重设像素尺寸。
+ */
+function updateProbeAreaStripSize() {
+    const rect = probeAreaStripCanvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.floor(rect.width * dpr);
+    const h = Math.floor(rect.height * dpr);
+    if (probeAreaStripCanvas.width !== w || probeAreaStripCanvas.height !== h) {
+        probeAreaStripCanvas.width = w;
+        probeAreaStripCanvas.height = h;
+        // 缩放上下文，使绘制坐标仍以 CSS 像素为单位
+        probeAreaStripCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawProbeAreaStrip();
+    }
+}
+
 /**
  * 主运动学更新函数
  * 每次滑块变化时调用，执行以下步骤：
@@ -842,6 +1090,9 @@ async function updateKinematics() {
     // 越界检查：CCF 矩阵维度为 1320×800×1140
     if (vAP < 0 || vAP > 1319 || vDV < 0 || vDV > 799 || vML < 0 || vML > 1139) {
         abortActiveRequests();
+        probeAreaSegments = { segments: [], insertion_depth: 0 };
+        update3DProbeShaftColors();
+        drawProbeAreaStrip();
         regionAcronym3dEl.innerText = "❌ 探针位于脑外";
         regionAcronym3dEl.style.color = "#f44336";
         regionFullName3dEl.innerText = "";
@@ -849,6 +1100,9 @@ async function updateKinematics() {
         ctx2d.clearRect(0, 0, canvas2d.width, canvas2d.height);
         return;
     }
+
+    // ---- Step 6.5: 并行请求探针脑区条带数据（非阻塞）----
+    fetchProbeAreas(ap, ml, dv, pitch, rot, bl);
 
     // ---- Step 7: 请求切片数据 ----
     const sliceReady = await loadSliceData(ap, ml, dv, bl);
@@ -1093,5 +1347,6 @@ function draw2DCanvas(W, H, crossX, crossY) {
 
 window.addEventListener('resize', () => {
     resizeThreeView();
+    if (currentMainView === '3d') updateProbeAreaStripSize();
     if (currentMainView === '2d') draw2DFromCurrentCoords();
 });
