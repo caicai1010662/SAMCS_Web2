@@ -126,4 +126,8 @@ export function refreshSlice3D(ap, ml, dv, bl, currentPlane, hasSliceData, baseI
         offscreen3dCtx.putImageData(baseImageData, 0, 0);
         slice3dTexture.needsUpdate = true;
     }
+
+    // 纹理就绪，仅在 3D 面板激活时显示
+    const threePane = document.getElementById('threePane');
+    slice3dMesh.visible = threePane && threePane.classList.contains('active');
 }
