@@ -1,8 +1,8 @@
 /* ==========================================================================
    probe-strip.css — 探针脑区条带面板
 
-   本文件定义浮动在 3D 视图右上角的探针脑区分段着色条带：
-     - 固定位置于视口右上，随窗口大小自适应
+   本文件定义浮动在 3D 视图左侧的探针脑区分段着色条带：
+     - 固定位置于视口左侧，随窗口大小自适应
      - 仅 3D 视图模式可见 (#workspace.view-3d)
      - pointer-events: none 确保不阻挡鼠标操作
      - 半透明白底 + 轻微阴影，不抢夺 3D 场景注意力
@@ -15,8 +15,8 @@
 
 #probeAreaStrip {
     position: absolute;
-    top: 48px;                     /* 留出 topBar 空间 */
-    right: 24px;                   /* 距右边缘 */
+    top: 48px;
+    left: 24px;                   /* 模型左侧 */
     width: 120px;
     height: min(58vh, 520px);      /* 高度自适应，但有上下限 */
     min-height: 320px;
@@ -42,7 +42,7 @@
 @media (max-width: 1100px) {
     #probeAreaStrip {
         top: 46px;
-        right: 12px;
+        left: 12px;
         width: 104px;
         min-height: 260px;
         height: min(48vh, 420px);
