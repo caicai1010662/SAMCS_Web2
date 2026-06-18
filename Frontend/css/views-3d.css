@@ -33,12 +33,12 @@
     z-index: 10;
     display: flex;
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;          /* 6 参数始终一行 */
     justify-content: center;
-    gap: 4px 12px;
+    gap: 6px;
     /* 半透明白底，确保在深色脑模型上可读 */
     background: rgba(255, 255, 255, 0.92);
-    padding: 6px 14px;
+    padding: 6px 10px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--border-main);
     width: auto;
@@ -49,12 +49,12 @@
 #stereotaxicCtrls .ctrl-row {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 2px;
     min-height: 22px;
 }
 
 #stereotaxicCtrls label {
-    font-size: 11px;
+    font-size: 10px;
     font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
     color: var(--text-main);
     min-width: auto;
@@ -64,19 +64,19 @@
 }
 
 #stereotaxicCtrls .val {
-    font-size: 10px;
+    font-size: 9px;
     font-family: "Consolas", monospace;
     color: var(--accent-blue);
-    min-width: 36px;
+    min-width: 30px;
     text-align: right;
 }
 
 #stereotaxicCtrls input[type="range"] {
-    width: 100px;
-    min-width: 60px;
+    width: 66px;
+    min-width: 40px;
 }
 
-/* ── 窄屏适配 (≤1100px)：缩小间距和滑块宽度 ── */
+/* ── 窄屏适配 (≤1100px)：进一步缩小 ── */
 @media (max-width: 1100px) {
     #stereotaxicCtrls {
         bottom: 8px;
@@ -84,11 +84,11 @@
         transform: translateX(-50%);
         width: auto;
         max-width: calc(100% - 16px);
-        gap: 2px 8px;
-        padding: 4px 10px;
+        gap: 3px;
+        padding: 4px 8px;
     }
     #stereotaxicCtrls input[type="range"] {
-        width: 70px;
+        width: 48px;
     }
 }
 
