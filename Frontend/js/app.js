@@ -335,9 +335,9 @@ document.getElementById('btnOverlay').addEventListener('click', function () {
     triggerDraw2D();
 });
 
-// ── 3D 切片平面选择（右下角按钮，toggle 行为）──
-document.getElementById('slice3dPlaneBtns').addEventListener('click', (e) => {
-    if (e.target.tagName !== 'BUTTON') return;
+// ── 3D 切片平面选择（右下角 overlayToggles 内，toggle 行为）──
+document.getElementById('overlayToggles').addEventListener('click', (e) => {
+    if (e.target.tagName !== 'BUTTON' || !e.target.dataset.plane3d) return;
     const plane = e.target.dataset.plane3d;  // 'coronal'|'sagittal'|'horizontal'
 
     // 同一平面再次点击 → 关闭 3D 切片平面
@@ -349,7 +349,7 @@ document.getElementById('slice3dPlaneBtns').addEventListener('click', (e) => {
     }
 
     // 切换平面：更新按钮状态
-    document.querySelectorAll('#slice3dPlaneBtns button')
+    document.querySelectorAll('#overlayToggles button[data-plane3d]')
         .forEach(b => b.classList.toggle('active', b.dataset.plane3d === plane));
     setSlice3dPlane(plane);
 

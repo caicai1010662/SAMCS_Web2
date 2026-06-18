@@ -98,48 +98,6 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   3D 切面选择按钮 — 右下角，与图层按钮同排
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-#slice3dPlaneBtns {
-    position: absolute;
-    bottom: 16px;
-    right: 16px;
-    z-index: 20;
-    display: flex;
-    flex-direction: row;
-    gap: 4px;
-    margin-bottom: 36px;  /* 叠在 overlayToggles 上方 */
-}
-
-#slice3dPlaneBtns button {
-    padding: 3px 10px;
-    font-size: 10px;
-    white-space: nowrap;
-    background: rgba(255, 255, 255, 0.82);
-    border: 1px solid var(--border-light);
-    border-radius: var(--radius-sm);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-    cursor: pointer;
-    transition: all var(--transition-fast);
-    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
-    color: var(--text-muted);
-}
-
-#slice3dPlaneBtns button:hover {
-    background: var(--bg-hover);
-    color: var(--text-main);
-    border-color: var(--border-light);
-}
-
-#slice3dPlaneBtns button.active {
-    background: var(--accent-blue);
-    color: #fff;
-    border-color: var(--accent-blue);
-    font-weight: 600;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
    脑区信息显示 — 3D 模型上方居中，格式 "简称 - 全称"
    ═══════════════════════════════════════════════════════════════════════════ */
 
