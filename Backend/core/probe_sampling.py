@@ -1,4 +1,13 @@
-"""Probe trajectory sampling against the annotation volume."""
+"""
+探针轨迹脑区采样算法。
+
+沿虚拟电极植入方向，以固定步长在标注矩阵中采样，
+将连续相同脑区的采样点合并为分段 (segment)。
+
+采样参数：
+    PROBE_MAX_DEPTH_MM = 1.0   沿探针方向的采样总深度 (mm)
+    PROBE_STEP_MM      = 0.01  相邻采样点的间距 (mm)，即 101 个点覆盖 1.0 mm
+"""
 
 import math
 
@@ -6,24 +15,54 @@ import numpy as np
 
 from core.coord import AP_SIZE, DV_SIZE, ML_SIZE, bregma_to_ccf
 
-PROBE_MAX_DEPTH_MM = 1.0
-PROBE_STEP_MM = 0.01
+# 采样总深度：从针尖起沿进针方向的最大采样距离
+PROBE_MAX_DEPTH_MM = 1.0  # mm
+
+# 采样步长：相邻采样点的间距，决定脑区分段的空间分辨率
+PROBE_STEP_MM = 0.01      # mm（每段最深 101 个采样点）
 
 
 def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
                        pitch: float = 0, rot: float = 0, bl: float = 4.1):
     """
-    Sample brain regions along the probe trajectory.
+    沿探针轨迹采样脑区标签，返回按脑区 ID 分段压缩的结果。
 
-    Args:
-        annotation_volume: Allen CCF annotation volume indexed as [AP, DV, ML].
-        ap, ml, dv: Probe tip Bregma coordinates in mm.
-        pitch, rot: Probe angles in degrees.
-        bl: Bregma-lambda distance in mm.
+    算法流程：
+        1. 根据 pitch（俯仰角）和 rot（旋转角）计算探针方向向量
+        2. 在 0 ~ PROBE_MAX_DEPTH_MM 上以 PROBE_STEP_MM 为步长生成采样点
+        3. 将所有采样点从 Bregma 坐标反变换为 CCF 体素坐标
+        4. 按 CCF 坐标从标注矩阵中取出脑区 ID
+        5. 过滤掉脑外点（ID ≤ 1），保留在脑组织内的采样点
+        6. 将连续的相同脑区 ID 合并为单个分段
 
-    Returns:
-        {"segments": [...], "insertion_depth": float}
+    方向向量定义（AP/DV/ML 右手系）：
+        - pitch = 0°  → 探针沿 DV 轴垂直向下（标准垂直植入）
+        - pitch = 90° → 探针沿 ML 轴水平插入
+        - rot   = 0°  → 无旋转偏移
+        - rot   = 90° → 探针尖端向 AP 方向旋转
+
+    参数:
+        annotation_volume: 标注矩阵 mmap, shape=(AP_SIZE, DV_SIZE, ML_SIZE)
+        ap: 针尖 Bregma AP 坐标 (mm)
+        ml: 针尖 Bregma ML 坐标 (mm)
+        dv: 针尖 Bregma DV 坐标 (mm)
+        pitch: 进针俯仰角 (度)，0°=垂直向下
+        rot: 进针旋转角 (度)，0°=无偏转
+        bl: 个体 B-L 距离 (mm)
+
+    返回:
+        dict:
+            segments: list[dict]  — 脑区分段列表，每个元素为：
+                {
+                    "depth_start": float,  # 该分段起始深度 (mm)，从入脑点起算
+                    "depth_end":   float,  # 该分段终止深度 (mm)
+                    "region_id":   int,    # 脑区 ID
+                }
+            insertion_depth: float  — 从针尖到首次进入脑组织的深度 (mm)
     """
+    # ── 方向向量计算 ──
+    # pitch: 0°=垂直向下 (沿 DV 轴)；转换为与 DV 轴的夹角
+    # rot:   绕 DV 轴的旋转角
     pitch_rad = math.radians(90 - pitch)
     rot_rad = math.radians(-rot)
 
@@ -31,14 +70,17 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
     dy_dv = math.cos(pitch_rad) * math.cos(rot_rad)
     dz_ml = math.sin(pitch_rad) * math.cos(rot_rad)
 
+    # ── 沿探针方向生成采样点 ──
     depths = np.arange(0, PROBE_MAX_DEPTH_MM + PROBE_STEP_MM, PROBE_STEP_MM)
 
     samples_ap = ap + dx_ap * depths
     samples_dv = dv + dy_dv * depths
     samples_ml = ml + dz_ml * depths
 
+    # ── Bregma → CCF 坐标反算 ──
     ccf_ap, ccf_dv, ccf_ml = bregma_to_ccf(samples_ap, samples_dv, samples_ml, bl)
 
+    # ── 过滤越界采样点 ──
     valid = (
         (ccf_ap >= 0) & (ccf_ap < AP_SIZE) &
         (ccf_dv >= 0) & (ccf_dv < DV_SIZE) &
@@ -52,8 +94,10 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
     ccf_ml = ccf_ml[valid]
     depths_valid = depths[valid]
 
+    # ── 从标注矩阵提取脑区 ID ──
     region_ids = annotation_volume[ccf_ap, ccf_dv, ccf_ml].astype(int)
 
+    # ── 过滤脑外组织（ID ≤ 1 为非脑组织 / 背景）──
     in_brain = region_ids > 1
     if not in_brain.any():
         return {"segments": [], "insertion_depth": 0}
@@ -62,6 +106,7 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
     brain_regions = region_ids[in_brain]
     insertion_depth = float(brain_depths[0])
 
+    # ── 游程压缩：将连续相同脑区合并为分段 ──
     segments = []
     curr_id = brain_regions[0]
     curr_start = 0.0
@@ -82,6 +127,7 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
             curr_start = d
             curr_end = d
 
+    # 最后一个分段
     segments.append({
         "depth_start": curr_start,
         "depth_end": round(float(brain_depths[-1] - insertion_depth), 3),

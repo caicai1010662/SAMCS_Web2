@@ -1,13 +1,20 @@
 # =============================================================================
 # routes/regions.py — 脑区查询 API 路由
 #
-# 提供两组接口:
-#   GET /get_voxel       — 单点脑区查询
-#   GET /get_probe_areas — 探针轨迹脑区采样
+# 本模块提供两组脑区查询 HTTP 端点：
 #
-# 采样参数:
-#   max_depth = 1.0 mm  — 沿探针方向的采样总深度
-#   step_mm   = 0.01 mm — 采样步长 (每步一个采样点)
+#   GET /get_voxel       — 单点查询：输入 CCF 体素坐标，返回该点脑区 ID
+#   GET /get_probe_areas — 探针轨迹采样：输入针尖 Bregma 坐标 + 角度，
+#                          沿虚拟电极方向采样，返回压缩后的脑区分段列表
+#
+# 关键采样参数（定义在 core/probe_sampling.py）：
+#   PROBE_MAX_DEPTH_MM = 1.0  探针方向最大采样深度
+#   PROBE_STEP_MM      = 0.01 采样步长
+#
+# 架构说明：
+#   - 采用与 slices.py 一致的闭包注入模式，避免模块级全局变量
+#   - 校验委托给 core.coord.validate_voxel_coords()
+#   - 脑区标签含义见 Data/structure_tree_safe_2017.csv
 # =============================================================================
 
 from fastapi import APIRouter, HTTPException
@@ -17,20 +24,38 @@ from core.probe_sampling import sample_probe_areas
 router = APIRouter()
 
 
+# ═══════════════════════════════════════════════════════════════════════════
+# 路由注册入口（闭包注入模式）
+# ═══════════════════════════════════════════════════════════════════════════
+
 def register_region_routes(app, annotation_mmap):
     """
-    将脑区查询路由注册到 FastAPI app。
+    将脑区查询端点注册到 FastAPI 应用。
 
-    使用闭包模式注入 annotation_mmap —— 避免模块级全局变量，
-    同时保持路由函数可访问 mmap 对象。这是 FastAPI 中处理大体积
-    只读数据的推荐模式。
+    参数:
+        app: FastAPI 应用实例
+        annotation_mmap: 标注矩阵 mmap 数组
+
+    注册后可用端点:
+        GET /get_voxel
+        GET /get_probe_areas
     """
 
     @router.get("/get_voxel")
     def get_voxel(x: int, y: int, z: int):
         """
-        单点查询：根据 CCF 坐标 (x, y, z) 返回该体素所属的脑区 ID。
-        x=AP(前后), y=DV(深度), z=ML(左右)
+        单点脑区查询。
+
+        根据 CCF 体素坐标 (x, y, z) 返回该体素在 Allen CCF v3
+        标注矩阵中的脑区 ID。O(1) 的 mmap 索引操作。
+
+        查询参数:
+            x: CCF AP 索引 (0~1319)，前后轴
+            y: CCF DV 索引 (0~799)，背腹轴
+            z: CCF ML 索引 (0~1139)，内外轴
+
+        返回:
+            {"status": "success", "region_id": int}
         """
         try:
             validate_voxel_coords(x, y, z)
@@ -43,15 +68,31 @@ def register_region_routes(app, annotation_mmap):
     def get_probe_areas(ap: float, ml: float, dv: float,
                         pitch: float = 0, rot: float = 0, bl: float = 4.1):
         """
-        沿探针轨迹采样脑区段，返回分段列表。
+        探针轨迹脑区采样。
 
-        参数:
-            ap, ml, dv — 针尖 Bregma 坐标 (mm)
-            pitch, rot — 进针角度 (度): 0°=垂直进针, 90°=水平
-            bl — B-L 距离 (mm)
+        沿虚拟电极植入方向生成 101 个等距采样点，在标注矩阵中
+        查询每个点的脑区 ID，然后将连续相同脑区合并为分段。
+
+        查询参数:
+            ap:    针尖 Bregma AP 坐标 (mm)
+            ml:    针尖 Bregma ML 坐标 (mm)
+            dv:    针尖 Bregma DV 坐标 (mm)
+            pitch: 进针俯仰角 (度), 0°=垂直向下, 90°=水平
+            rot:   进针旋转角 (度), 0°=无偏转
+            bl:    B-L 距离 (mm)
 
         返回:
-            {segments: [{depth_start, depth_end, region_id}], insertion_depth}
+            {
+                "segments": [
+                    {
+                        "depth_start": 0.0,       # 分段起始深度 (mm)
+                        "depth_end":   0.15,      # 分段终止深度 (mm)
+                        "region_id":   315,       # 脑区 ID
+                    },
+                    ...
+                ],
+                "insertion_depth": 0.05           # 针尖到脑表面的深度 (mm)
+            }
         """
         return sample_probe_areas(annotation_mmap, ap, ml, dv, pitch, rot, bl)
 

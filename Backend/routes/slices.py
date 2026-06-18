@@ -1,11 +1,24 @@
 # =============================================================================
 # routes/slices.py — 切片 API 路由
 #
-# 提供四组切面接口:
-#   GET /get_bregma_slice            — Bregma 对齐灰度切片 (uint16)
-#   GET /get_bregma_annotation_slice — Bregma 对齐标注切片 (int32/16/8)
-#   GET /get_slice                   — 原始 CCF 灰度切片
-#   GET /get_annotation_slice        — 原始 CCF 标注切片
+# 本模块提供四组切面 HTTP 端点，均返回原始二进制体素数据
+# (application/octet-stream)，由前端 Canvas 2D / Three.js 纹理
+# 自行解析渲染。
+#
+#   Bregma 对齐切片（坐标系用户友好）：
+#     GET /get_bregma_slice            灰度切片 (Nissl 模板 uint16)
+#     GET /get_bregma_annotation_slice 标注切片 (脑区标签 int16)
+#
+#   CCF 原始切片（坐标系与 .npy 文件一致，性能最优）：
+#     GET /get_slice                   灰度切片
+#     GET /get_annotation_slice        标注切片
+#
+# 架构说明：
+#   - 使用闭包注入模式：register_slice_routes(app, mmap, mmap)
+#     将两份 mmap 对象注入路由函数闭包，避免模块级全局变量。
+#     这使路由函数保持纯函数特征，便于测试。
+#   - 校验逻辑与领域逻辑分离：_validate_* 在本模块做参数校验，
+#     坐标计算委托给 core.coord。
 # =============================================================================
 
 from fastapi import APIRouter, HTTPException
@@ -18,8 +31,17 @@ from core.coord import (
 router = APIRouter()
 
 
+# ═══════════════════════════════════════════════════════════════════════════
+# 参数校验辅助函数
+# ═══════════════════════════════════════════════════════════════════════════
+
 def _validate_slice_request(plane: str, ap: int, ml: int, dv: int):
-    """校验原始 CCF 切片请求参数。越界→HTTP 400。"""
+    """
+    校验原始 CCF 切片请求参数。
+
+    异常:
+        HTTPException(400): 切面类型非法 或 体素坐标越界
+    """
     if plane not in VALID_PLANES:
         raise HTTPException(status_code=400, detail="非法切面类型")
     try:
@@ -29,29 +51,59 @@ def _validate_slice_request(plane: str, ap: int, ml: int, dv: int):
 
 
 def _validate_bregma_slice_request(plane: str, bl: float):
-    """校验 Bregma 对齐切片请求参数。BL距离须在 C57BL/6J 合理范围。"""
+    """
+    校验 Bregma 对齐切片请求参数。
+
+    B-L 距离合法范围 [3.0, 5.5] mm 覆盖了绝大多数小鼠品系的
+    实测值（C57BL/6J 标准值 4.1 mm），超出此范围视为输入错误。
+
+    异常:
+        HTTPException(400): 切面类型非法 或 B-L 距离超出合理范围
+    """
     if plane not in VALID_PLANES:
         raise HTTPException(status_code=400, detail="非法切面类型")
     if not (3.0 <= bl <= 5.5):
         raise HTTPException(status_code=400, detail="B-L 距离超出合理范围")
 
 
-# ═══════════════════════════════════════════════════════════
-# Bregma 对齐切片 (灰度 + 标注)
-# ═══════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════════════════
+# 路由注册入口（闭包注入模式）
+# ═══════════════════════════════════════════════════════════════════════════
 
 def register_slice_routes(app, template_mmap, annotation_mmap):
     """
-    将切片路由注册到 FastAPI app。
+    将切片端点注册到 FastAPI 应用。
 
-    使用闭包模式将 mmap volume 对象注入路由，
-    避免全局变量依赖，保持模块独立可测。
+    参数:
+        app: FastAPI 应用实例
+        template_mmap: Nissl 模板 mmap 数组
+        annotation_mmap: 标注矩阵 mmap 数组
+
+    注册后可用端点:
+        GET /get_bregma_slice
+        GET /get_bregma_annotation_slice
+        GET /get_slice
+        GET /get_annotation_slice
     """
+
+    # ── Bregma 对齐切片 ──
 
     @router.get("/get_bregma_slice")
     def get_bregma_slice(plane: str = "coronal", ap: float = 0, ml: float = 0,
                          dv: float = 0, bl: float = 4.1):
-        """Bregma 对齐灰度切片 (Nissl 模板)"""
+        """
+        Bregma 对齐灰度切片。
+
+        在 Bregma 坐标系中定位切面位置，经坐标反变换后从 Nissl
+        模板中采样。返回的 uint16 原始数据由前端渲染为灰度图。
+
+        查询参数:
+            plane: 切面类型 (coronal / sagittal / horizontal)
+            ap:    Bregma AP 坐标 (mm)，coronal 时为此值固定
+            ml:    Bregma ML 坐标 (mm)，sagittal 时为此值固定
+            dv:    Bregma DV 坐标 (mm)，horizontal 时为此值固定
+            bl:    B-L 距离 (mm)，默认 4.1
+        """
         _validate_bregma_slice_request(plane, bl)
         slice_2d = get_bregma_aligned_slice(template_mmap, plane, ap, ml, dv, bl)
         return Response(content=slice_2d.tobytes(), media_type="application/octet-stream")
@@ -59,18 +111,35 @@ def register_slice_routes(app, template_mmap, annotation_mmap):
     @router.get("/get_bregma_annotation_slice")
     def get_bregma_annotation_slice(plane: str = "coronal", ap: float = 0, ml: float = 0,
                                     dv: float = 0, bl: float = 4.1):
-        """Bregma 对齐标注切片 (脑区标签)"""
+        """
+        Bregma 对齐标注切片。
+
+        与灰度切片的空间定位完全一致，但从标注矩阵中采样，
+        返回的 int16 值直接对应 Allen CCF v3 脑区 ID。
+
+        查询参数: 同 get_bregma_slice
+        """
         _validate_bregma_slice_request(plane, bl)
         anno_slice = get_bregma_aligned_slice(annotation_mmap, plane, ap, ml, dv, bl)
         return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
 
-    # ═══════════════════════════════════════════════════════════
-    # 原始 CCF 切片 (灰度 + 标注)
-    # ═══════════════════════════════════════════════════════════
+    # ── 原始 CCF 切片（直接从 mmap 切片，不经过坐标变换）──
 
     @router.get("/get_slice")
     def get_slice(plane: str = "coronal", ap: int = 0, ml: int = 0, dv: int = 0):
-        """原始 CCF 灰度切面 (Nissl 模板)"""
+        """
+        原始 CCF 灰度切片。
+
+        直接从 Nissl 模板矩阵沿指定轴切取一层，不做任何坐标变换。
+        性能最优（仅一次 mmap 切片操作），适用于需要体素精度
+        的场景。
+
+        查询参数:
+            plane: 切面类型
+            ap:    CCF AP 体素索引 (0~1319)，coronal 时为切面位置
+            ml:    CCF ML 体素索引 (0~1139)，sagittal 时为切面位置
+            dv:    CCF DV 体素索引 (0~799)，horizontal 时为切面位置
+        """
         _validate_slice_request(plane, ap, ml, dv)
         if plane == "coronal":
             slice_2d = template_mmap[ap, :, :]
@@ -82,7 +151,14 @@ def register_slice_routes(app, template_mmap, annotation_mmap):
 
     @router.get("/get_annotation_slice")
     def get_annotation_slice(plane: str = "coronal", ap: int = 0, ml: int = 0, dv: int = 0):
-        """原始 CCF 标注切面 (脑区标签)"""
+        """
+        原始 CCF 标注切片。
+
+        直接从标注矩阵沿指定轴切取一层，不做坐标变换。
+        返回的 int16 值直接对应脑区 ID。
+
+        查询参数: 同 get_slice
+        """
         _validate_slice_request(plane, ap, ml, dv)
         if plane == "coronal":
             anno_slice = annotation_mmap[ap, :, :]

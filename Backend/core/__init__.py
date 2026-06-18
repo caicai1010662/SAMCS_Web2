@@ -1,7 +1,14 @@
-"""后端核心模块 — 配置、坐标变换、体数据加载、探针采样。
+"""
+后端核心模块包 — 配置、坐标变换、体数据加载、探针采样。
 
-本包不依赖任何 HTTP 框架，可独立导入和测试。
-路由处理逻辑在 Backend/routes/ 中。
+本包不依赖任何 HTTP 框架（FastAPI 等），可脱离 Web 上下文
+独立导入和单元测试。HTTP 路由处理逻辑位于 Backend/routes/ 中。
+
+子模块：
+    config.py         — 路径与运行参数
+    coord.py          — Bregma ↔ CCF 坐标变换、切片网格、采样
+    volumes.py        — numpy mmap 体数据加载
+    probe_sampling.py — 探针轨迹脑区采样
 """
 
 from core.config import (
@@ -35,27 +42,32 @@ from core.probe_sampling import (
 from core.volumes import load_atlas_volumes
 
 __all__ = [
+    # config
     "ANNOTATION_PATH",
-    "AP_SIZE",
     "BASE_DIR",
-    "BREGMA_CCF",
     "DATA_DIR",
-    "DV_SIZE",
     "FRONTEND_DIR",
     "HOST",
-    "ML_SIZE",
     "PORT",
-    "PROBE_MAX_DEPTH_MM",
-    "PROBE_STEP_MM",
+    "TEMPLATE_PATH",
+    # coord — 常量
+    "AP_SIZE",
+    "BREGMA_CCF",
+    "DV_SIZE",
+    "ML_SIZE",
     "ROTATION_DEG",
     "SCALE_MM",
     "STD_BL_DIST",
-    "TEMPLATE_PATH",
     "VALID_PLANES",
+    # coord — 函数
     "bregma_to_ccf",
     "ccf_to_bregma",
     "get_bregma_aligned_slice",
-    "load_atlas_volumes",
-    "sample_probe_areas",
     "validate_voxel_coords",
+    # probe_sampling
+    "PROBE_MAX_DEPTH_MM",
+    "PROBE_STEP_MM",
+    "sample_probe_areas",
+    # volumes
+    "load_atlas_volumes",
 ]
