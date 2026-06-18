@@ -292,8 +292,11 @@ function switchToSlice(plane) {
     workspaceEl.classList.remove('view-3d');
     workspaceEl.classList.add('view-2d');
 
-    // 隐藏 3D 切片平面
+    // 隐藏 3D 切片平面 + 清除切面按钮状态
     if (slice3dMesh) slice3dMesh.visible = false;
+    setSlice3dPlane(null);
+    document.querySelectorAll('#overlayToggles button[data-plane3d]')
+        .forEach(b => b.classList.remove('active'));
 
     resetSliceCoord();
     updateKinematics();
@@ -343,10 +346,12 @@ btnOverlay.addEventListener('click', function () {
     triggerDraw2D();
 });
 
-// ── 3D 切片平面选择（右下角 overlayToggles 内，toggle 行为）──
+// ── 3D 切片平面选择（仅 3D 模式下可用，2D 模式时忽略）──
 document.getElementById('overlayToggles').addEventListener('click', (e) => {
     if (e.target.tagName !== 'BUTTON' || !e.target.dataset.plane3d) return;
-    const plane = e.target.dataset.plane3d;  // 'coronal'|'sagittal'|'horizontal'
+    // 2D 切片大图激活时，不允许操作 3D 切面按钮
+    if (slicePane.classList.contains('active')) return;
+    const plane = e.target.dataset.plane3d;
 
     // 同一平面再次点击 → 关闭 3D 切片平面
     if (slice3dPlane === plane) {
