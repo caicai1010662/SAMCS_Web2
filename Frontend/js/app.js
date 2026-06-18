@@ -322,16 +322,24 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
     });
 });
 
-// ── 图层开关（右下角按钮 toggle）──
-document.getElementById('btnTemplate').addEventListener('click', function () {
-    this.classList.toggle('active');
-    setShowTemplate(this.classList.contains('active'));
+// ── 图层开关（右下角按钮，灰度模板与脑区标注互斥）──
+const btnTemplate = document.getElementById('btnTemplate');
+const btnOverlay = document.getElementById('btnOverlay');
+
+btnTemplate.addEventListener('click', function () {
+    // 互斥：激活自己，关闭对方
+    this.classList.add('active');
+    btnOverlay.classList.remove('active');
+    setShowTemplate(true);
+    setShowOverlay(false);
     triggerDraw2D();
 });
 
-document.getElementById('btnOverlay').addEventListener('click', function () {
-    this.classList.toggle('active');
-    setShowOverlay(this.classList.contains('active'));
+btnOverlay.addEventListener('click', function () {
+    this.classList.add('active');
+    btnTemplate.classList.remove('active');
+    setShowTemplate(false);
+    setShowOverlay(true);
     triggerDraw2D();
 });
 
