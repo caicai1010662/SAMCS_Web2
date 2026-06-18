@@ -7,6 +7,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
+import { scene } from './three-scene.js';
 
 // ══════════════════════════════════════════════════════════
 // 参数
@@ -14,7 +15,7 @@ import * as THREE from 'three';
 
 const shaftLength = 2.0;      // 🔧可调: 探针轴长 (mm)
 const shaftRadius = 0.03;     // 🔧可调: 探针轴半径 (mm)
-export const SHAFT_SEG_RADIUS = 0.035;  // 🔧可调: 分段着色圆柱半径
+export const SHAFT_SEG_RADIUS = 0.035;
 const PROBE_RENDER_ORDER = 100;
 
 // ══════════════════════════════════════════════════════════
@@ -52,7 +53,7 @@ const guideGeom = new THREE.BufferGeometry().setFromPoints([
     new THREE.Vector3(0, 0, 0),
 ]);
 const guideMat = new THREE.LineDashedMaterial({
-    color: 0xff3333,        // 🔧可调: 引导线颜色
+    color: 0xff3333,
     dashSize: 0.15,
     gapSize: 0.08,
     transparent: true,
@@ -63,6 +64,7 @@ const guideMat = new THREE.LineDashedMaterial({
 const guideLine = new THREE.Line(guideGeom, guideMat);
 guideLine.computeLineDistances();
 probeGroup.add(guideLine);
+scene.add(probeGroup);
 
 probeGroup.renderOrder = PROBE_RENDER_ORDER;
 probeGroup.traverse(child => {

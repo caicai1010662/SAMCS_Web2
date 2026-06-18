@@ -11,6 +11,7 @@
 
 import { getSliceGeometry } from './coords.js';
 import { getLruCache, setLruCache, SLICE_CACHE_LIMIT } from './cache.js';
+import { buildBoundaryMask8, drawDilatedBoundary } from './slice-boundary.js';
 
 // ══════════════════════════════════════════════════════════
 // 状态
@@ -84,77 +85,6 @@ export function draw2DFromCurrentCoords(lastVoxelAP, lastVoxelML, lastVoxelDV,
 // ══════════════════════════════════════════════════════════
 // 2D Canvas 渲染
 // ══════════════════════════════════════════════════════════
-
-/**
- * 混合单个像素: dst = dst*(1-α) + src*α
- */
-function blendPixel(imgData, pixelIndex, rgb, alpha) {
-    const idx = pixelIndex * 4;
-    const inv = 1 - alpha;
-    imgData.data[idx]     = imgData.data[idx]     * inv + rgb[0] * alpha;
-    imgData.data[idx + 1] = imgData.data[idx + 1] * inv + rgb[1] * alpha;
-    imgData.data[idx + 2] = imgData.data[idx + 2] * inv + rgb[2] * alpha;
-}
-
-/**
- * 八邻域边界检测: 标记与相邻像素脑区不同的像素。
- */
-function buildBoundaryMask8(annotationData, W, H) {
-    const total = annotationData.length;
-    const boundaryMask = new Uint8Array(total);
-
-    for (let i = 0; i < total; i++) {
-        const ri = annotationData[i];
-        if (ri <= 1) continue;
-
-        const x = i % W;
-        const y = (i / W) | 0;
-        let isBoundary = false;
-
-        for (let dy = -1; dy <= 1 && !isBoundary; dy++) {
-            const ny = y + dy;
-            if (ny < 0 || ny >= H) continue;
-            for (let dx = -1; dx <= 1; dx++) {
-                if (dx === 0 && dy === 0) continue;
-                const nx = x + dx;
-                if (nx < 0 || nx >= W) continue;
-                if (annotationData[ny * W + nx] !== ri) {
-                    isBoundary = true;
-                    break;
-                }
-            }
-        }
-
-        if (isBoundary) boundaryMask[i] = 1;
-    }
-
-    return boundaryMask;
-}
-
-/**
- * 膨胀边界: 将边界像素按圆形核扩展 radius 像素。
- */
-function drawDilatedBoundary(imgData, boundaryMask, W, H, radius, rgb, alpha) {
-    const radiusSq = radius * radius;
-    const total = boundaryMask.length;
-
-    for (let i = 0; i < total; i++) {
-        if (!boundaryMask[i]) continue;
-
-        const x = i % W;
-        const y = (i / W) | 0;
-        for (let dy = -radius; dy <= radius; dy++) {
-            const ny = y + dy;
-            if (ny < 0 || ny >= H) continue;
-            for (let dx = -radius; dx <= radius; dx++) {
-                if (dx * dx + dy * dy > radiusSq) continue;
-                const nx = x + dx;
-                if (nx < 0 || nx >= W) continue;
-                blendPixel(imgData, ny * W + nx, rgb, alpha);
-            }
-        }
-    }
-}
 
 /**
  * 主渲染函数: 将当前切片数据绘制到 2D Canvas。

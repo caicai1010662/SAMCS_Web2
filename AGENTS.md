@@ -9,6 +9,8 @@
 - 前端入口：`Frontend/index.html`
 - 前端核心逻辑：`Frontend/js/app.js`
 - 前端缓存工具：`Frontend/js/cache.js`
+- 探针脑区条带绘制：`Frontend/js/probe-area-strip.js`
+- 2D 边界绘制工具：`Frontend/js/slice-boundary.js`
 - 前端样式：`Frontend/css/styles.css`
 - 后端入口：`Backend/main.py`
 - 3D 模型生成脚本：`Backend/make_3d_model.py`
@@ -53,6 +55,8 @@
 - `app.js` 暂时不一次性大拆，优先拆低耦合模块。
 - 已拆出：
   - `Frontend/js/cache.js`：缓存容量常量、`setLruCache()`、`getLruCache()`。
+  - `Frontend/js/slice-boundary.js`：2D 脑区边界检测、像素混合、膨胀描边。
+  - `Frontend/js/probe-area-strip.js`：探针脑区条带 Canvas 绘制和响应式缩放。
 - 推荐第一批拆分候选：
   - `probe-areas.js`：探针脑区请求、缓存、条带绘制。
   - `kinematics.js`：坐标变换和 `updateKinematics()` 相关计算。
