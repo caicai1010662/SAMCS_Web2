@@ -60,6 +60,8 @@ def ccf_to_bregma(verts):
 # 精度档位定义（仅 50μm - 100μm）
 # =====================================================================
 RESOLUTIONS = [
+    (3,  "30um"),
+    (4,  "40um"),
     (5,  "50um"),
     (6,  "60um"),
     (7,  "70um"),
@@ -97,6 +99,9 @@ total_start = time.time()
 
 for step, label in RESOLUTIONS:
     obj_path = os.path.join(DATA_DIR, f"brain_{label}.obj")
+    if os.path.exists(obj_path):
+        print(f">>> [{label}] already exists, skipping")
+        continue
     t0 = time.time()
 
     print(f"\n{'─' * 40}")
