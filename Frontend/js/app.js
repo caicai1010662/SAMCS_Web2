@@ -405,5 +405,5 @@ document.getElementById('stereoToggle').addEventListener('click', () => {
 // ═══════════════════════════════════════════════════════════════════════════
 
 autoLoadDictionary();
-loadBrainModel('50um');   // 🔧可调: 初始脑模型精度
+loadBrainModel('10um');   // 🔧可调: 初始脑模型精度
 animate();
