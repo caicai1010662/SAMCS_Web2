@@ -110,7 +110,7 @@ export function createCachedFetcher(config) {
     let controller = null;
     let requestId = 0;
 
-    async function fetch(cacheKey) {
+    async function cachedFetch(cacheKey) {
         // ── 缓存命中：直接回调，不发网络请求 ──
         const cached = getLruCache(cache, cacheKey);
         if (cached !== null) {
@@ -170,5 +170,5 @@ export function createCachedFetcher(config) {
         requestId++;
     }
 
-    return { fetch, abort };
+    return { fetch: cachedFetch, abort };
 }
