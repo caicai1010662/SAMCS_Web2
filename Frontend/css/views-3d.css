@@ -3,7 +3,7 @@
 
    本文件定义 Three.js 3D 视口及相关叠加控件：
      - 3D 渲染容器 (#threejs-container)
-     - 脑区信息显示 (#regionInfo3d) — 缩写 + 全称，显示在顶部工具栏
+     - 脑区信息显示 (#regionInfo3d) — 简称-全称，右上角
 
    注：探针立体定位参数（AP/ML/DV 等滑块）已移至右侧 #sidebar，
        其样式由 layout.css + controls.css 统一管理。
@@ -98,17 +98,16 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   脑区信息显示 — 3D 模型上方居中，格式 "简称 - 全称"
+   脑区信息显示 — 3D 模型右上角，格式 "简称 - 全称"
    ═══════════════════════════════════════════════════════════════════════════ */
 
 #regionInfo3d {
     position: absolute;
     top: 10px;
-    left: 50%;
-    transform: translateX(-50%);
+    right: 12px;
     z-index: 15;
     pointer-events: none;
-    text-align: center;
+    text-align: right;
     white-space: nowrap;
     /* 半透底确保在脑模型上可读 */
     background: rgba(255, 255, 255, 0.85);
