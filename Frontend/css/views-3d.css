@@ -34,7 +34,7 @@
     display: flex;
     flex-direction: row;
     flex-wrap: nowrap;          /* 6 参数始终一行 */
-    justify-content: space-between;  /* 贴两端，中间均匀 */
+    justify-content: space-evenly;   /* 左右均匀分布，所有间距相等 */
     gap: 12px;
     /* 半透明白底，确保在深色脑模型上可读 */
     background: rgba(255, 255, 255, 0.92);
@@ -49,8 +49,10 @@
 #stereotaxicCtrls .ctrl-row {
     display: flex;
     align-items: center;
-    gap: 2px;
+    justify-content: center;    /* 标签+数值+滑块在各自空间内居中 */
+    gap: 3px;
     min-height: 22px;
+    flex: 0 0 auto;             /* 内容决定宽度，space-evenly 负责间距 */
 }
 
 #stereotaxicCtrls label {
