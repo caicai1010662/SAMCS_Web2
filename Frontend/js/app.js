@@ -494,10 +494,18 @@ function refreshSlice3D(ap, ml, dv, bl) {
     }
     updateSlice3dMesh(ap, ml, dv, bl);
     if (currentBaseImageData) {
-        if (offscreen3d.width !== currentBaseImageData.width)
-            offscreen3d.width = currentBaseImageData.width;
-        if (offscreen3d.height !== currentBaseImageData.height)
-            offscreen3d.height = currentBaseImageData.height;
+        const w = currentBaseImageData.width, h = currentBaseImageData.height;
+        if (offscreen3d.width !== w || offscreen3d.height !== h) {
+            offscreen3d.width = w;
+            offscreen3d.height = h;
+            // Canvas 尺寸变了 → 重建纹理
+            slice3dTexture.dispose();
+            slice3dTexture = new THREE.CanvasTexture(offscreen3d);
+            slice3dTexture.flipY = false;
+            slice3dTexture.minFilter = THREE.LinearFilter;
+            slice3dTexture.magFilter = THREE.LinearFilter;
+            slice3dMesh.material.map = slice3dTexture;
+        }
         offscreen3dCtx.putImageData(currentBaseImageData, 0, 0);
         slice3dTexture.needsUpdate = true;
     }
@@ -1001,8 +1009,17 @@ function draw2DCanvas(W, H, crossX, crossY) {
 
         // 同步更新 3D 切片纹理（复用 2D 基底图）
         if (slice3dMesh && showSlice3D) {
-            if (offscreen3d.width !== W) offscreen3d.width = W;
-            if (offscreen3d.height !== H) offscreen3d.height = H;
+            if (offscreen3d.width !== W || offscreen3d.height !== H) {
+                offscreen3d.width = W;
+                offscreen3d.height = H;
+                // Canvas 尺寸变了 → 重建纹理
+                slice3dTexture.dispose();
+                slice3dTexture = new THREE.CanvasTexture(offscreen3d);
+                slice3dTexture.flipY = false;
+                slice3dTexture.minFilter = THREE.LinearFilter;
+                slice3dTexture.magFilter = THREE.LinearFilter;
+                slice3dMesh.material.map = slice3dTexture;
+            }
             offscreen3dCtx.putImageData(imgData, 0, 0);
             slice3dTexture.needsUpdate = true;
         }
