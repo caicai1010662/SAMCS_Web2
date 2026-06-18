@@ -175,13 +175,13 @@ function getBregmaPlaneCoord(ap, ml, dv) {
     return currentPlane === 'coronal' ? ap : (currentPlane === 'sagittal' ? ml : dv);
 }
 
-function getObliqueSliceKey(ap, ml, dv, bl, pitch, yaw) {
-    return `bregma:oblique:p=${pitch.toFixed(1)}:y=${yaw.toFixed(1)}:ap=${ap.toFixed(2)}:ml=${ml.toFixed(2)}:dv=${dv.toFixed(2)}:bl=${bl.toFixed(3)}`;
+function getObliqueSliceKey(ap, ml, dv, bl, pitch, rot) {
+    return `bregma:oblique:p=${pitch.toFixed(1)}:y=${rot.toFixed(1)}:ap=${ap.toFixed(2)}:ml=${ml.toFixed(2)}:dv=${dv.toFixed(2)}:bl=${bl.toFixed(3)}`;
 }
 
-function getSliceKey(ap, ml, dv, bl, pitch, yaw) {
+function getSliceKey(ap, ml, dv, bl, pitch, rot) {
     if (currentPlane === 'oblique') {
-        return getObliqueSliceKey(ap, ml, dv, bl, pitch, yaw);
+        return getObliqueSliceKey(ap, ml, dv, bl, pitch, rot);
     }
     return `bregma:${currentPlane}:${getBregmaPlaneCoord(ap, ml, dv).toFixed(3)}:bl=${bl.toFixed(3)}`;
 }
@@ -670,7 +670,7 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
  * 为所有控制滑块绑定 input 事件
  * 当用户拖动滑块时：①同步更新显示的数字 ②触发运动学重算
  */
-['sliderBL', 'sliderAP', 'sliderML', 'sliderDV', 'sliderPitch', 'sliderYaw'].forEach(id => {
+['sliderBL', 'sliderAP', 'sliderML', 'sliderDV', 'sliderPitch', 'sliderRot'].forEach(id => {
     document.getElementById(id).addEventListener('input', (e) => {
         const valId = id.replace('slider', 'val');
         if (document.getElementById(valId)) {
@@ -716,13 +716,13 @@ function draw2DFromCurrentCoords() {
     requestDrawSlice(lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL);
 }
 
-async function loadOblique3dSliceData(ap, ml, dv, bl, pitch, yaw) {
+async function loadOblique3dSliceData(ap, ml, dv, bl, pitch, rot) {
     if (!showOblique3D) {
         if (oblique3dMesh) oblique3dMesh.visible = false;
         return;
     }
 
-    const cacheKey = getObliqueSliceKey(ap, ml, dv, bl, pitch, yaw);
+    const cacheKey = getObliqueSliceKey(ap, ml, dv, bl, pitch, rot);
     const cached = getLruCache(oblique3dCache, cacheKey);
     if (cached) {
         applyOblique3dEntry(cached);
@@ -738,7 +738,7 @@ async function loadOblique3dSliceData(ap, ml, dv, bl, pitch, yaw) {
     const requestId = ++oblique3dRequestId;
 
     try {
-        const params = new URLSearchParams({ ap, ml, dv, pitch, yaw, bl });
+        const params = new URLSearchParams({ ap, ml, dv, pitch, rot, bl });
         const [resGray, resAnno] = await Promise.all([
             fetch(`/get_oblique_slice?${params}`, { signal: controller.signal }),
             fetch(`/get_oblique_annotation_slice?${params}`, { signal: controller.signal })
@@ -771,7 +771,7 @@ async function loadOblique3dSliceData(ap, ml, dv, bl, pitch, yaw) {
         };
 
         const pRad = THREE.MathUtils.degToRad(90 - pitch);
-        const yRad = THREE.MathUtils.degToRad(-yaw);
+        const yRad = THREE.MathUtils.degToRad(-rot);
         const dx = Math.sin(yRad);
         const dz = Math.sin(pRad) * Math.cos(yRad);
         const hMag = Math.sqrt(dx * dx + dz * dz);
@@ -800,9 +800,9 @@ async function loadOblique3dSliceData(ap, ml, dv, bl, pitch, yaw) {
 //   坐标变换 → 探针定位 → 切片请求 → 脑区查询 → 渲染
 // ═══════════════════════════════════════════════════════════
 
-async function loadSliceData(ap, ml, dv, bl, pitch, yaw) {
+async function loadSliceData(ap, ml, dv, bl, pitch, rot) {
     const isOblique = currentPlane === 'oblique';
-    const cacheKey = getSliceKey(ap, ml, dv, bl, pitch, yaw);
+    const cacheKey = getSliceKey(ap, ml, dv, bl, pitch, rot);
     const planeCoord = isOblique ? 0 : getBregmaPlaneCoord(ap, ml, dv);
     if (currentSliceKey !== cacheKey && activeSliceAbortController) {
         activeSliceAbortController.abort();
@@ -832,7 +832,7 @@ async function loadSliceData(ap, ml, dv, bl, pitch, yaw) {
 
         if (isOblique) {
             // 斜切面：调用 oblique 专用端点
-            const params = new URLSearchParams({ ap, ml, dv, pitch, yaw, bl });
+            const params = new URLSearchParams({ ap, ml, dv, pitch, rot, bl });
             [resGray, resAnno] = await Promise.all([
                 fetch(`/get_oblique_slice?${params}`, { signal: controller.signal }),
                 fetch(`/get_oblique_annotation_slice?${params}`, { signal: controller.signal })
@@ -866,7 +866,7 @@ async function loadSliceData(ap, ml, dv, bl, pitch, yaw) {
             obliqueDvMax = parseFloat(resGray.headers.get('X-Slice-DvMax'));
             // 水平轴方向（与后端 _oblique_slice_grid 一致）
             const pRad = THREE.MathUtils.degToRad(90 - pitch);
-            const yRad = THREE.MathUtils.degToRad(-yaw);
+            const yRad = THREE.MathUtils.degToRad(-rot);
             const dx = Math.sin(yRad);
             const dz = Math.sin(pRad) * Math.cos(yRad);
             const hMag = Math.sqrt(dx * dx + dz * dz);
@@ -1005,7 +1005,7 @@ async function updateKinematics() {
     const ml = parseFloat(document.getElementById('sliderML').value);
     const dv = parseFloat(document.getElementById('sliderDV').value);
     const pitch = parseFloat(document.getElementById('sliderPitch').value);
-    const yaw = parseFloat(document.getElementById('sliderYaw').value);
+    const rot = parseFloat(document.getElementById('sliderRot').value);
 
     // ---- Step 2: 更新大脑 3D 模型的个体差异缩放 ----
     applyBrainScale();
@@ -1020,7 +1020,7 @@ async function updateKinematics() {
     const direction = new THREE.Vector3(0, -1, 0);
     const actualPitch = 90 - pitch;  // UI:0°=垂直进针, 90°=水平
     direction.applyAxisAngle(new THREE.Vector3(0, 0, 1), THREE.MathUtils.degToRad(actualPitch));
-    direction.applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(-yaw));  // 负号颠倒方向
+    direction.applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(-rot));  // 负号颠倒方向
 
     // ---- Step 5: 更新探针 3D 模型的位置和姿态 ----
     probeGroup.position.copy(tipPoint);
@@ -1051,11 +1051,11 @@ async function updateKinematics() {
 
     // 3D 斜切面是 NTE-style 的空间 surface，默认独立于 2D 当前切面选择。
     if (currentMainView === '3d' && currentPlane !== 'oblique') {
-        loadOblique3dSliceData(ap, ml, dv, bl, pitch, yaw);
+        loadOblique3dSliceData(ap, ml, dv, bl, pitch, rot);
     }
 
     // ---- Step 7: 根据切面类型请求切片数据 ----
-    const sliceReady = await loadSliceData(ap, ml, dv, bl, pitch, yaw);
+    const sliceReady = await loadSliceData(ap, ml, dv, bl, pitch, rot);
     if (!sliceReady) return;
 
     // ---- Step 8: 渲染 2D 切片（灰度底图 + 彩色脑区覆盖 + 十字线）----
@@ -1278,12 +1278,12 @@ function draw2DCanvas(W, H, crossX, crossY) {
     if (currentPlane === 'oblique') {
         const blVal = parseFloat(document.getElementById('sliderBL').value);
         const pitchVal = parseFloat(document.getElementById('sliderPitch').value);
-        const yawVal = parseFloat(document.getElementById('sliderYaw').value);
+        const rotVal = parseFloat(document.getElementById('sliderRot').value);
         const pitchRad = THREE.MathUtils.degToRad(90 - pitchVal);
-        const yawRad = THREE.MathUtils.degToRad(-yawVal);
-        const dx = Math.sin(yawRad);
-        const dy = Math.cos(pitchRad) * Math.cos(yawRad);
-        const dz = Math.sin(pitchRad) * Math.cos(yawRad);
+        const rotRad = THREE.MathUtils.degToRad(-rotVal);
+        const dx = Math.sin(rotRad);
+        const dy = Math.cos(pitchRad) * Math.cos(rotRad);
+        const dz = Math.sin(pitchRad) * Math.cos(rotRad);
 
         // 水平方向像素比例：斜切面分辨率 0.01 mm/px
         const horizPxPerMm = 1 / 0.01;  // 100 px/mm

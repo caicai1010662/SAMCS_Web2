@@ -293,16 +293,16 @@ OBLIQUE_RESOLUTION = 0.01  # mm/pixel，与 CCF 10μm 体素分辨率一致
 
 
 def _oblique_slice_grid(ap_mm: float, ml_mm: float, dv_mm: float,
-                         pitch: float, yaw: float, bl_mm: float):
+                         pitch: float, rot: float, bl_mm: float):
     """
     构建斜切面采样网格。
 
     斜切面定义：包含 DV 轴 + 探针进针方向的平面。
-    当 yaw=0 时退化为冠状面，当 yaw=±90° 时退化为矢状面。
+    当 rot=0 时退化为冠状面，当 rot=±90° 时退化为矢状面。
 
     参数：
         ap_mm, ml_mm, dv_mm — 探针针尖 Bregma 坐标 (mm)
-        pitch, yaw — 进针角度 (度)
+        pitch, rot — 进针角度 (度)
         bl_mm — B-L 距离 (mm)
 
     返回：
@@ -312,11 +312,11 @@ def _oblique_slice_grid(ap_mm: float, ml_mm: float, dv_mm: float,
     """
     # ---- Step 1: 探针方向向量（与 get_probe_areas 一致）----
     pitch_rad = math.radians(90 - pitch)   # UI:0°=垂直进针
-    yaw_rad = math.radians(-yaw)
+    rot_rad = math.radians(-rot)
 
-    dx_ap = math.sin(yaw_rad)
-    dy_dv = math.cos(pitch_rad) * math.cos(yaw_rad)
-    dz_ml = math.sin(pitch_rad) * math.cos(yaw_rad)
+    dx_ap = math.sin(rot_rad)
+    dy_dv = math.cos(pitch_rad) * math.cos(rot_rad)
+    dz_ml = math.sin(pitch_rad) * math.cos(rot_rad)
 
     # ---- Step 2: 水平轴方向（探针在 AP-ML 平面的投影，归一化）----
     h_mag = math.sqrt(dx_ap**2 + dz_ml**2)
@@ -381,16 +381,16 @@ def _oblique_slice_grid(ap_mm: float, ml_mm: float, dv_mm: float,
 
 @app.get("/get_oblique_slice")
 def get_oblique_slice(ap: float = 0, ml: float = 0, dv: float = 0,
-                       pitch: float = 0, yaw: float = 0, bl: float = 4.1):
+                       pitch: float = 0, rot: float = 0, bl: float = 4.1):
     """
     斜切面灰度切片：沿探针方向、平行 DV 轴的 Nissl 模板切面。
 
-    切面法向量垂直于 DV 轴和探针方向，当 yaw=0 等价于冠状面。
+    切面法向量垂直于 DV 轴和探针方向，当 rot=0 等价于冠状面。
     """
     if not (3.0 <= bl <= 5.5):
         raise HTTPException(status_code=400, detail="B-L 距离超出合理范围")
     ccf_ap, ccf_dv, ccf_ml, W, H, tip_x, tip_y, h_min, h_max, dv_min, dv_max = \
-        _oblique_slice_grid(ap, ml, dv, pitch, yaw, bl)
+        _oblique_slice_grid(ap, ml, dv, pitch, rot, bl)
     slice_2d = _sample_volume_nearest(template_mmap, ccf_ap, ccf_dv, ccf_ml)
     return Response(
         content=slice_2d.tobytes(),
@@ -410,14 +410,14 @@ def get_oblique_slice(ap: float = 0, ml: float = 0, dv: float = 0,
 
 @app.get("/get_oblique_annotation_slice")
 def get_oblique_annotation_slice(ap: float = 0, ml: float = 0, dv: float = 0,
-                                  pitch: float = 0, yaw: float = 0, bl: float = 4.1):
+                                  pitch: float = 0, rot: float = 0, bl: float = 4.1):
     """
     斜切面标注切片：沿探针方向、平行 DV 轴的脑区标签切面。
     """
     if not (3.0 <= bl <= 5.5):
         raise HTTPException(status_code=400, detail="B-L 距离超出合理范围")
     ccf_ap, ccf_dv, ccf_ml, W, H, tip_x, tip_y, h_min, h_max, dv_min, dv_max = \
-        _oblique_slice_grid(ap, ml, dv, pitch, yaw, bl)
+        _oblique_slice_grid(ap, ml, dv, pitch, rot, bl)
     anno_slice = _sample_volume_nearest(annotation_mmap, ccf_ap, ccf_dv, ccf_ml)
     return Response(
         content=anno_slice.tobytes(),
@@ -469,26 +469,26 @@ def get_bregma_annotation_slice(plane: str = "coronal", ap: float = 0, ml: float
 
 @app.get("/get_probe_areas")
 def get_probe_areas(ap: float, ml: float, dv: float,
-                    pitch: float = 0, yaw: float = 0, bl: float = 4.1):
+                    pitch: float = 0, rot: float = 0, bl: float = 4.1):
     """
     沿探针轨迹采样脑区段，返回分段列表。
 
     参数：
         ap, ml, dv — 针尖 Bregma 坐标 (mm)
-        pitch, yaw — 进针角度 (度)
+        pitch, rot — 进针角度 (度)
         bl — B-L 距离 (mm)
 
     返回：
         segments: [{depth_start, depth_end, region_id}]
     """
     pitch_rad = math.radians(90 - pitch)  # UI:0°=垂直进针
-    yaw_rad = math.radians(-yaw)  # 负号颠倒方向
+    rot_rad = math.radians(-rot)  # 负号颠倒方向
 
     # 探针方向向量（Bregma 空间，针尖 → 针尾）
     # DV 正值=腹侧，探针从针尖向腹侧深入
-    dx_ap = math.sin(yaw_rad)
-    dy_dv = math.cos(pitch_rad) * math.cos(yaw_rad)
-    dz_ml = math.sin(pitch_rad) * math.cos(yaw_rad)
+    dx_ap = math.sin(rot_rad)
+    dy_dv = math.cos(pitch_rad) * math.cos(rot_rad)
+    dz_ml = math.sin(pitch_rad) * math.cos(rot_rad)
 
     # 采样 3mm 长度，每 0.02mm 一个点
     max_depth = 3.0
