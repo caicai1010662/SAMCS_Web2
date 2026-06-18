@@ -32,11 +32,15 @@ python Backend/make_3d_model.py
 ```
 SAMCS_Web2/
 ├── Backend/
-│   ├── main.py              # FastAPI 入口：App初始化、CORS、静态托管、启动
+│   ├── main.py              # FastAPI 入口：App初始化、中间件、路由注册、启动
 │   ├── make_3d_model.py     # 脑模型 GLB 离线生成器 (Marching Cubes + Draco)
 │   ├── core/
-│   │   └── coord.py         # 坐标变换工具：Bregma↔CCF、切片网格、采样
+│   │   ├── config.py        # 路径、数据文件、HOST/PORT 配置
+│   │   ├── volumes.py       # Allen CCF .npy 体数据 mmap 加载
+│   │   ├── coord.py         # 坐标变换工具：Bregma↔CCF、切片网格、采样
+│   │   └── probe_sampling.py # 探针轨迹脑区采样算法
 │   └── routes/
+│       ├── static.py        # 前端、favicon、模型、CSS、JS 静态资源
 │       ├── slices.py        # 切片路由：Bregma对齐切片 + 原始CCF切片
 │       └── regions.py       # 脑区路由：单点查询 + 探针轨迹采样
 ├── Frontend/
@@ -126,6 +130,23 @@ SAMCS_Web2/
 - `bregma_volume_bounds()`, `bregma_slice_grid()`
 - `sample_volume_nearest()`, `get_bregma_aligned_slice()`
 
+### `core/config.py` — 路径和运行配置
+- `BASE_DIR`, `DATA_DIR`, `FRONTEND_DIR`
+- `ANNOTATION_PATH`, `TEMPLATE_PATH`
+- `HOST`, `PORT`
+
+### `core/volumes.py` — 体数据加载
+- `load_atlas_volumes()` — mmap 方式加载 template 和 annotation 体数据
+
+### `core/probe_sampling.py` — 探针轨迹采样
+- `PROBE_MAX_DEPTH_MM`, `PROBE_STEP_MM`
+- `sample_probe_areas()` — 沿探针方向采样 annotation volume 并压缩为脑区分段
+
+### `routes/static.py` — 静态资源路由
+- `/` — 前端入口页面
+- `/favicon.ico`
+- `/models`, `/css`, `/js`
+
 ### `routes/slices.py` — 切片路由
 - `GET /get_bregma_slice` — Bregma对齐灰度切片
 - `GET /get_bregma_annotation_slice` — Bregma对齐标注切片
@@ -138,9 +159,8 @@ SAMCS_Web2/
 
 ### `main.py` — 入口
 - FastAPI app 初始化、CORS、GZip
-- 静态文件挂载 (/models, /css, /js)
-- 根路由 `/` 和 `/favicon.ico`
-- 数据加载 (mmap) 与校验函数
+- 调用 `load_atlas_volumes()` 加载 mmap 数据
+- 注册 static/slices/regions 子路由
 - uvicorn 启动
 
 ## 数据流
@@ -181,8 +201,8 @@ CCF→Bregma (模型烘焙):
 | 脑模型精度 | `app.js` loadBrainModel() | `'30um'` | 30μm最均衡 |
 | B-L距离 | `coords.js` STD_BL_DIST | `4.1` | C57BL/6J标准 |
 | Bregma CCF | `coords.js` BREGMA_CCF | `(520,44,570.5)` | 10μm分辨率 |
-| 探针采样深度 | `main.py` max_depth | `1.0` mm | 沿探针方向 |
-| 探针采样步长 | `main.py` step_mm | `0.01` mm | 每步一个采样点 |
+| 探针采样深度 | `core/probe_sampling.py` PROBE_MAX_DEPTH_MM | `1.0` mm | 沿探针方向 |
+| 探针采样步长 | `core/probe_sampling.py` PROBE_STEP_MM | `0.01` mm | 每步一个采样点 |
 | 切片缓存上限 | `cache.js` SLICE_CACHE_LIMIT | `8` | LRU淘汰 |
 | 体素缓存上限 | `cache.js` VOXEL_CACHE_LIMIT | `600` | 覆盖轨迹 |
 | 探针条带缓存 | `cache.js` PROBE_AREAS_CACHE_LIMIT | `10` | LRU淘汰 |

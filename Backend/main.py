@@ -22,11 +22,8 @@ from fastapi.middleware.gzip import GZipMiddleware
 import uvicorn
 import socket
 
-from core.config import HOST, PORT
-from core.volumes import load_atlas_volumes
-from routes.slices import register_slice_routes
-from routes.regions import register_region_routes
-from routes.static import register_static_routes
+from core import HOST, PORT, load_atlas_volumes
+from routes import register_region_routes, register_slice_routes, register_static_routes
 
 # ═══════════════════════════════════════════════════════════
 # FastAPI 应用初始化 & CORS & GZip
