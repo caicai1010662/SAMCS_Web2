@@ -13,6 +13,9 @@
 - 2D 边界绘制工具：`Frontend/js/slice-boundary.js`
 - 前端样式：`Frontend/css/styles.css`
 - 后端入口：`Backend/main.py`
+- 后端配置：`Backend/core/config.py`
+- 后端数据加载：`Backend/core/volumes.py`
+- 后端探针采样算法：`Backend/core/probe_sampling.py`
 - 3D 模型生成脚本：`Backend/make_3d_model.py`
 - 静态托管：后端默认从 `Frontend/`、`Data/` 提供前端和模型资源。
 
@@ -38,16 +41,16 @@
 - 运动学主流程：`updateKinematics()`。
 - 2D 切片渲染：`getSliceGeometry()`、`drawSliceForPlane()`、`draw2DCanvas()`。
 
-## 后端 main.py 地图
+## 后端模块地图
 
-- FastAPI app、中间件、静态目录挂载：文件顶部。
-- 前端与 favicon：`serve_frontend()`、`serve_favicon()`。
-- 原始 CCF 查询：`get_voxel()`、`get_slice()`、`get_annotation_slice()`。
-- Bregma/CCF 坐标变换：`_bregma_to_ccf()`、`_ccf_to_bregma()`。
-- Bregma 对齐切片：`_bregma_slice_grid()`、`_get_bregma_aligned_slice()`。
-- 前端使用的切片接口：`get_bregma_slice()`、`get_bregma_annotation_slice()`。
-- 探针经过脑区采样：`get_probe_areas()`。
-- 启动前端口检查：`_ensure_port_free()`。
+- `Backend/main.py`：FastAPI app 初始化、中间件、路由注册、uvicorn 启动。
+- `Backend/core/config.py`：项目路径、数据文件路径、HOST/PORT。
+- `Backend/core/volumes.py`：Allen CCF `.npy` 文件 mmap 加载。
+- `Backend/core/coord.py`：Bregma/CCF 坐标变换、切片网格、体数据采样。
+- `Backend/core/probe_sampling.py`：沿探针轨迹采样脑区并压缩为分段。
+- `Backend/routes/static.py`：前端页面、favicon、`/models`、`/css`、`/js` 静态资源。
+- `Backend/routes/slices.py`：`/get_bregma_slice`、`/get_bregma_annotation_slice`、原始 CCF 切片接口。
+- `Backend/routes/regions.py`：`/get_voxel`、`/get_probe_areas` HTTP 路由层。
 
 ## 当前重构策略
 
@@ -57,6 +60,10 @@
   - `Frontend/js/cache.js`：缓存容量常量、`setLruCache()`、`getLruCache()`。
   - `Frontend/js/slice-boundary.js`：2D 脑区边界检测、像素混合、膨胀描边。
   - `Frontend/js/probe-area-strip.js`：探针脑区条带 Canvas 绘制和响应式缩放。
+  - `Backend/core/config.py`：后端路径和运行端口配置。
+  - `Backend/core/volumes.py`：后端 atlas 体数据 mmap 加载。
+  - `Backend/core/probe_sampling.py`：后端探针轨迹脑区采样算法。
+  - `Backend/routes/static.py`：前端和静态资源路由。
 - 推荐第一批拆分候选：
   - `probe-areas.js`：探针脑区请求、缓存、条带绘制。
   - `kinematics.js`：坐标变换和 `updateKinematics()` 相关计算。

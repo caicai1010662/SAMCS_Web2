@@ -16,19 +16,17 @@
 # ╚══════════════════════════════════════════════════════════╝
 # =============================================================================
 
-import numpy as np
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 import uvicorn
-import os
 import socket
 
-from core.coord import AP_SIZE, DV_SIZE, ML_SIZE
+from core.config import HOST, PORT
+from core.volumes import load_atlas_volumes
 from routes.slices import register_slice_routes
 from routes.regions import register_region_routes
+from routes.static import register_static_routes
 
 # ═══════════════════════════════════════════════════════════
 # FastAPI 应用初始化 & CORS & GZip
@@ -46,78 +44,17 @@ app.add_middleware(
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 # ═══════════════════════════════════════════════════════════
-# 路径解析 & 数据文件映射
-# ═══════════════════════════════════════════════════════════
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA_DIR = os.path.join(BASE_DIR, "Data")
-FRONTEND_DIR = os.path.join(BASE_DIR, "Frontend")
-
-ANNOTATION_PATH = os.path.join(DATA_DIR, "annotation_volume_10um_by_index.npy")
-TEMPLATE_PATH = os.path.join(DATA_DIR, "template_volume_10um.npy")
-
-# 将 Data 文件夹挂载为静态文件 (脑模型 .glb + 脑区字典 .csv)
-app.mount("/models", StaticFiles(directory=DATA_DIR), name="models")
-
-# 前端静态资源托管
-app.mount("/css", StaticFiles(directory=os.path.join(FRONTEND_DIR, "css")), name="css")
-app.mount("/js", StaticFiles(directory=os.path.join(FRONTEND_DIR, "js")), name="js")
-
-# ---------------------------------------------------------------------------
-# 内存映射加载大文件（零内存拷贝模式）
-# mmap_mode='r' 表示文件留在硬盘上，按需读取，不会一次性加载 ~4.8GB 数据到 RAM
-#
-# ========== 加载模式切换指南 ==========
-# 当前：mmap_mode='r'  — 启动快（秒级）、内存省（按需加载）、适合低配机器
-# 备选：直接加载         — 将下面两行中的 , mmap_mode='r' 删除即可
-#
-#   直接加载效果：
-#     - 启动时即占满 ~4.8GB RAM，启动耗时 30~60 秒
-#     - 首次切片访问快（已在内存），后续与 mmap 无差异
-#     - 仅推荐 RAM ≥ 16GB 且需要极致低延迟的场景使用
-#
-#   切换方法：
-#     annotation_mmap = np.load(ANNOTATION_PATH)           # 删除 , mmap_mode='r'
-#     template_mmap    = np.load(TEMPLATE_PATH)             # 删除 , mmap_mode='r'
-# =====================================
-# ---------------------------------------------------------------------------
-print(">>> 正在启动 SAMCS 微电极植入模块...")
-
-try:
-    annotation_mmap = np.load(ANNOTATION_PATH, mmap_mode='r')
-    template_mmap = np.load(TEMPLATE_PATH, mmap_mode='r')
-    print(f">>> 映射成功！小鼠脑图谱维度: {template_mmap.shape}")
-except Exception as e:
-    print(f">>> 致命错误：读取大文件失败！报错详情: {e}")
-    import sys
-    sys.exit(1)
-
-# ═══════════════════════════════════════════════════════════
-# 校验函数 (供路由模块使用的基础校验)
+# 数据文件映射
 # ═══════════════════════════════════════════════════════════
 
-VALID_PLANES = {"coronal", "sagittal", "horizontal"}
+template_mmap, annotation_mmap = load_atlas_volumes()
 
 
 # ═══════════════════════════════════════════════════════════
-# 根路径 & 静态资源
+# 注册路由模块
 # ═══════════════════════════════════════════════════════════
 
-@app.get("/")
-def serve_frontend():
-    """根路径：返回前端主页面"""
-    return FileResponse(os.path.join(FRONTEND_DIR, "index.html"))
-
-
-@app.get("/favicon.ico")
-def serve_favicon():
-    """浏览器标签页图标"""
-    return FileResponse(os.path.join(FRONTEND_DIR, "BlackCatSheriff.ico"))
-
-
-# ═══════════════════════════════════════════════════════════
-# 注册子路由模块
-# ═══════════════════════════════════════════════════════════
-
+register_static_routes(app)
 register_slice_routes(app, template_mmap, annotation_mmap)
 register_region_routes(app, annotation_mmap)
 
@@ -143,9 +80,6 @@ def _ensure_port_free(host: str, port: int):
 
 
 if __name__ == "__main__":
-    HOST = "127.0.0.1"
-    PORT = 8000
-
     _ensure_port_free(HOST, PORT)
 
     try:
