@@ -255,8 +255,12 @@ function switchTo3D() {
     workspaceEl.classList.add('view-3d');
     workspaceEl.classList.remove('view-2d');
 
-    // 如果 3D 切片平面激活，恢复其切面方向
-    if (slice3dPlane) currentPlane = slice3dPlane;
+    // 如果 3D 切片平面激活，恢复切面方向 + 按钮状态
+    if (slice3dPlane) {
+        currentPlane = slice3dPlane;
+        document.querySelectorAll('#overlayToggles button[data-plane3d]')
+            .forEach(b => b.classList.toggle('active', b.dataset.plane3d === slice3dPlane));
+    }
 
     // 3D 切片平面可见性
     if (slice3dMesh) slice3dMesh.visible = isSlice3dActive() && !!currentSliceData;
@@ -292,9 +296,8 @@ function switchToSlice(plane) {
     workspaceEl.classList.remove('view-3d');
     workspaceEl.classList.add('view-2d');
 
-    // 隐藏 3D 切片平面 + 清除切面按钮状态
+    // 隐藏 3D 切片平面 + 清除按钮视觉（保留 slice3dPlane 状态供切回时恢复）
     if (slice3dMesh) slice3dMesh.visible = false;
-    setSlice3dPlane(null);
     document.querySelectorAll('#overlayToggles button[data-plane3d]')
         .forEach(b => b.classList.remove('active'));
 
