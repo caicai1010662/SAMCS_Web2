@@ -51,8 +51,8 @@
             </div>
             <!-- 🔧可调: 复选框默认勾选 (checked 属性) -->
             <div id="sliceOverlayCtrls">
-                <label><input type="checkbox" id="showTemplate" checked> 尼氏染色</label>
-                <label><input type="checkbox" id="showOverlay"> 分区着色</label>
+                <label><input type="checkbox" id="showTemplate" checked> 灰度模板</label>
+                <label><input type="checkbox" id="showOverlay"> 脑区着色</label>
                 <label><input type="checkbox" id="showSlice3D" checked> 3D切片</label>
             </div>
         </div>
@@ -68,22 +68,22 @@
                 <div id="stereotaxicCtrls">
                     <div class="ctrl-row"><label for="sliderBL">B-L <span id="valBL"
                                 class="val">4.100</span></label><input type="range" id="sliderBL" min="3.0" max="5.0"
-                            step="0.001" value="4.1"></div>
+                            step="0.01" value="4.1"></div>
                     <div class="ctrl-row"><label for="sliderRot">Rot <span id="valRot"
                                 class="val">0.000</span></label><input type="range" id="sliderRot" min="-180" max="180"
-                            step="0.001" value="0"></div>
+                            step="0.01" value="0"></div>
                     <div class="ctrl-row"><label for="sliderPitch">Pit <span id="valPitch"
                                 class="val">90.000</span></label><input type="range" id="sliderPitch" min="0" max="90"
-                            step="0.001" value="90"></div>
+                            step="0.01" value="90"></div>
                     <div class="ctrl-row"><label for="sliderAP">AP <span id="valAP"
-                                class="val">0.000</span></label><input type="range" id="sliderAP" min="-8.3" max="6.0"
-                            step="0.001" value="0"></div>
+                                class="val">0.000</span></label><input type="range" id="sliderAP" min="-8.5" max="6.0"
+                            step="0.05" value="0"></div>
                     <div class="ctrl-row"><label for="sliderML">ML <span id="valML"
                                 class="val">0.000</span></label><input type="range" id="sliderML" min="-5.0" max="5.0"
-                            step="0.001" value="0"></div>
+                            step="0.05" value="0"></div>
                     <div class="ctrl-row"><label for="sliderDV">DV <span id="valDV"
                                 class="val">0.000</span></label><input type="range" id="sliderDV" min="-1.0" max="6.5"
-                            step="0.001" value="0"></div>
+                            step="0.05" value="0"></div>
                 </div>
             </div>
 

@@ -464,7 +464,7 @@ slice3dTexture.magFilter = THREE.LinearFilter;
 const _sliceMat = new THREE.MeshBasicMaterial({
     map: slice3dTexture,
     transparent: true,
-    opacity: 0.82,   // 🔧可调: 3D 切片透明度
+    opacity: 1.0,   // 🔧可调: 3D 切片透明度
     side: THREE.DoubleSide,
     depthWrite: false,
     depthTest: false,
