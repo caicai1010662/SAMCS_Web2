@@ -147,7 +147,7 @@ input[type="range"]::-moz-range-thumb {
    分段按钮基类 (.btn-segmented)
 
    项目中有两处按钮组使用完全相同的视觉语言：
-     - #sliceViewBtns  → 冠状 / 矢状 / 水平切面切换（3D 视图左侧竖排）
+     - #sliceViewBtns  → Coronal / Sagittal / Horizontal 切面切换（3D 视图左下方横排）
      - .reso-group     → 脑模型精度选择（10μm ~ 100μm）
 
    本基类统一定义配色、边框、过渡和状态变化，
