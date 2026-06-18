@@ -1,0 +1,5 @@
+numpy>=2.0
+scikit-image>=0.26
+trimesh>=4.12
+fastapi>=0.100
+uvicorn>=0.20

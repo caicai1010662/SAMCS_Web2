@@ -6,7 +6,8 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 // =============================================================================
 // 全局状态变量
@@ -228,6 +229,14 @@ function abortActiveRequests() {
 }
 
 // =============================================================================
+// GLTF + Draco 加载器初始化
+// =============================================================================
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath('https://unpkg.com/three@0.160.0/examples/jsm/libs/draco/');
+const gltfLoader = new GLTFLoader();
+gltfLoader.setDRACOLoader(dracoLoader);
+
+// =============================================================================
 // 脑区字典加载 - 从 CSV 解析 Allen CCF 结构树
 // =============================================================================
 
@@ -335,13 +344,13 @@ scene.add(headLight);
 // =============================================================================
 
 /**
- * 加载指定精度的脑模型 OBJ 文件（由 make_3d_model.py Marching Cubes 生成）
+ * 加载指定精度的脑模型 GLB 文件（由 make_3d_model.py 生成，Draco 压缩）
  * 切换精度时先移除旧模型，再加载新模型。
  */
 function loadBrainModel(resolution) {
-    new OBJLoader().load(
-        `/models/brain_${resolution}.obj`,
-        function (object) {
+    gltfLoader.load(
+        `/models/brain_${resolution}.glb`,
+        function (gltf) {
             if (brainMesh) scene.remove(brainMesh);
             const material = new THREE.MeshStandardMaterial({
                 color: 0x808080,
@@ -352,12 +361,12 @@ function loadBrainModel(resolution) {
                 depthWrite: false,
                 side: THREE.FrontSide,
             });
-            object.traverse(child => {
+            gltf.scene.traverse(child => {
                 if (child.isMesh) {
                     child.material = material;
                 }
             });
-            brainMesh = object;
+            brainMesh = gltf.scene;
             brainMesh.renderOrder = 1;
             brainMesh.position.set(0, 0, 0);
 
@@ -374,7 +383,7 @@ function loadBrainModel(resolution) {
     );
 }
 
-// 默认加载 50μm 模型
+// 默认加载 40μm 模型
 loadBrainModel('40um');
 
 
@@ -414,7 +423,7 @@ probeGroup.add(new THREE.Mesh(
 probeGroup.children[0].position.y = shaftLength / 2;
 
 // ---- 轨迹引导虚线：红色虚线从尖端(y=0)向前延伸 ----
-const guideHalf = 1.5;  // 虚线长度的一半 (mm)
+const guideHalf = 1.0;  // 虚线长度的一半 (mm)
 const guideGeom = new THREE.BufferGeometry().setFromPoints([
     new THREE.Vector3(0, -guideHalf, 0),
     new THREE.Vector3(0, 0, 0),
