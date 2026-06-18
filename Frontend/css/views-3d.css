@@ -34,7 +34,7 @@
     display: flex;
     flex-direction: row;
     flex-wrap: nowrap;          /* 6 参数始终一行 */
-    justify-content: space-evenly;
+    justify-content: space-between;  /* 贴两端，中间均匀 */
     gap: 12px;
     /* 半透明白底，确保在深色脑模型上可读 */
     background: rgba(255, 255, 255, 0.92);
