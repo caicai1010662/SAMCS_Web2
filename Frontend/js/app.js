@@ -282,7 +282,7 @@ async function autoLoadDictionary() {
                     }
                     brainDict[index] = row;
                 });
-                console.log('脑区字典加载完成，共', Object.keys(brainDict).length, '条记�?);
+                console.log('Brain dictionary loaded:', Object.keys(brainDict).length, 'records');
                 invalidateBaseLayer();
                 updateKinematics();
             }
