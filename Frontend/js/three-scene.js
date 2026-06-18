@@ -77,20 +77,31 @@ scene.add(headLight);
     scene.add(axesGroup);
 })();
 
-// ══════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════════
 // 动画循环
-// ══════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════════
 
+/**
+ * 启动渲染循环（requestAnimationFrame 递归）。
+ *
+ * 每帧执行：
+ *   1. 方向光跟随相机位置（保证脑模型始终有高光面）
+ *   2. WebGL 渲染器绘制当前场景
+ */
 export function animate() {
     requestAnimationFrame(animate);
     headLight.position.copy(camera.position);
     renderer.render(scene, camera);
 }
 
-// ══════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════════
 // 响应式缩放
-// ══════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════════
 
+/**
+ * 响应窗口 / 容器尺寸变化，更新相机宽高比和渲染器尺寸。
+ * 在 window.resize 事件和视图切换时调用。
+ */
 export function resizeThreeView() {
     if (!threeContainer.clientWidth || !threeContainer.clientHeight) return;
     camera.aspect = threeContainer.clientWidth / threeContainer.clientHeight;

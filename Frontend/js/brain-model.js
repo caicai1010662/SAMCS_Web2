@@ -70,7 +70,9 @@ export function loadBrainModel(resolution, onLoaded) {
             const box = new THREE.Box3().setFromObject(brainMesh);
             brainCenter.copy(box.getCenter(new THREE.Vector3()));
 
-            applyBrainScale();
+            // 初始加载时从 DOM 读取当前 B-L 值进行缩放
+            const initialBL = parseFloat(document.getElementById('sliderBL').value) || 4.1;
+            applyBrainScale(initialBL);
             scene.add(brainMesh);
 
             if (onLoaded) onLoaded();
@@ -82,18 +84,20 @@ export function loadBrainModel(resolution, onLoaded) {
     );
 }
 
-// ══════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════════
 // B-L 缩放
-// ══════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════════
 
 /**
  * 按当前 B-L 距离均匀缩放脑模型。
- * 模型坐标已在 Python 端烘焙为 Bregma mm (标准 B-L=4.1mm)，
- * 前端只需对个体差异做围绕原点的均匀缩放。
+ *
+ * 脑模型顶点已在 Python 端烘焙为标准 B-L=4.1mm 下的 Bregma 毫米坐标。
+ * 前端仅需对个体差异做围绕原点的均匀缩放，无需重新计算顶点位置。
+ *
+ * @param {number} bl - 当前 B-L 距离 (mm)，从滑块读取
  */
-export function applyBrainScale() {
+export function applyBrainScale(bl) {
     if (!brainMesh) return;
-    const bl = parseFloat(document.getElementById('sliderBL').value);
     const scaleFactor = bl / STD_BL_DIST;
     brainMesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
 }

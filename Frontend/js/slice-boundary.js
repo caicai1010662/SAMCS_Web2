@@ -1,29 +1,53 @@
 // =============================================================================
-// slice-boundary.js - 2D annotation boundary helpers
+// slice-boundary.js — 脑区标注边界检测与轮廓绘制
 //
-// Pure image-data utilities used by slice-2d.js. Keep this module DOM-free.
+// 本模块提供两个纯图像数据处理函数，供 slice-2d.js 的渲染管线调用：
+//   - buildBoundaryMask8() — 八邻域扫描检测标注区域边界
+//   - drawDilatedBoundary() — 在边界周围绘制膨胀轮廓（抗锯齿叠加）
+//
+// 设计原则：零 DOM 依赖，纯 TypedArray 计算，可独立单元测试。
 // =============================================================================
 
+/**
+ * 在图像数据的单个像素上叠加半透明颜色（alpha 混合）。
+ *
+ * @param {ImageData} imgData - Canvas ImageData
+ * @param {number} pixelIndex - 像素线性索引
+ * @param {[number,number,number]} rgb - RGB 颜色分量 (0~255)
+ * @param {number} alpha - 透明度 (0~1)
+ */
 function blendPixel(imgData, pixelIndex, rgb, alpha) {
     const idx = pixelIndex * 4;
     const inv = 1 - alpha;
-    imgData.data[idx] = imgData.data[idx] * inv + rgb[0] * alpha;
+    imgData.data[idx]     = imgData.data[idx]     * inv + rgb[0] * alpha;
     imgData.data[idx + 1] = imgData.data[idx + 1] * inv + rgb[1] * alpha;
     imgData.data[idx + 2] = imgData.data[idx + 2] * inv + rgb[2] * alpha;
 }
 
+/**
+ * 八邻域边界检测：扫描标注数据，标记与相邻像素脑区 ID 不同的像素为边界。
+ *
+ * 算法：对每个像素检查其 8 个邻居，如果任一邻居的脑区 ID 与本像素不同，
+ * 则该像素为边界像素。脑外区域 (ID ≤ 1) 不参与边界检测。
+ *
+ * @param {Uint8Array|Uint16Array|Uint32Array} annotationData - 标注数据（脑区 ID）
+ * @param {number} W - 图像宽度 (px)
+ * @param {number} H - 图像高度 (px)
+ * @returns {Uint8Array} 边界掩码，1=边界，0=非边界，长度 = W × H
+ */
 export function buildBoundaryMask8(annotationData, W, H) {
     const total = annotationData.length;
     const boundaryMask = new Uint8Array(total);
 
     for (let i = 0; i < total; i++) {
         const ri = annotationData[i];
-        if (ri <= 1) continue;
+        if (ri <= 1) continue;  // 跳过背景和非脑组织
 
         const x = i % W;
         const y = (i / W) | 0;
         let isBoundary = false;
 
+        // 八邻域扫描
         for (let dy = -1; dy <= 1 && !isBoundary; dy++) {
             const ny = y + dy;
             if (ny < 0 || ny >= H) continue;
@@ -44,6 +68,21 @@ export function buildBoundaryMask8(annotationData, W, H) {
     return boundaryMask;
 }
 
+/**
+ * 在边界像素周围绘制膨胀轮廓（圆形结构元素）。
+ *
+ * 对于每个边界像素，以其为中心、radius 为半径绘制圆形区域，
+ * 使用 alpha 混合叠加指定颜色。通过叠加两层不同颜色和透明度的轮廓
+ * （外层白 + 内层深灰）实现抗锯齿效果。
+ *
+ * @param {ImageData} imgData - 目标图像数据（原地修改）
+ * @param {Uint8Array} boundaryMask - 边界掩码（buildBoundaryMask8 的输出）
+ * @param {number} W - 图像宽度 (px)
+ * @param {number} H - 图像高度 (px)
+ * @param {number} radius - 膨胀半径 (px)
+ * @param {[number,number,number]} rgb - 轮廓颜色 (0~255)
+ * @param {number} alpha - 轮廓透明度 (0~1)
+ */
 export function drawDilatedBoundary(imgData, boundaryMask, W, H, radius, rgb, alpha) {
     const radiusSq = radius * radius;
     const total = boundaryMask.length;
@@ -53,11 +92,13 @@ export function drawDilatedBoundary(imgData, boundaryMask, W, H, radius, rgb, al
 
         const x = i % W;
         const y = (i / W) | 0;
+
+        // 在圆形邻域内叠加轮廓颜色
         for (let dy = -radius; dy <= radius; dy++) {
             const ny = y + dy;
             if (ny < 0 || ny >= H) continue;
             for (let dx = -radius; dx <= radius; dx++) {
-                if (dx * dx + dy * dy > radiusSq) continue;
+                if (dx * dx + dy * dy > radiusSq) continue;  // 圆形裁剪
                 const nx = x + dx;
                 if (nx < 0 || nx >= W) continue;
                 blendPixel(imgData, ny * W + nx, rgb, alpha);
