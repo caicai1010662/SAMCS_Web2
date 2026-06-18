@@ -29,9 +29,9 @@
 
 #stereotaxicPanel {
     position: absolute;
-    top: 8px;
-    right: 0;
-    bottom: 54px;
+    top: 30%;
+    right: 5px;
+    bottom: 30%;
     z-index: 18;
     display: flex;
     flex-direction: row;
@@ -80,21 +80,15 @@
     border-left: none;
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-    width: 140px;
+    width: 350px;
     overflow-y: auto;
-}
-
-#stereotaxicCtrls .section-title {
-    font-size: 10px;
-    padding: 0 0 4px;
-    margin-bottom: 4px;
-    border-bottom: 1px solid var(--border-light);
 }
 
 #stereotaxicCtrls .ctrl-group {
     display: flex;
     flex-direction: column;
-    gap: 1px;
+    justify-content: space-evenly;  /* 6 参数纵向均匀分布 */
+    flex: 1;
 }
 
 #stereotaxicCtrls label {
