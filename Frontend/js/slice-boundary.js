@@ -106,3 +106,70 @@ export function drawDilatedBoundary(imgData, boundaryMask, W, H, radius, rgb, al
         }
     }
 }
+
+/**
+ * 构建切片的透明度蒙版。
+ *
+ * 算法三步：
+ *   1. 从 annotation 数据提取脑区蒙版（ID > 1 = 脑组织）
+ *   2. 八邻域扫描提取脑组织外围边界
+ *   3. 将边界向外膨胀 dilateRadius 像素，形成"二次轮廓"
+ *
+ * 膨胀区以内 = 不透明（alpha=255），以外 = 全透明（alpha=0）。
+ *
+ * @param {Uint8Array|Uint16Array|Uint32Array} annotationData - 标注数据
+ * @param {number} W - 图像宽度 (px)
+ * @param {number} H - 图像高度 (px)
+ * @param {number} dilateRadius - 向外膨胀半径 (px)，默认 15
+ * @returns {Uint8Array} 透明度蒙版，1=不透明，0=透明，长度 = W × H
+ */
+export function buildAlphaMask(annotationData, W, H, dilateRadius = 15) {
+    const total = annotationData.length;
+
+    // ══ Step 1: 脑区蒙版 (annotation ID > 1 = 脑组织) ══
+    const brainMask = new Uint8Array(total);
+    for (let i = 0; i < total; i++) {
+        brainMask[i] = annotationData[i] > 1 ? 1 : 0;
+    }
+
+    // ══ Step 2: 提取外围边界（脑组织与非脑组织交界）══
+    const boundary = new Uint8Array(total);
+    for (let i = 0; i < total; i++) {
+        if (!brainMask[i]) continue;
+        const x = i % W;
+        const y = (i / W) | 0;
+        let isBoundary = false;
+        for (let dy = -1; dy <= 1 && !isBoundary; dy++) {
+            const ny = y + dy;
+            if (ny < 0 || ny >= H) { isBoundary = true; break; }
+            for (let dx = -1; dx <= 1; dx++) {
+                if (dx === 0 && dy === 0) continue;
+                const nx = x + dx;
+                if (nx < 0 || nx >= W) { isBoundary = true; break; }
+                if (!brainMask[ny * W + nx]) { isBoundary = true; break; }
+            }
+        }
+        boundary[i] = isBoundary ? 1 : 0;
+    }
+
+    // ══ Step 3: 边界向外膨胀 → 透明度蒙版 ══
+    const alphaMask = new Uint8Array(brainMask);  // 以脑区蒙版为底
+    const r2 = dilateRadius * dilateRadius;
+    for (let i = 0; i < total; i++) {
+        if (!boundary[i]) continue;
+        const x = i % W;
+        const y = (i / W) | 0;
+        for (let dy = -dilateRadius; dy <= dilateRadius; dy++) {
+            const ny = y + dy;
+            if (ny < 0 || ny >= H) continue;
+            for (let dx = -dilateRadius; dx <= dilateRadius; dx++) {
+                if (dx * dx + dy * dy > r2) continue;  // 圆形膨胀
+                const nx = x + dx;
+                if (nx < 0 || nx >= W) continue;
+                alphaMask[ny * W + nx] = 1;
+            }
+        }
+    }
+
+    return alphaMask;
+}

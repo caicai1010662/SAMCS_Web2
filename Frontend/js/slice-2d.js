@@ -11,7 +11,7 @@
 
 import { getSliceGeometry } from './coords.js';
 import { getLruCache, setLruCache, SLICE_CACHE_LIMIT } from './cache.js';
-import { buildBoundaryMask8, drawDilatedBoundary } from './slice-boundary.js';
+import { buildBoundaryMask8, drawDilatedBoundary, buildAlphaMask } from './slice-boundary.js';
 
 // ══════════════════════════════════════════════════════════
 // 状态
@@ -111,10 +111,27 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
     ].join('|');
 
     if (!currentBaseImageData || currentBaseImageKey !== baseImageKey) {
+        // ══ 构建透明度蒙版：基于 annotation 提取脑区边界并向外膨胀 ══
+        //   🔧可调: dilateRadius = 膨胀半径 (px)，二次轮廓超出脑边界的距离
+        const alphaMask = currentAnnotationData
+            ? buildAlphaMask(currentAnnotationData, W, H, 15)
+            : null;
+
         const imgData = ctx2d.createImageData(W, H);
 
         // ---- Pass 1: 灰度底图 + 彩色脑区填充 ----
         for (let i = 0; i < currentSliceData.length; i++) {
+            // ── 透明度判断（独立于 showTemplate / showOverlay）──
+            const isBrain = alphaMask ? alphaMask[i] === 1 : true;
+            if (!isBrain) {
+                const idx = i * 4;
+                imgData.data[idx]     = 0;
+                imgData.data[idx + 1] = 0;
+                imgData.data[idx + 2] = 0;
+                imgData.data[idx + 3] = 0;
+                continue;
+            }
+
             let r = 0, g = 0, b = 0;
 
             if (showTemplate) {

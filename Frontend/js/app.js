@@ -62,7 +62,7 @@ let currentPlane = 'coronal';
 // ═══════════════════════════════════════════════════════════════════════════
 
 const canvas2d = document.getElementById('sliceCanvas');
-const ctx2d = canvas2d.getContext('2d');
+const ctx2d = canvas2d.getContext('2d', { alpha: true, willReadFrequently: true });
 const sliceStatusEl = document.getElementById('sliceStatus');
 const regionAcronym3dEl = document.getElementById('regionAcronym3d');
 const regionFullName3dEl = document.getElementById('regionFullName3d');
