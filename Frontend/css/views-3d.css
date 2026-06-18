@@ -29,9 +29,9 @@
 
 #stereotaxicPanel {
     position: absolute;
-    top: 30%;
+    top: 33%;
     right: 5px;
-    bottom: 30%;
+    bottom: 33%;
     z-index: 18;
     display: flex;
     flex-direction: row;
@@ -80,7 +80,7 @@
     border-left: none;
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-    width: 350px;
+    width: 300px;
     overflow-y: auto;
 }
 
@@ -92,13 +92,15 @@
 }
 
 #stereotaxicCtrls label {
-    font-size: 10px;
+    font-size: 15px;
+    font-weight: bold;
     margin-top: 4px;
     justify-content: space-between;
 }
 
 #stereotaxicCtrls .val {
-    font-size: 9px;
+    font-size: 15px;
+    font-weight: bold;
     min-width: 32px;
     text-align: right;
 }
@@ -194,29 +196,27 @@
     pointer-events: none;
     text-align: right;
     white-space: nowrap;
-    /* 半透底确保在脑模型上可读 */
-    background: rgba(255, 255, 255, 0.85);
-    padding: 5px 20px;
+    /* 深色底，无阴影 */
+    background: rgba(20, 20, 20, 0.78);
+    padding: 6px 22px;
     border-radius: var(--radius-sm);
-    border: 1px solid var(--border-light);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.07);
+    border: none;
 }
 
 #regionInfo3d #regionAcronym3d {
-    font-size: 16px;
-    font-weight: 700;
-    color: var(--accent-blue);
+    font-size: 20px;
+    font-weight: 800;
+    color: #fff;
 }
 
 #regionInfo3d #regionFullName3d {
-    font-size: 14px;
-    font-weight: 400;
-    color: var(--text-muted);
+    font-size: 16px;
+    font-weight: 700;
+    color: #bbb;
 }
 
-/* " - " 分隔符由 JS 动态拼接，本处预留 span 间空隙 */
 #regionInfo3d #regionAcronym3d::after {
     content: ' — ';
-    color: var(--text-muted);
+    color: #888;
     font-weight: 400;
 }
