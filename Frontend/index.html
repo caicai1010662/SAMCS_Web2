@@ -31,25 +31,16 @@
     <!-- ═══════════════════════════════════════════════════════════════════ -->
     <div id="workspace" class="view-3d">
 
-        <!-- ── 顶部栏：视图切换 + 当前脑区名称（3D 可见，2D 时 JS 隐藏）── -->
+        <!-- ── 顶部栏：当前脑区名称 ── -->
         <div id="topBar">
-            <div id="mainViewBtns">
-                <button data-main-view="3d" class="btn-segmented active">3D 模型</button>
-                <button data-main-view="2d" class="btn-segmented">2D 切片</button>
-            </div>
             <div id="regionInfo3d">
                 <div id="regionAcronym3d">计算中...</div>
                 <div id="regionFullName3d"></div>
             </div>
         </div><!-- /#topBar -->
 
-        <!-- ── 工具栏：切面切换按钮 + 图层复选框 ── -->
+        <!-- ── 工具栏：图层复选框 ── -->
         <div id="toolBar">
-            <div id="sliceViewBtns">
-                <button data-plane="coronal" class="btn-segmented active">冠状</button>
-                <button data-plane="sagittal" class="btn-segmented">矢状</button>
-                <button data-plane="horizontal" class="btn-segmented">水平</button>
-            </div>
             <!-- 🔧可调: 复选框默认勾选状态 — 修改 checked 属性即可 -->
             <div id="sliceOverlayCtrls">
                 <label><input type="checkbox" id="showTemplate" checked> 灰度模板</label>
@@ -60,6 +51,13 @@
 
         <!-- ── 舞台区：3D 面板 / 2D 面板互斥切换（通过 .active 类控制）── -->
         <div id="stage">
+
+            <!-- 切面切换按钮 — 左侧竖排，始终可见，点击即切到对应 2D 大图 -->
+            <div id="sliceViewBtns">
+                <button data-plane="coronal" class="btn-segmented active">冠状</button>
+                <button data-plane="sagittal" class="btn-segmented">矢状</button>
+                <button data-plane="horizontal" class="btn-segmented">水平</button>
+            </div>
 
             <!-- ══════════════════════════════════════════════════════════ -->
             <!-- 3D 面板：Three.js WebGL 渲染 + 探针条带 -->

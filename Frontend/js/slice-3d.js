@@ -90,13 +90,15 @@ export function updateSlice3dMesh(ap, ml, dv, bl, currentPlane) {
 /**
  * 将 currentBaseImageData 刷到 3D 切片纹理上。
  *
+ * 可见性由调用方管理（switchTo3D / switchToSlice / showSlice3D change），
+ * 本函数只负责纹理更新，不再设置 slice3dMesh.visible。
+ *
  * @param {number} ap, ml, dv, bl - Bregma 坐标
  * @param {string} currentPlane - 切面类型
- * @param {string} currentMainView - 当前主视图 ('3d'|'2d')
  * @param {boolean} hasSliceData - currentSliceData 是否存在
  * @param {ImageData|null} baseImageData - 预渲染的 2D 基底图
  */
-export function refreshSlice3D(ap, ml, dv, bl, currentPlane, currentMainView, hasSliceData, baseImageData) {
+export function refreshSlice3D(ap, ml, dv, bl, currentPlane, hasSliceData, baseImageData) {
     if (!showSlice3D || !slice3dMesh || !hasSliceData) {
         if (slice3dMesh) slice3dMesh.visible = false;
         return;
@@ -119,6 +121,4 @@ export function refreshSlice3D(ap, ml, dv, bl, currentPlane, currentMainView, ha
         offscreen3dCtx.putImageData(baseImageData, 0, 0);
         slice3dTexture.needsUpdate = true;
     }
-
-    slice3dMesh.visible = currentMainView === '3d';
 }

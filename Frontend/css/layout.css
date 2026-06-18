@@ -5,7 +5,6 @@
      - 侧栏 (#sidebar) — 右侧控制面板，320px 固定宽度
      - 工作区 (#workspace) — 左侧弹性区域，包含 topBar/toolBar/stage
      - 舞台 (#stage) — 2D Canvas / 3D WebGL 渲染区
-     - 视图切换 (view-3d / view-2d) — 控制不同视图下的元素显隐
      - 玻璃面板 (.glass-pane, .main-pane) — 2D/3D 视图切换容器
 
    依赖: tokens.css (CSS 变量)
@@ -96,43 +95,13 @@
 
 #topBar {
     padding: 0 8px;
+    justify-content: flex-end;  /* 只剩脑区名称，靠右对齐 */
 }
 
 #toolBar {
     padding: 0 8px 2px;
     border-bottom: 1px solid var(--border-light);
     justify-content: flex-start;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   视图切换 — 2D / 3D 模式下的元素显隐
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-/* 3D 模式：隐藏切面按钮和叠加层控制 */
-#workspace.view-3d #sliceViewBtns,
-#workspace.view-3d #sliceOverlayCtrls {
-    display: none;
-}
-
-/* 2D 模式：叠加层控制靠右对齐 */
-#workspace.view-2d #sliceOverlayCtrls {
-    margin-left: auto;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   主视图切换按钮组 — 3D 模型 / 2D 切片
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-#mainViewBtns {
-    display: flex;
-    gap: 2px;
-}
-
-/* 配色与状态由 .btn-segmented (controls.css) 统一提供，
-   此处仅覆写本组专用的尺寸 */
-#mainViewBtns button {
-    padding: 4px 10px;
-    font-size: 12px;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

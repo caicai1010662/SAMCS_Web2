@@ -24,6 +24,32 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
+   切面切换按钮 — 3D 视图左侧竖排
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+#sliceViewBtns {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;     /* 竖排 */
+    gap: 4px;
+    /* 半透明白底，与 .btn-segmented 协调 */
+    background: rgba(255, 255, 255, 0.85);
+    padding: 6px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-light);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+#sliceViewBtns button {
+    padding: 5px 14px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
    脑区信息显示 — 位于 topBar 右侧
    ═══════════════════════════════════════════════════════════════════════════ */
 

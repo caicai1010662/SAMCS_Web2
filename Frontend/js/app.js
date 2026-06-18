@@ -5,7 +5,7 @@
 //   - 模块导入与 DOM 引用
 //   - 脑区字典加载 (PapaParse)
 //   - 运动学主循环 (updateKinematics) — 串联所有模块
-//   - 视图切换 (setMainView)
+//   - 视图切换 (switchTo3D / switchToSlice) — 左侧竖排按钮驱动
 //   - 事件绑定 — 滑块 / 按钮 / 复选框 / resize
 //   - 启动 — 加载字典 + 脑模型 + 动画循环
 //
@@ -53,9 +53,6 @@ let lastVoxelML = -1, lastVoxelDV = -1, lastVoxelAP = -1;
 
 /** 最近一次 Bregma 坐标（供视图切换和 resize 时重绘） */
 let lastBregmaAP = 0, lastBregmaML = 0, lastBregmaDV = 0, lastBL = 4.1;
-
-/** 当前主视图 ('3d' | '2d') */
-let currentMainView = '3d';
 
 /** 当前切面类型 ('coronal' | 'sagittal' | 'horizontal') */
 let currentPlane = 'coronal';
@@ -196,7 +193,7 @@ async function updateKinematics() {
 
     // ── Step 9: 刷新 3D 切片平面纹理 ──
     refreshSlice3D(
-        ap, ml, dv, bl, currentPlane, currentMainView,
+        ap, ml, dv, bl, currentPlane,
         !!currentSliceData, currentBaseImageData,
     );
 
@@ -205,7 +202,7 @@ async function updateKinematics() {
         ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
         sliceStatusEl, currentSliceKey, brainDict,
         (imgData) => refreshSlice3D(
-            ap, ml, dv, bl, currentPlane, currentMainView,
+            ap, ml, dv, bl, currentPlane,
             !!currentSliceData, imgData,
         ),
     );
@@ -220,7 +217,7 @@ async function updateKinematics() {
 
 /**
  * 使用最近记录的坐标重绘 2D 切片。
- * 用于视图切换、图层开关、窗口缩放等场景。
+ * 用于图层开关、窗口缩放等场景。
  */
 function triggerDraw2D() {
     draw2DFromCurrentCoords(
@@ -230,7 +227,7 @@ function triggerDraw2D() {
             ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
             sliceStatusEl, currentSliceKey, brainDict,
             (imgData) => refreshSlice3D(
-                ap, ml, dv, bl, currentPlane, currentMainView,
+                ap, ml, dv, bl, currentPlane,
                 !!currentSliceData, imgData,
             ),
         ),
@@ -243,57 +240,71 @@ function triggerDraw2D() {
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * 切换 3D 模型视图 ↔ 2D 切片视图。
- *
- * @param {string} view - '3d' | '2d'
+ * 切换到 3D 模型视图（首页）。
+ * 隐藏 2D 切片面板，显示 3D 面板，恢复 3D 切片平面可见性。
  */
-function setMainView(view) {
-    currentMainView = view;
+function switchTo3D() {
+    // 清空按钮 active 状态
+    document.querySelectorAll('#sliceViewBtns button')
+        .forEach(b => b.classList.remove('active'));
 
-    // 切换按钮 active 状态
-    document.querySelectorAll('#mainViewBtns button').forEach(button => {
-        button.classList.toggle('active', button.dataset.mainView === view);
+    // 切换面板
+    threePane.classList.add('active');
+    slicePane.classList.remove('active');
+    workspaceEl.classList.add('view-3d');
+    workspaceEl.classList.remove('view-2d');
+    document.getElementById('regionInfo3d').style.display = '';
+
+    // 3D 切片平面可见性
+    if (slice3dMesh) slice3dMesh.visible = showSlice3D && !!currentSliceData;
+
+    requestAnimationFrame(() => {
+        resizeThreeView();
+        updateProbeAreaStripSize(brainDict);
     });
+    updateKinematics();
+}
 
-    // 切换视图面板
-    threePane.classList.toggle('active', view === '3d');
-    slicePane.classList.toggle('active', view === '2d');
-    workspaceEl.classList.toggle('view-3d', view === '3d');
-    workspaceEl.classList.toggle('view-2d', view === '2d');
-    document.getElementById('regionInfo3d').style.display = view === '3d' ? '' : 'none';
-
-    if (view === '3d') {
-        if (slice3dMesh) slice3dMesh.visible = showSlice3D && !!currentSliceData;
-        requestAnimationFrame(() => {
-            resizeThreeView();
-            updateProbeAreaStripSize(brainDict);
-        });
-        updateKinematics();
-    } else {
-        if (slice3dMesh) slice3dMesh.visible = false;
-        requestAnimationFrame(() => triggerDraw2D());
+/**
+ * 切换到指定切面的 2D 切片大图。
+ * 若当前已在该切面，则返回 3D 视图（toggle 行为）。
+ *
+ * @param {string} plane - 'coronal' | 'sagittal' | 'horizontal'
+ */
+function switchToSlice(plane) {
+    // 已在 2D 且同一平面 → 回到 3D
+    if (slicePane.classList.contains('active') && currentPlane === plane) {
+        switchTo3D();
+        return;
     }
+
+    // 高亮按钮
+    document.querySelectorAll('#sliceViewBtns button')
+        .forEach(b => b.classList.toggle('active', b.dataset.plane === plane));
+    currentPlane = plane;
+
+    // 切换面板
+    threePane.classList.remove('active');
+    slicePane.classList.add('active');
+    workspaceEl.classList.remove('view-3d');
+    workspaceEl.classList.add('view-2d');
+    document.getElementById('regionInfo3d').style.display = 'none';
+
+    // 隐藏 3D 切片平面
+    if (slice3dMesh) slice3dMesh.visible = false;
+
+    resetSliceCoord();
+    updateKinematics();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 事件绑定
 // ═══════════════════════════════════════════════════════════════════════════
 
-// ── 主视图切换（3D / 2D）──
-document.getElementById('mainViewBtns').addEventListener('click', (e) => {
-    if (e.target.tagName !== 'BUTTON') return;
-    setMainView(e.target.dataset.mainView);
-});
-
-// ── 切面切换（冠状 / 矢状 / 水平）──
+// ── 切面切换（冠状 / 矢状 / 水平）+ 3D 回退 toggle ──
 document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
     if (e.target.tagName !== 'BUTTON') return;
-    document.querySelectorAll('#sliceViewBtns button')
-        .forEach(b => b.classList.remove('active'));
-    e.target.classList.add('active');
-    currentPlane = e.target.dataset.plane;
-    resetSliceCoord();
-    updateKinematics();
+    switchToSlice(e.target.dataset.plane);
 });
 
 // ── 滑块 input 事件（6 个滑块统一处理）──
@@ -325,12 +336,13 @@ document.getElementById('showSlice3D').addEventListener('change', (e) => {
     if (showSlice3D) {
         refreshSlice3D(
             lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL,
-            currentPlane, currentMainView, !!currentSliceData, currentBaseImageData,
+            currentPlane, !!currentSliceData, currentBaseImageData,
         );
     }
+    // 3D 切片平面仅在 3D 面板激活时可见
     if (slice3dMesh) {
         slice3dMesh.visible = (
-            currentMainView === '3d' && showSlice3D && !!currentSliceData
+            threePane.classList.contains('active') && showSlice3D && !!currentSliceData
         );
     }
 });
@@ -338,22 +350,21 @@ document.getElementById('showSlice3D').addEventListener('change', (e) => {
 // ── 窗口缩放 ──
 window.addEventListener('resize', () => {
     resizeThreeView();
-    if (currentMainView === '3d') updateProbeAreaStripSize(brainDict);
-    if (currentMainView === '2d') {
-        draw2DFromCurrentCoords(
-            lastVoxelAP, lastVoxelML, lastVoxelDV,
-            lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL,
-            (ap, ml, dv, bl) => drawSliceForPlane(
-                ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
-                sliceStatusEl, currentSliceKey, brainDict,
-                (imgData, key) => refreshSlice3D(
-                    ap, ml, dv, bl, currentPlane, currentMainView,
-                    !!currentSliceData, imgData,
-                ),
+    updateProbeAreaStripSize(brainDict);
+    // 2D 切片也始终重绘（即使隐藏也不浪费——下次切到 2D 时已就绪）
+    draw2DFromCurrentCoords(
+        lastVoxelAP, lastVoxelML, lastVoxelDV,
+        lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL,
+        (ap, ml, dv, bl) => drawSliceForPlane(
+            ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
+            sliceStatusEl, currentSliceKey, brainDict,
+            (imgData) => refreshSlice3D(
+                ap, ml, dv, bl, currentPlane,
+                !!currentSliceData, imgData,
             ),
-            currentSliceKey,
-        );
-    }
+        ),
+        currentSliceKey,
+    );
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
