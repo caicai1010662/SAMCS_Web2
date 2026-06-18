@@ -169,6 +169,28 @@ function getVoxelKey(vAP, vDV, vML) {
     return `${vAP}:${vDV}:${vML}`;
 }
 
+function getBregmaVolumeBounds(bl) {
+    const { ccfToBregma } = getTransformMatrices(bl);
+    const corners = [
+        [0, 0, 0], [AP_SIZE_FULL - 1, 0, 0], [0, DV_SIZE_FULL - 1, 0], [AP_SIZE_FULL - 1, DV_SIZE_FULL - 1, 0],
+        [0, 0, ML_SIZE_FULL - 1], [AP_SIZE_FULL - 1, 0, ML_SIZE_FULL - 1],
+        [0, DV_SIZE_FULL - 1, ML_SIZE_FULL - 1], [AP_SIZE_FULL - 1, DV_SIZE_FULL - 1, ML_SIZE_FULL - 1],
+    ].map(([x, y, z]) => new THREE.Vector3(x, y, z).applyMatrix4(ccfToBregma));
+
+    return corners.reduce((bounds, p) => ({
+        apMin: Math.min(bounds.apMin, p.x),
+        apMax: Math.max(bounds.apMax, p.x),
+        dvMin: Math.min(bounds.dvMin, p.y),
+        dvMax: Math.max(bounds.dvMax, p.y),
+        mlMin: Math.min(bounds.mlMin, p.z),
+        mlMax: Math.max(bounds.mlMax, p.z),
+    }), {
+        apMin: Infinity, apMax: -Infinity,
+        dvMin: Infinity, dvMax: -Infinity,
+        mlMin: Infinity, mlMax: -Infinity,
+    });
+}
+
 function invalidateBaseLayer() {
     currentBaseImageKey = "";
     currentBaseImageData = null;
@@ -426,8 +448,10 @@ scene.add(probeGroup);
 
 const AP_SIZE_FULL = 1320, DV_SIZE_FULL = 800, ML_SIZE_FULL = 1140;
 
-// 离屏 Canvas
+// 离屏 Canvas — 初始化为最大切片尺寸，避免后续 resize
 offscreen3d = document.createElement('canvas');
+offscreen3d.width = 1320;
+offscreen3d.height = 1320;
 offscreen3dCtx = offscreen3d.getContext('2d', { willReadFrequently: true });
 
 // 纹理
@@ -456,22 +480,20 @@ scene.add(slice3dMesh);
  * 根据当前切面类型（冠状/矢状/水平）计算四个角在 Bregma 空间的坐标。
  */
 function updateSlice3dMesh(ap, ml, dv, bl) {
-    const sf = bl / STD_BL_DIST;
-    const apMin = (0 - BREGMA_CCF.x) * CCF_SCALE_MM.x * sf;
-    const apMax = (AP_SIZE_FULL - 1 - BREGMA_CCF.x) * CCF_SCALE_MM.x * sf;
-    const dvMin = (0 - BREGMA_CCF.y) * CCF_SCALE_MM.y * sf;
-    const dvMax = (DV_SIZE_FULL - 1 - BREGMA_CCF.y) * CCF_SCALE_MM.y * sf;
-    const mlMin = (0 - BREGMA_CCF.z) * CCF_SCALE_MM.z * sf;
-    const mlMax = (ML_SIZE_FULL - 1 - BREGMA_CCF.z) * CCF_SCALE_MM.z * sf;
+    const bounds = getBregmaVolumeBounds(bl);
+    const apStart = bounds.apMax, apEnd = bounds.apMin;
+    const dvStart = bounds.dvMin, dvEnd = bounds.dvMax;
+    const mlStart = bounds.mlMin, mlEnd = bounds.mlMax;
 
-    // [BL, BR, TR, TL], Three.js: X=AP, Y=-DV, Z=ML
+    // UV 顶点顺序为 [左上, 右上, 右下, 左下]。
+    // 必须与后端切片像素布局一致：coronal W=ML/H=DV, sagittal W=AP/H=DV, horizontal W=ML/H=AP。
     let corners;
     if (currentPlane === 'coronal')
-        corners = [[ap,-dvMax,mlMin],[ap,-dvMax,mlMax],[ap,-dvMin,mlMax],[ap,-dvMin,mlMin]];
+        corners = [[ap, -dvStart, mlStart], [ap, -dvStart, mlEnd], [ap, -dvEnd, mlEnd], [ap, -dvEnd, mlStart]];
     else if (currentPlane === 'sagittal')
-        corners = [[apMax,-dvMax,ml],[apMin,-dvMax,ml],[apMin,-dvMin,ml],[apMax,-dvMin,ml]];
+        corners = [[apStart, -dvStart, ml], [apEnd, -dvStart, ml], [apEnd, -dvEnd, ml], [apStart, -dvEnd, ml]];
     else
-        corners = [[apMin,-dv,mlMin],[apMax,-dv,mlMin],[apMax,-dv,mlMax],[apMin,-dv,mlMax]];
+        corners = [[apStart, -dv, mlStart], [apStart, -dv, mlEnd], [apEnd, -dv, mlEnd], [apEnd, -dv, mlStart]];
 
     const verts = new Float32Array(corners.flat());
     const uvs = new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]);
@@ -849,23 +871,29 @@ async function updateKinematics() {
  * @param {number} ml - 当前探针的 ML Bregma 坐标
  * @param {number} dv - 当前探针的 DV Bregma 坐标
  */
-function bregmaAxisPixel(value, origin, scale, bl) {
-    return origin + value / (scale * (bl / STD_BL_DIST));
+function axisPixel(value, start, end, size) {
+    if (Math.abs(end - start) < 1e-12) return 0;
+    return (value - start) * (size - 1) / (end - start);
 }
 
 function getSliceGeometry(ap, ml, dv, bl) {
-    const apX = bregmaAxisPixel(ap, BREGMA_CCF.x, CCF_SCALE_MM.x, bl);
-    const dvY = bregmaAxisPixel(dv, BREGMA_CCF.y, CCF_SCALE_MM.y, bl);
-    const mlX = bregmaAxisPixel(ml, BREGMA_CCF.z, CCF_SCALE_MM.z, bl);
+    const bounds = getBregmaVolumeBounds(bl);
+    const apStart = bounds.apMax, apEnd = bounds.apMin;
+    const dvStart = bounds.dvMin, dvEnd = bounds.dvMax;
+    const mlStart = bounds.mlMin, mlEnd = bounds.mlMax;
+
+    const apPixel = axisPixel(ap, apStart, apEnd, AP_SIZE_FULL);
+    const dvPixel = axisPixel(dv, dvStart, dvEnd, DV_SIZE_FULL);
+    const mlPixel = axisPixel(ml, mlStart, mlEnd, ML_SIZE_FULL);
 
     switch (currentPlane) {
         case 'coronal':
         default:
-            return { W: 1140, H: 800, crossX: mlX, crossY: dvY };
+            return { W: ML_SIZE_FULL, H: DV_SIZE_FULL, crossX: mlPixel, crossY: dvPixel };
         case 'sagittal':
-            return { W: 1320, H: 800, crossX: apX, crossY: dvY };
+            return { W: AP_SIZE_FULL, H: DV_SIZE_FULL, crossX: apPixel, crossY: dvPixel };
         case 'horizontal':
-            return { W: 1140, H: 1320, crossX: mlX, crossY: apX };
+            return { W: ML_SIZE_FULL, H: AP_SIZE_FULL, crossX: mlPixel, crossY: apPixel };
     }
 }
 

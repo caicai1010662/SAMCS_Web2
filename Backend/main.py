@@ -237,9 +237,22 @@ def _ccf_to_bregma(ccf_ap, ccf_dv, ccf_ml, bl_mm=4.1):
     return bregma_ap, bregma_dv, bregma_ml
 
 
-def _bregma_axis_values(size: int, origin: float, scale: float):
-    """Return Bregma-axis coordinates whose pixel indices match the atlas axis."""
-    return (np.arange(size, dtype=np.float32) - origin) * scale
+def _bregma_volume_bounds(bl_mm: float):
+    corners = np.array([
+        [0, 0, 0], [AP_SIZE - 1, 0, 0], [0, DV_SIZE - 1, 0], [AP_SIZE - 1, DV_SIZE - 1, 0],
+        [0, 0, ML_SIZE - 1], [AP_SIZE - 1, 0, ML_SIZE - 1],
+        [0, DV_SIZE - 1, ML_SIZE - 1], [AP_SIZE - 1, DV_SIZE - 1, ML_SIZE - 1],
+    ], dtype=np.float32)
+    b_ap, b_dv, b_ml = _ccf_to_bregma(corners[:, 0], corners[:, 1], corners[:, 2], bl_mm)
+    return {
+        "ap_min": float(np.min(b_ap)), "ap_max": float(np.max(b_ap)),
+        "dv_min": float(np.min(b_dv)), "dv_max": float(np.max(b_dv)),
+        "ml_min": float(np.min(b_ml)), "ml_max": float(np.max(b_ml)),
+    }
+
+
+def _axis_values(start: float, end: float, size: int):
+    return np.linspace(start, end, size, dtype=np.float32)
 
 
 def _bregma_slice_grid(plane: str, ap_mm: float, ml_mm: float, dv_mm: float, bl_mm: float):
@@ -251,10 +264,10 @@ def _bregma_slice_grid(plane: str, ap_mm: float, ml_mm: float, dv_mm: float, bl_
     sagittal  -> W=AP, H=DV
     horizontal-> W=ML, H=AP
     """
-    scale = SCALE_MM * (bl_mm / 4.1)
-    ap_axis = _bregma_axis_values(AP_SIZE, BREGMA_CCF[0], scale[0])
-    dv_axis = _bregma_axis_values(DV_SIZE, BREGMA_CCF[1], scale[1])
-    ml_axis = _bregma_axis_values(ML_SIZE, BREGMA_CCF[2], scale[2])
+    bounds = _bregma_volume_bounds(bl_mm)
+    ap_axis = _axis_values(bounds["ap_max"], bounds["ap_min"], AP_SIZE)
+    dv_axis = _axis_values(bounds["dv_min"], bounds["dv_max"], DV_SIZE)
+    ml_axis = _axis_values(bounds["ml_min"], bounds["ml_max"], ML_SIZE)
 
     if plane == "coronal":
         plane_ml, plane_dv = np.meshgrid(ml_axis, dv_axis)
