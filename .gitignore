@@ -49,10 +49,10 @@ package-lock.json
 Data/*.npy
 
 # ---- Generated / heavy atlas assets ----
+# GLB 脑模型文件已启用 Draco 压缩，允许同步
 Data/*.obj
 Data/*.stl
 Data/*.ply
-Data/*.glb
 Data/*.gltf
 
 # ---- Reference PDFs / papers ----
