@@ -1,8 +1,11 @@
 # =============================================================================
-# SAMCS .gitignore
+# SAMCS 项目 .gitignore — 告诉 Git 哪些文件不要上传
 # =============================================================================
+# 规则很简单：你放在项目文件夹里，但不想提交到仓库的文件，写在这里。
+# 常见原因：太大（数据文件）、自动生成（缓存）、包含密码（配置）、因人而异（IDE 设置）
 
-# ---- Python caches / runtime artifacts ----
+# ---- Python：运行时生成的缓存 ----
+# 这些是 Python 运行后自动产生的，删了下次运行还会自动生成，没必要上传
 __pycache__/
 *.py[cod]
 *$py.class
@@ -10,59 +13,63 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 
-# ---- Python virtual environments ----
+# ---- Python：虚拟环境 ----
+# 每个开发者自己创建，不需要上传（用 requirements.txt 重建即可）
 .venv/
 venv/
 env/
 ENV/
 
-# ---- Local environment / secrets ----
+# ---- 敏感文件：本地配置和密钥 ----
+# 里面可能包含密码、API 密钥，绝对不能上传
 .env
 .env.*
-!.env.example
+!.env.example          # 但 .env.example（示例模板）可以上传
 
-# ---- IDE / assistant local state ----
+# ---- IDE 和编辑器：个人设置 ----
+# 每个人的编辑器配置不同，上传了反而容易冲突
 .vscode/
 .idea/
 .claude/
 .agents/
 .codex/
 
-# ---- OS metadata ----
-.DS_Store
-Thumbs.db
-Desktop.ini
+# ---- 操作系统：自动生成的垃圾文件 ----
+.DS_Store              # macOS 访达生成的隐藏文件
+Thumbs.db              # Windows 缩略图缓存
+Desktop.ini            # Windows 桌面配置
 
-# ---- Node / frontend local tooling ----
+# ---- 前端：Node.js 依赖包 ----
+# node_modules 通常有几万个文件、几百 MB，绝对不要上传
+# 用 package.json + npm install 就能重建
 node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# This project currently imports browser CDN modules directly. If a real
-# package-managed frontend is added later, remove these two ignore rules.
+# 当前项目直接通过 CDN 加载前端库（Three.js 等），不使用 npm
+# 如果将来改用 npm 管理前端包，请删除下面两行
 package.json
 package-lock.json
 
-# ---- Large Allen CCF atlas volumes ----
+# ---- 数据文件：太大，不适合 Git ----
+# 两个 .npy 脑图谱文件合计约 4.6 GB，远超 GitHub 限制（100 MB）
+# 需要从 Allen Institute 下载或由项目组提供
 Data/*.npy
 
-# ---- Generated / heavy atlas assets ----
-# GLB 脑模型文件已启用 Draco 压缩，允许同步
+# ---- 3D 模型：旧格式 ----
+# 项目现在统一使用 GLB 格式（Draco 压缩），以下旧格式不再需要
 Data/*.obj
 Data/*.stl
 Data/*.ply
 Data/*.gltf
 
-# ---- Reference PDFs / papers ----
+# ---- 文献资料：PDF 论文 ----
+# 供参考，但不需要放在代码仓库里
 Data/*.pdf
 
-# ---- Local atlas reference/source files ----
-Data/*.m
-Data/structure_tree_safe_2017.csv
-
-# ---- Local outputs ----
+# ---- 本地输出：日志和临时文件 ----
 logs/
 *.log
 tmp/
