@@ -24,6 +24,60 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
+   脑立体定位控件 — 3D 视图右侧竖排
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+#stereotaxicCtrls {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    bottom: 54px;               /* 留出底部按钮空间 */
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    pointer-events: auto;
+    /* 半透明白底 */
+    background: rgba(255, 255, 255, 0.88);
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-light);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    width: 155px;
+    overflow-y: auto;
+}
+
+#stereotaxicCtrls .section-title {
+    font-size: 10px;
+    padding: 0 0 4px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--border-light);
+}
+
+#stereotaxicCtrls .ctrl-group {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+#stereotaxicCtrls label {
+    font-size: 10px;
+    margin-top: 4px;
+    justify-content: space-between;
+}
+
+#stereotaxicCtrls .val {
+    font-size: 9px;
+    min-width: 32px;
+    text-align: right;
+}
+
+#stereotaxicCtrls input[type="range"] {
+    width: 100%;
+    margin: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
    切面切换按钮 — 3D 视图左下方横排，按钮各自独立
    ═══════════════════════════════════════════════════════════════════════════ */
 

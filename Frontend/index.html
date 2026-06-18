@@ -64,6 +64,25 @@
                 <!-- Three.js 渲染容器 — JS 自动挂载 WebGL canvas -->
                 <div id="threejs-container"></div>
 
+                <!-- 脑立体定位控件 — 右侧竖排 -->
+                <div id="stereotaxicCtrls">
+                    <div class="section-title">脑立体定位</div>
+                    <div class="ctrl-group">
+                        <label for="sliderBL">B-L <span id="valBL" class="val">4.100</span></label>
+                        <input type="range" id="sliderBL" min="3.0" max="5.0" step="0.001" value="4.1">
+                        <label for="sliderRot">Rot <span id="valRot" class="val">0.000</span></label>
+                        <input type="range" id="sliderRot" min="-180" max="180" step="0.5" value="0">
+                        <label for="sliderPitch">Pit <span id="valPitch" class="val">90.000</span></label>
+                        <input type="range" id="sliderPitch" min="0" max="90" step="0.5" value="90">
+                        <label for="sliderAP">AP <span id="valAP" class="val">0.000</span></label>
+                        <input type="range" id="sliderAP" min="-8.5" max="6.0" step="0.05" value="0">
+                        <label for="sliderML">ML <span id="valML" class="val">0.000</span></label>
+                        <input type="range" id="sliderML" min="-5.0" max="5.0" step="0.05" value="0">
+                        <label for="sliderDV">DV <span id="valDV" class="val">0.000</span></label>
+                        <input type="range" id="sliderDV" min="-1.0" max="6.5" step="0.05" value="0">
+                    </div>
+                </div>
+
                 <!-- 探针脑区条带 — Canvas 2D 绘制，位于模型左侧 -->
                 <canvas id="probeAreaStrip" width="64" height="300"></canvas>
 
@@ -83,29 +102,6 @@
 
         </div><!-- /#stage -->
     </div><!-- /#workspace -->
-
-    <!-- ═══════════════════════════════════════════════════════════════════════ -->
-    <!-- 右侧控制面板 — 探针立体定位参数（垂直堆叠）                    -->
-    <!-- ═══════════════════════════════════════════════════════════════════════ -->
-    <div id="sidebar">
-        <div class="section-title">脑立体定位</div>
-        <div class="control-group">
-            <!-- 🔧可调: min/max = 范围, step = 步进, value = 默认值 -->
-            <label for="sliderBL">B-L <span id="valBL" class="val">4.100</span></label>
-            <input type="range" id="sliderBL" min="3.0" max="5.0" step="0.001" value="4.1">
-            <label for="sliderRot">Rot <span id="valRot" class="val">0.000</span></label>
-            <input type="range" id="sliderRot" min="-180" max="180" step="0.5" value="0">
-            <label for="sliderPitch">Pit <span id="valPitch" class="val">90.000</span></label>
-            <input type="range" id="sliderPitch" min="0" max="90" step="0.5" value="90">
-            <label for="sliderAP">AP <span id="valAP" class="val">0.000</span></label>
-            <input type="range" id="sliderAP" min="-8.5" max="6.0" step="0.05" value="0">
-            <label for="sliderML">ML <span id="valML" class="val">0.000</span></label>
-            <input type="range" id="sliderML" min="-5.0" max="5.0" step="0.05" value="0">
-            <label for="sliderDV">DV <span id="valDV" class="val">0.000</span></label>
-            <input type="range" id="sliderDV" min="-1.0" max="6.5" step="0.05" value="0">
-
-        </div>
-    </div><!-- /#sidebar -->
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!-- 应用入口 — ES Module，浏览器自动加载所有 JS 依赖链             -->

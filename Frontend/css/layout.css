@@ -2,8 +2,7 @@
    layout.css — 页面大布局与容器
 
    本文件定义 SAMCS 的骨架结构：
-     - 侧栏 (#sidebar) — 右侧控制面板，320px 固定宽度
-     - 工作区 (#workspace) — 左侧弹性区域
+     - 工作区 (#workspace) — 全宽弹性区域
      - 舞台 (#stage) — 3D WebGL 渲染 / 2D Canvas
      - 玻璃面板 (.glass-pane, .main-pane) — 3D/2D 视图切换容器
 
@@ -11,77 +10,7 @@
    ========================================================================== */
 
 /* ═══════════════════════════════════════════════════════════════════════════
-   侧栏 — 右侧控制面板
-   ═══════════════════════════════════════════════════════════════════════════ */
-
-#sidebar {
-    width: 320px;
-    min-width: 320px;
-    background: var(--bg-sidebar);
-    padding: 0;
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;           /* 控件过多时侧栏内部滚动 */
-    border-left: 1px solid var(--border-main);
-    box-sizing: border-box;
-    order: 2;                   /* Flex 排序：workspace(1) sidebar(2) */
-}
-
-/* ── 侧栏滚动条（细条，不占太多空间）── */
-#sidebar::-webkit-scrollbar { width: 6px; }
-#sidebar::-webkit-scrollbar-track { background: transparent; }
-#sidebar::-webkit-scrollbar-thumb {
-    background: #c1c1c1;
-    border-radius: 3px;
-}
-#sidebar::-webkit-scrollbar-thumb:hover { background: #a1a1a1; }
-#sidebar { scrollbar-width: thin; scrollbar-color: #c1c1c1 transparent; }
-
-/* 区块标题：大写、小字号、灰色 */
-.section-title {
-    color: var(--text-muted);
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-    padding: 8px 20px 4px;
-    margin: 0;
-    flex-shrink: 0;
-}
-
-/* 控制面板卡片：白底、轻边框、小圆角 */
-#status-box,
-.control-group {
-    background: var(--bg-card);
-    margin: 4px 8px;
-    padding: 10px 12px;
-    border: 1px solid var(--border-light);
-    border-radius: var(--radius-sm);
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-    min-height: 0;
-}
-
-#status-box { margin-top: 12px; }
-.control-group { margin-bottom: 8px; }
-
-/* 侧边栏内的复选框标签左对齐（覆盖 controls.css 的 space-between） */
-#sliceOverlayCtrls label {
-    justify-content: flex-start;
-    gap: 6px;
-    margin-top: 4px;
-    font-size: 12px;
-}
-#sliceOverlayCtrls {
-    border-top: 1px solid var(--border-light);
-    padding-top: 10px;
-    margin-top: 10px;
-}
-
-/* ═══════════════════════════════════════════════════════════════════════════
-   工作区 — 左侧主区域
+   工作区 — 全宽主区域
    ═══════════════════════════════════════════════════════════════════════════ */
 
 #workspace {
