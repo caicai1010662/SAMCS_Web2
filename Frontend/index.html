@@ -50,43 +50,45 @@
                 <button data-plane3d="horizontal">3D水平</button>
             </div>
 
+            <!-- 脑区名称 — 右上角，3D/2D 始终可见 -->
+            <div id="regionInfo3d">
+                <span id="regionAcronym3d">计算中...</span>
+                <span id="regionFullName3d"></span>
+            </div>
+
+            <!-- 脑立体定位控件 — 右侧可折叠面板，3D/2D 始终可见 -->
+            <div id="stereotaxicPanel">
+                <div id="stereoToggle">◀</div>
+                <div id="stereotaxicCtrls">
+                    <div class="ctrl-group">
+                        <label for="sliderBL">B-L <span id="valBL" class="val">4.100</span></label>
+                        <input type="range" id="sliderBL" min="3.0" max="5.0" step="0.001" value="4.1">
+                        <label for="sliderRot">Rot <span id="valRot" class="val">0.000</span></label>
+                        <input type="range" id="sliderRot" min="-180" max="180" step="0.5" value="0">
+                        <label for="sliderPitch">Pit <span id="valPitch" class="val">90.000</span></label>
+                        <input type="range" id="sliderPitch" min="0" max="90" step="0.5" value="90">
+                        <label for="sliderAP">AP <span id="valAP" class="val">0.000</span></label>
+                        <input type="range" id="sliderAP" min="-8.5" max="6.0" step="0.05" value="0">
+                        <label for="sliderML">ML <span id="valML" class="val">0.000</span></label>
+                        <input type="range" id="sliderML" min="-5.0" max="5.0" step="0.05" value="0">
+                        <label for="sliderDV">DV <span id="valDV" class="val">0.000</span></label>
+                        <input type="range" id="sliderDV" min="-1.0" max="6.5" step="0.05" value="0">
+                    </div>
+                </div>
+            </div>
+
             <!-- ══════════════════════════════════════════════════════════ -->
-            <!-- 3D 面板：Three.js WebGL 渲染 + 探针条带 + 脑区名称 -->
+            <!-- 3D 面板：Three.js WebGL 渲染 + 探针条带 -->
             <!-- ══════════════════════════════════════════════════════════ -->
             <div id="threePane" class="glass-pane main-pane active">
-
-                <!-- 脑区名称 — 3D 模型上方居中，格式 "简称 - 全称" -->
-                <div id="regionInfo3d">
-                    <span id="regionAcronym3d">计算中...</span>
-                    <span id="regionFullName3d"></span>
-                </div>
 
                 <!-- Three.js 渲染容器 — JS 自动挂载 WebGL canvas -->
                 <div id="threejs-container"></div>
 
-                <!-- 脑立体定位控件 — 右侧可折叠面板 -->
-                <div id="stereotaxicPanel">
-                    <div id="stereoToggle">◀</div>
-                    <div id="stereotaxicCtrls">
-                        <div class="ctrl-group">
-                            <label for="sliderBL">B-L <span id="valBL" class="val">4.100</span></label>
-                            <input type="range" id="sliderBL" min="3.0" max="5.0" step="0.001" value="4.1">
-                            <label for="sliderRot">Rot <span id="valRot" class="val">0.000</span></label>
-                            <input type="range" id="sliderRot" min="-180" max="180" step="0.5" value="0">
-                            <label for="sliderPitch">Pit <span id="valPitch" class="val">90.000</span></label>
-                            <input type="range" id="sliderPitch" min="0" max="90" step="0.5" value="90">
-                            <label for="sliderAP">AP <span id="valAP" class="val">0.000</span></label>
-                            <input type="range" id="sliderAP" min="-8.5" max="6.0" step="0.05" value="0">
-                            <label for="sliderML">ML <span id="valML" class="val">0.000</span></label>
-                            <input type="range" id="sliderML" min="-5.0" max="5.0" step="0.05" value="0">
-                            <label for="sliderDV">DV <span id="valDV" class="val">0.000</span></label>
-                            <input type="range" id="sliderDV" min="-1.0" max="6.5" step="0.05" value="0">
-                        </div>
-                    </div>
-                </div>
-
                 <!-- 探针脑区条带 — Canvas 2D 绘制，位于模型左侧 -->
                 <canvas id="probeAreaStrip" width="64" height="300"></canvas>
+
+            </div><!-- /#threePane -->
 
             </div><!-- /#threePane -->
 
