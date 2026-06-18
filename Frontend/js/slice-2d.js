@@ -24,6 +24,14 @@ export let showOverlay = false;
 export let currentBaseImageData = null;
 export let currentBaseImageKey = '';
 
+export function setShowTemplate(value) {
+    showTemplate = value;
+}
+
+export function setShowOverlay(value) {
+    showOverlay = value;
+}
+
 // ══════════════════════════════════════════════════════════
 // 切片缓存管理
 // ══════════════════════════════════════════════════════════

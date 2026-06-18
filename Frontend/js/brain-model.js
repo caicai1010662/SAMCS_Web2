@@ -48,7 +48,7 @@ export function loadBrainModel(resolution, onLoaded) {
 
             const material = new THREE.MeshStandardMaterial({
                 color: 0x808080,
-                roughness: 0.7,       // 🔧可调: 表面粗糙度
+                roughness: 0.7,
                 metalness: 0.05,
                 transparent: true,
                 opacity: 0.25,        // 🔧可调: 脑模型透明度 (0~1)

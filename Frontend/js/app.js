@@ -31,10 +31,10 @@ import * as THREE from 'three';
 import { scene, camera, threeContainer, animate, resizeThreeView } from './three-scene.js';
 import { brainCenter, loadBrainModel, applyBrainScale } from './brain-model.js';
 import { probeGroup, updateProbePose } from './probe-model.js';
-import { slice3dMesh, showSlice3D, refreshSlice3D } from './slice-3d.js';
+import { slice3dMesh, showSlice3D, setShowSlice3D, refreshSlice3D } from './slice-3d.js';
 import {
     currentSliceData, currentAnnotationData, showTemplate, showOverlay,
-    currentBaseImageData, invalidateBaseLayer, useSliceData,
+    currentBaseImageData, invalidateBaseLayer, setShowTemplate, setShowOverlay, useSliceData,
     draw2DFromCurrentCoords, drawSliceForPlane
 } from './slice-2d.js';
 import {
@@ -440,17 +440,17 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
 
 // 图层开关
 document.getElementById('showTemplate').addEventListener('change', (e) => {
-    showTemplate = e.target.checked;
+    setShowTemplate(e.target.checked);
     triggerDraw2D();
 });
 
 document.getElementById('showOverlay').addEventListener('change', (e) => {
-    showOverlay = e.target.checked;
+    setShowOverlay(e.target.checked);
     triggerDraw2D();
 });
 
 document.getElementById('showSlice3D').addEventListener('change', (e) => {
-    showSlice3D = e.target.checked;
+    setShowSlice3D(e.target.checked);
     if (showSlice3D) refreshSlice3D(lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL,
                                      currentPlane, currentMainView, !!currentSliceData, currentBaseImageData);
     if (slice3dMesh) slice3dMesh.visible = (currentMainView === '3d' && showSlice3D && !!currentSliceData);

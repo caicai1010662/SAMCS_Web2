@@ -32,7 +32,7 @@ slice3dTexture.magFilter = THREE.LinearFilter;
 const _sliceMat = new THREE.MeshBasicMaterial({
     map: slice3dTexture,
     transparent: true,
-    opacity: 1.0,          // 🔧可调: 3D 切片透明度
+    opacity: 1.0,
     side: THREE.DoubleSide,
     depthWrite: false,
     depthTest: false,
@@ -45,6 +45,10 @@ slice3dMesh.name = 'slice3d';
 scene.add(slice3dMesh);
 
 export let showSlice3D = true;
+
+export function setShowSlice3D(value) {
+    showSlice3D = value;
+}
 
 // ══════════════════════════════════════════════════════════
 // 位置更新
