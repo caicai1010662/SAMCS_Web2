@@ -58,6 +58,12 @@
                 <!-- 探针脑区条带 — Canvas 2D 绘制，位于模型左侧 -->
                 <canvas id="probeAreaStrip" width="64" height="300"></canvas>
 
+                <!-- 图层切换按钮 — 右下角，独立样式 -->
+                <div id="overlayToggles">
+                    <button id="btnTemplate" class="btn-segmented active">灰度模板</button>
+                    <button id="btnOverlay" class="btn-segmented">脑区标注</button>
+                </div>
+
             </div><!-- /#threePane -->
 
             <!-- ══════════════════════════════════════════════════════════ -->
@@ -95,10 +101,8 @@
             <label for="sliderDV">DV <span id="valDV" class="val">0.000</span></label>
             <input type="range" id="sliderDV" min="-1.0" max="6.5" step="0.05" value="0">
 
-            <!-- 🔧可调: 复选框默认勾选状态 — 修改 checked 属性即可 -->
+            <!-- 切片平面复选框 — 默认关闭 -->
             <div id="sliceOverlayCtrls">
-                <label><input type="checkbox" id="showTemplate" checked> 灰度模板</label>
-                <label><input type="checkbox" id="showOverlay"> 脑区标注</label>
                 <label><input type="checkbox" id="showSlice3D"> 切片平面</label>
             </div>
         </div>

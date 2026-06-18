@@ -319,14 +319,16 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
     });
 });
 
-// ── 图层开关 ──
-document.getElementById('showTemplate').addEventListener('change', (e) => {
-    setShowTemplate(e.target.checked);
+// ── 图层开关（右下角按钮 toggle）──
+document.getElementById('btnTemplate').addEventListener('click', function () {
+    this.classList.toggle('active');
+    setShowTemplate(this.classList.contains('active'));
     triggerDraw2D();
 });
 
-document.getElementById('showOverlay').addEventListener('change', (e) => {
-    setShowOverlay(e.target.checked);
+document.getElementById('btnOverlay').addEventListener('click', function () {
+    this.classList.toggle('active');
+    setShowOverlay(this.classList.contains('active'));
     triggerDraw2D();
 });
 

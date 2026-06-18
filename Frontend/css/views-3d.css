@@ -56,6 +56,48 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
+   图层切换按钮 — 3D 视图右下角，样式与切片按钮一致
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+#overlayToggles {
+    position: absolute;
+    bottom: 16px;
+    right: 16px;
+    z-index: 20;
+    display: flex;
+    flex-direction: row;
+    gap: 6px;
+}
+
+#overlayToggles button {
+    padding: 4px 12px;
+    font-size: 11px;
+    white-space: nowrap;
+    /* 与切片按钮相同的独立白底样式 */
+    background: rgba(255, 255, 255, 0.82);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    cursor: pointer;
+    transition: all var(--transition-fast);
+    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
+    color: var(--text-muted);
+}
+
+#overlayToggles button:hover {
+    background: var(--bg-hover);
+    color: var(--text-main);
+    border-color: var(--border-light);
+}
+
+#overlayToggles button.active {
+    background: var(--accent-blue);
+    color: #fff;
+    border-color: var(--accent-blue);
+    font-weight: 600;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
    脑区信息显示 — 3D 模型上方居中，格式 "简称 - 全称"
    ═══════════════════════════════════════════════════════════════════════════ */
 
