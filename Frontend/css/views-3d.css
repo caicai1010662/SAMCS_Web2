@@ -80,7 +80,7 @@
     border-left: none;
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-    width: 280px;
+    width: 300px;
     overflow-y: auto;
 }
 
@@ -91,7 +91,7 @@
 }
 
 #stereotaxicCtrls .ctrl-section + .ctrl-section {
-    margin-top: 12px;  /* 段间间距 */
+    margin-top: 10px;  /* 段间间距 */
 }
 
 #stereotaxicCtrls .ctrl-section-title {
