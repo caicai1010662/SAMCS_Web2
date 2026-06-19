@@ -80,18 +80,18 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     ctx.lineTo(stripX + stripW, yTop);
     ctx.stroke();
 
-    // ══ 深度刻度：每 0.5mm 一个 tick ══
-    const tickInterval = 0.5;
-    ctx.fillStyle = '#333';
-    ctx.font = 'bold 9px "Consolas", monospace';
+    // ══ 深度刻度：每 0.2mm 一个 tick ══
+    const tickInterval = 0.2;
+    ctx.fillStyle = '#000000';
+    ctx.font = 'bold 15px "Consolas", monospace';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     for (let d = 0; d <= maxDepth + tickInterval / 2; d += tickInterval) {
         const y = padTop + (d / maxDepth) * usableH;
         if (y > padTop + usableH + 1 || y < padTop - 1) continue;
         // 刻度线
-        ctx.strokeStyle = '#888';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(stripX - 6, y);
         ctx.lineTo(stripX, y);
