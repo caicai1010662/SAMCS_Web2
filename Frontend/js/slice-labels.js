@@ -60,7 +60,51 @@ function getTierFont(tier) {
     return `${tier.size}px ${LABEL_FONT_FAMILY}`;
 }
 
-function makeLabelCandidate(component, brainDict, ctx) {
+function chooseAnchorForLabel(component, componentPixels, W, H, width, height) {
+    const centroidX = component.sumX / component.area;
+    const centroidY = component.sumY / component.area;
+    let fallbackX = component.anchorX;
+    let fallbackY = component.anchorY;
+    let bestX = null;
+    let bestY = null;
+    let bestDistanceSq = Infinity;
+
+    for (let i = 0; i < component.area; i++) {
+        const pixelIndex = componentPixels[i];
+        const x = pixelIndex % W;
+        const y = (pixelIndex / W) | 0;
+        const dx = x - centroidX;
+        const dy = y - centroidY;
+        const distanceSq = dx * dx + dy * dy;
+
+        if (distanceSq < bestDistanceSq) {
+            fallbackX = x;
+            fallbackY = y;
+        }
+
+        if (
+            x - width / 2 < 0 ||
+            x + width / 2 > W ||
+            y - height / 2 < 0 ||
+            y + height / 2 > H
+        ) {
+            continue;
+        }
+
+        if (distanceSq < bestDistanceSq || bestX === null) {
+            bestDistanceSq = distanceSq;
+            bestX = x;
+            bestY = y;
+        }
+    }
+
+    return {
+        x: bestX ?? fallbackX,
+        y: bestY ?? fallbackY,
+    };
+}
+
+function makeLabelCandidate(component, componentPixels, W, H, brainDict, ctx) {
     const info = brainDict[component.regionId];
     const text = info && info.acronym ? info.acronym.trim() : '';
     if (!text) return null;
@@ -92,19 +136,17 @@ function makeLabelCandidate(component, brainDict, ctx) {
 
     const width = chosen.width;
     const height = chosen.height;
-    const centerX = component.anchorX;
-    const centerY = component.anchorY;
-    const minX = component.minX;
-    const maxX = component.maxX - width + 1;
-    const minY = component.minY;
-    const maxY = component.maxY - height + 1;
-
+    const anchor = chooseAnchorForLabel(component, componentPixels, W, H, width, height);
+    const centerX = anchor.x;
+    const centerY = anchor.y;
     return {
         text,
-        x: clamp(centerX - width / 2, minX, maxX),
-        y: clamp(centerY - height / 2, minY, maxY),
+        x: centerX - width / 2,
+        y: centerY - height / 2,
         width,
         height,
+        textX: centerX,
+        textY: centerY,
         font: chosen.font,
         fontSize: chosen.tier.size,
         regionId: component.regionId,
@@ -197,7 +239,7 @@ function findComponent(annotationData, W, H, startIndex, visited, stack, compone
 export function computeSliceLabels(annotationData, W, H, brainDict, ctx) {
     if (!annotationData || !brainDict || !ctx) return [];
 
-    const cacheKey = `${W}x${H}|white-anchor-v1|${getBrainDictVersion(brainDict)}`;
+    const cacheKey = `${W}x${H}|white-anchor-v3|${getBrainDictVersion(brainDict)}`;
     const cached = getCachedLabels(annotationData, cacheKey);
     if (cached) return cached;
 
@@ -220,7 +262,7 @@ export function computeSliceLabels(annotationData, W, H, brainDict, ctx) {
         const component = findComponent(annotationData, W, H, index, visited, stack, componentPixels);
         if (component.area < LABEL_MIN_AREA_PX) continue;
 
-        const candidate = makeLabelCandidate(component, brainDict, ctx);
+        const candidate = makeLabelCandidate(component, componentPixels, W, H, brainDict, ctx);
         if (candidate) candidates.push(candidate);
     }
 
@@ -233,8 +275,8 @@ export function computeSliceLabels(annotationData, W, H, brainDict, ctx) {
 
     const labels = [];
     for (const candidate of candidates) {
-        candidate.x = clamp(candidate.x, 0, W - candidate.width);
-        candidate.y = clamp(candidate.y, 0, H - candidate.height);
+        if (candidate.x < 0 || candidate.y < 0) continue;
+        if (candidate.x + candidate.width > W || candidate.y + candidate.height > H) continue;
         if (labels.some(label => boxesOverlap(candidate, label))) continue;
 
         labels.push(candidate);
@@ -251,13 +293,12 @@ export function drawSliceLabels(ctx, labels) {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#ff0000';
 
     for (const label of labels) {
         ctx.font = label.font || LABEL_FONT;
         const x = label.textX ?? label.x + label.width / 2;
         const y = label.textY ?? label.y + label.height / 2;
-        ctx.strokeText(label.text, x, y);
         ctx.fillText(label.text, x, y);
     }
 
