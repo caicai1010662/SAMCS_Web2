@@ -93,8 +93,8 @@ export function getVoxelKey(vAP, vDV, vML) {
     return `${vAP}:${vDV}:${vML}`;
 }
 
-export function getProbeAreasKey(ap, ml, dv, pitch, rot, bl) {
-    return `probe:${ap.toFixed(3)}:${ml.toFixed(3)}:${dv.toFixed(3)}:${pitch.toFixed(3)}:${rot.toFixed(3)}:bl=${bl.toFixed(3)}`;
+export function getProbeAreasKey(ap, ml, dv, pitch, rot, bl, depth) {
+    return `probe:${ap.toFixed(3)}:${ml.toFixed(3)}:${dv.toFixed(3)}:${pitch.toFixed(3)}:${rot.toFixed(3)}:bl=${bl.toFixed(3)}:dep=${depth.toFixed(3)}`;
 }
 
 // ══════════════════════════════════════════════════════════

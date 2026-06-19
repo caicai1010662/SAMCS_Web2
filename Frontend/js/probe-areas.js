@@ -42,11 +42,11 @@ const probeAreasFetcher = createCachedFetcher({
     limit: PROBE_AREAS_CACHE_LIMIT,
 
     buildRequest: (cacheKey) => {
-        // cacheKey 格式: "probe:1.234:2.345:3.456:0.000:0.000:bl=4.100"
-        // 跳过 "probe" 前缀，取 6 个参数段
-        const [, ap, ml, dv, pitch, rot, blPart] = cacheKey.split(':');
+        // cacheKey 格式: "probe:1.234:2.345:3.456:0.000:0.000:bl=4.100:dep=1.000"
+        const [, ap, ml, dv, pitch, rot, blPart, depPart] = cacheKey.split(':');
         const bl = blPart ? blPart.replace('bl=', '') : '4.1';
-        const params = new URLSearchParams({ ap, ml, dv, pitch, rot, bl });
+        const depth = depPart ? depPart.replace('dep=', '') : '1.0';
+        const params = new URLSearchParams({ ap, ml, dv, pitch, rot, bl, depth });
         return {
             url: `/get_probe_areas?${params}`,
             options: { responseType: 'json' },
@@ -88,11 +88,12 @@ const probeAreasFetcher = createCachedFetcher({
  * @param {number} pitch - 进针俯仰角 (度)
  * @param {number} rot - 进针旋转角 (度)
  * @param {number} bl - B-L 距离 (mm)
+ * @param {number} depth - 采样深度 (mm)
  * @param {Object} brainDict - 脑区字典
  */
-export function fetchProbeAreas(ap, ml, dv, pitch, rot, bl, brainDict) {
+export function fetchProbeAreas(ap, ml, dv, pitch, rot, bl, depth, brainDict) {
     _brainDict = brainDict;
-    const cacheKey = getProbeAreasKey(ap, ml, dv, pitch, rot, bl);
+    const cacheKey = getProbeAreasKey(ap, ml, dv, pitch, rot, bl, depth);
     probeAreasFetcher.fetch(cacheKey);
 }
 

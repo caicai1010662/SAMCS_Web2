@@ -135,6 +135,7 @@ async function updateKinematics() {
     const dv = parseFloat(document.getElementById('sliderDV').value);
     const pitch = parseFloat(document.getElementById('sliderPitch').value);
     const rot = parseFloat(document.getElementById('sliderRot').value);
+    const depth = parseFloat(document.getElementById('sliderDepth').value);
 
     // ── Step 2: 脑模型 B-L 缩放 ──
     applyBrainScale(bl);
@@ -186,7 +187,7 @@ async function updateKinematics() {
     }
 
     // ── Step 7: 并行请求探针脑区条带（非阻塞）──
-    fetchProbeAreas(ap, ml, dv, pitch, rot, bl, brainDict);
+    fetchProbeAreas(ap, ml, dv, pitch, rot, bl, depth, brainDict);
 
     // ── Step 8: 请求切片数据 ──
     const sliceReady = await loadSliceData(ap, ml, dv, bl, currentPlane);
@@ -316,7 +317,7 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
 });
 
 // ── 滑块 input 事件（6 个滑块统一处理）──
-['sliderBL', 'sliderAP', 'sliderML', 'sliderDV', 'sliderPitch', 'sliderRot'].forEach(id => {
+['sliderBL', 'sliderAP', 'sliderML', 'sliderDV', 'sliderPitch', 'sliderRot', 'sliderDepth'].forEach(id => {
     document.getElementById(id).addEventListener('input', (e) => {
         // 同步更新数值显示
         const valId = id.replace('slider', 'val');

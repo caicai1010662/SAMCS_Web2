@@ -23,7 +23,8 @@ PROBE_STEP_MM = 0.01      # mm（每段最深 101 个采样点）
 
 
 def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
-                       pitch: float = 90, rot: float = 0, bl: float = 4.1):
+                       pitch: float = 90, rot: float = 0, bl: float = 4.1,
+                       depth: float = 1.0):
     """
     沿红虚线轨迹（针尖→脑内进针方向）采样脑区标签，返回按脑区 ID 分段压缩的结果。
 
@@ -77,7 +78,7 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
     dz_ml = horizontal * math.sin(rot_rad)
 
     # ── 沿红虚线（进针方向）生成采样点 ──
-    depths = np.arange(0, PROBE_MAX_DEPTH_MM + PROBE_STEP_MM, PROBE_STEP_MM)
+    depths = np.arange(0, depth + PROBE_STEP_MM, PROBE_STEP_MM)
 
     samples_ap = ap + dx_ap * depths
     samples_dv = dv + dy_dv * depths
@@ -140,4 +141,4 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
         "region_id": int(curr_id),
     })
 
-    return {"segments": segments, "insertion_depth": insertion_depth}
+    return {"segments": segments, "insertion_depth": insertion_depth, "max_depth": depth}

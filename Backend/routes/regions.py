@@ -66,7 +66,8 @@ def register_region_routes(app, annotation_mmap):
 
     @router.get("/get_probe_areas")
     def get_probe_areas(ap: float, ml: float, dv: float,
-                        pitch: float = 90, rot: float = 0, bl: float = 4.1):
+                        pitch: float = 90, rot: float = 0, bl: float = 4.1,
+                        depth: float = 1.0):
         """
         探针轨迹脑区采样。
 
@@ -94,6 +95,6 @@ def register_region_routes(app, annotation_mmap):
                 "insertion_depth": 0.05           # 针尖到脑表面的深度 (mm)
             }
         """
-        return sample_probe_areas(annotation_mmap, ap, ml, dv, pitch, rot, bl)
+        return sample_probe_areas(annotation_mmap, ap, ml, dv, pitch, rot, bl, depth)
 
     app.include_router(router)
