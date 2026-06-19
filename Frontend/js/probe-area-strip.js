@@ -71,9 +71,9 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
         }
     });
 
-    // ══ 顶部红线（插入点标记）══
+    // ══ 顶部蓝线（插入点标记，与探针同色）══
     const yTop = padTop;
-    ctx.strokeStyle = '#ff3333';
+    ctx.strokeStyle = '#2266cc';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(stripX, yTop);
@@ -84,7 +84,7 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     const tickX = stripX - 5;   // 竖线与条带之间留空
     const tickLen = 7;          // 刻度线向左伸出长度
     const tickInterval = 0.1;
-    ctx.font = 'bold 15px "Consolas", monospace';
+    ctx.font = 'bold 15px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     for (let d = 0; d <= maxDepth + tickInterval / 2; d += tickInterval) {
@@ -103,10 +103,10 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     }
     // 单位标签（顶部）
     ctx.fillStyle = '#000000';
-    ctx.font = 'bold 11px "Consolas", monospace';
-    ctx.fillText('mm', tickX - tickLen - 2, padTop - 10);
+    ctx.font = 'bold 15px "Microsoft YaHei", sans-serif';
+    ctx.fillText('mm', tickX - tickLen + 6, padTop - 16);
 
-    // ══ 刻度竖线（紧贴条带）══
+    // ══ 刻度竖线 ══
     ctx.strokeStyle = '#000000';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -114,9 +114,9 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     ctx.lineTo(tickX, padTop + usableH);
     ctx.stroke();
 
-    // ══ 脑区缩写标签（居中描边）══
+    // ══ 脑区缩写标签 ══
     ctx.fillStyle = '#000000';
-    ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
+    ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     segs.forEach(seg => {
