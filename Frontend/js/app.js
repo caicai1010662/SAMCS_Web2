@@ -341,7 +341,8 @@ btnLayer.addEventListener('click', function () {
     layerStateIdx = (layerStateIdx + 1) % LAYER_STATES.length;
     const st = LAYER_STATES[layerStateIdx];
     this.textContent = st.label;
-    this.classList.toggle('active', st.template || st.overlay);
+    // 始终蓝底强调
+    this.classList.add('active');
     setShowTemplate(st.template);
     setShowOverlay(st.overlay);
     triggerDraw2D();
