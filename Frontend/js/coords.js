@@ -85,7 +85,18 @@ export function getBregmaPlaneCoord(ap, ml, dv, currentPlane) {
         : (currentPlane === 'sagittal' ? ml : dv);
 }
 
-export function getSliceKey(ap, ml, dv, bl, currentPlane) {
+export function getSliceKey(ap, ml, dv, bl, currentPlane, pitch = 90, rot = 0) {
+    if (currentPlane === 'probe') {
+        return [
+            'bregma:probe',
+            ap.toFixed(3),
+            ml.toFixed(3),
+            dv.toFixed(3),
+            `pitch=${pitch.toFixed(3)}`,
+            `rot=${rot.toFixed(3)}`,
+            `bl=${bl.toFixed(3)}`,
+        ].join(':');
+    }
     return `bregma:${currentPlane}:${getBregmaPlaneCoord(ap, ml, dv, currentPlane).toFixed(3)}:bl=${bl.toFixed(3)}`;
 }
 
@@ -140,10 +151,61 @@ export function axisPixel(value, start, end, size) {
     return (value - start) * (size - 1) / (end - start);
 }
 
+export function getProbeSliceAxes(bl, pitch, rot, centerAp, centerMl) {
+    const pitchRad = THREE.MathUtils.degToRad(pitch);
+    const rotRad = THREE.MathUtils.degToRad(rot);
+    let xAp = Math.cos(pitchRad) * Math.cos(rotRad);
+    let xMl = Math.cos(pitchRad) * Math.sin(rotRad);
+    const horizontalLen = Math.hypot(xAp, xMl);
+    if (horizontalLen < 1e-6) {
+        xAp = 0;
+        xMl = 1;
+    } else {
+        xAp /= horizontalLen;
+        xMl /= horizontalLen;
+    }
+
+    const bounds = getBregmaVolumeBounds(bl);
+    const corners = [
+        [bounds.apMin, bounds.mlMin],
+        [bounds.apMin, bounds.mlMax],
+        [bounds.apMax, bounds.mlMin],
+        [bounds.apMax, bounds.mlMax],
+    ];
+    const projections = corners.map(([cornerAp, cornerMl]) => (
+        (cornerAp - centerAp) * xAp + (cornerMl - centerMl) * xMl
+    ));
+
+    return {
+        xAp,
+        xMl,
+        xStart: Math.min(...projections),
+        xEnd: Math.max(...projections),
+        dvStart: bounds.dvMin,
+        dvEnd: bounds.dvMax,
+    };
+}
+
+export function projectProbeSlicePoint(point, center, bl, pitch, rot) {
+    const axes = getProbeSliceAxes(bl, pitch, rot, center.ap, center.ml);
+    const projectedX = (point.ap - center.ap) * axes.xAp + (point.ml - center.ml) * axes.xMl;
+    return {
+        x: axisPixel(projectedX, axes.xStart, axes.xEnd, AP_SIZE_FULL),
+        y: axisPixel(point.dv, axes.dvStart, axes.dvEnd, DV_SIZE_FULL),
+    };
+}
+
+export function getProbeSliceOverlay(entry, target, bl, pitch, rot) {
+    return {
+        entry: projectProbeSlicePoint(entry, target, bl, pitch, rot),
+        target: projectProbeSlicePoint(target, target, bl, pitch, rot),
+    };
+}
+
 /**
  * 计算切片的几何参数: 宽度、高度、十字线位置。
  */
-export function getSliceGeometry(ap, ml, dv, bl, currentPlane) {
+export function getSliceGeometry(ap, ml, dv, bl, currentPlane, pitch = 90, rot = 0) {
     const bounds = getBregmaVolumeBounds(bl);
     const apStart = bounds.apMax, apEnd = bounds.apMin;
     const dvStart = bounds.dvMin, dvEnd = bounds.dvMax;
@@ -161,5 +223,10 @@ export function getSliceGeometry(ap, ml, dv, bl, currentPlane) {
             return { W: AP_SIZE_FULL, H: DV_SIZE_FULL, crossX: apPixel, crossY: dvPixel };
         case 'horizontal':
             return { W: ML_SIZE_FULL, H: AP_SIZE_FULL, crossX: mlPixel, crossY: apPixel };
+        case 'probe': {
+            const center = { ap, ml, dv };
+            const targetPixel = projectProbeSlicePoint(center, center, bl, pitch, rot);
+            return { W: AP_SIZE_FULL, H: DV_SIZE_FULL, crossX: targetPixel.x, crossY: targetPixel.y };
+        }
     }
 }

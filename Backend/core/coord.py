@@ -250,6 +250,51 @@ def bregma_slice_grid(plane: str, ap_mm: float, ml_mm: float, dv_mm: float, bl_m
     return bregma_to_ccf(plane_ap, plane_dv, plane_ml, bl_mm)
 
 
+def _probe_horizontal_axis(pitch_deg: float, rot_deg: float):
+    """
+    Return the probe direction projected onto the Bregma AP/ML plane.
+    The formula intentionally matches the frontend probe direction convention.
+    """
+    pitch = math.radians(pitch_deg)
+    rot = math.radians(rot_deg)
+    ap = math.cos(pitch) * math.cos(rot)
+    ml = math.cos(pitch) * math.sin(rot)
+    length = math.hypot(ap, ml)
+    if length < 1e-6:
+        return 0.0, 1.0
+    return ap / length, ml / length
+
+
+def probe_aligned_slice_grid(ap_mm: float, ml_mm: float, dv_mm: float,
+                             pitch_deg: float, rot_deg: float, bl_mm: float):
+    """
+    Build a probe-aligned oblique slice in Bregma space.
+
+    X axis: horizontal projection of the probe direction on AP/ML.
+    Y axis: Bregma DV, spanning the whole brain DV range.
+    Center: current TargetPoint. The AP/ML span is chosen by projecting the
+    Bregma volume bounding box onto the X axis, so the slice covers the brain.
+    """
+    bounds = bregma_volume_bounds(bl_mm)
+    x_ap, x_ml = _probe_horizontal_axis(pitch_deg, rot_deg)
+
+    corners = np.array([
+        [bounds["ap_min"], bounds["ml_min"]],
+        [bounds["ap_min"], bounds["ml_max"]],
+        [bounds["ap_max"], bounds["ml_min"]],
+        [bounds["ap_max"], bounds["ml_max"]],
+    ], dtype=np.float32)
+    projections = (corners[:, 0] - ap_mm) * x_ap + (corners[:, 1] - ml_mm) * x_ml
+    x_axis = _axis_values(float(np.min(projections)), float(np.max(projections)), AP_SIZE)
+    dv_axis = _axis_values(bounds["dv_min"], bounds["dv_max"], DV_SIZE)
+
+    plane_x, plane_dv = np.meshgrid(x_axis, dv_axis)
+    plane_ap = ap_mm + plane_x * x_ap
+    plane_ml = ml_mm + plane_x * x_ml
+
+    return bregma_to_ccf(plane_ap, plane_dv, plane_ml, bl_mm)
+
+
 def sample_volume_nearest(volume, ccf_ap, ccf_dv, ccf_ml):
     """
     从体数据中按 CCF 坐标执行最近邻采样。
@@ -292,4 +337,14 @@ def get_bregma_aligned_slice(volume, plane: str, ap: float, ml: float, dv: float
         2D numpy 数组，dtype 与 volume 一致
     """
     ccf_ap, ccf_dv, ccf_ml = bregma_slice_grid(plane, ap, ml, dv, bl)
+    return sample_volume_nearest(volume, ccf_ap, ccf_dv, ccf_ml)
+
+
+def get_probe_aligned_slice(volume, ap: float, ml: float, dv: float,
+                            pitch: float, rot: float, bl: float):
+    """
+    One-stop sampler for the probe-aligned 2D slice.
+    Output shape is (DV_SIZE, AP_SIZE), matching frontend W=1320, H=800.
+    """
+    ccf_ap, ccf_dv, ccf_ml = probe_aligned_slice_grid(ap, ml, dv, pitch, rot, bl)
     return sample_volume_nearest(volume, ccf_ap, ccf_dv, ccf_ml)

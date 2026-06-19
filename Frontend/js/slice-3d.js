@@ -9,7 +9,10 @@
 
 import * as THREE from 'three';
 import { scene } from './three-scene.js';
-import { getBregmaVolumeBounds, AP_SIZE_FULL, DV_SIZE_FULL, ML_SIZE_FULL } from './coords.js';
+import {
+    getBregmaVolumeBounds, getProbeSliceAxes,
+    AP_SIZE_FULL, DV_SIZE_FULL, ML_SIZE_FULL,
+} from './coords.js';
 
 // ══════════════════════════════════════════════════════════
 // 离屏 Canvas & 纹理
@@ -62,7 +65,7 @@ export function setSlice3dPlane(plane) {
  * 更新 3D 切片平面在 Bregma 空间中的位置。
  * 根据当前切面类型计算四个角的坐标。
  */
-export function updateSlice3dMesh(ap, ml, dv, bl, currentPlane) {
+export function updateSlice3dMesh(ap, ml, dv, bl, currentPlane, options = {}) {
     const bounds = getBregmaVolumeBounds(bl);
     const apStart = bounds.apMax, apEnd = bounds.apMin;
     const dvStart = bounds.dvMin, dvEnd = bounds.dvMax;
@@ -73,7 +76,21 @@ export function updateSlice3dMesh(ap, ml, dv, bl, currentPlane) {
         corners = [[ap, -dvStart, mlStart], [ap, -dvStart, mlEnd], [ap, -dvEnd, mlEnd], [ap, -dvEnd, mlStart]];
     else if (currentPlane === 'sagittal')
         corners = [[apStart, -dvStart, ml], [apEnd, -dvStart, ml], [apEnd, -dvEnd, ml], [apStart, -dvEnd, ml]];
-    else
+    else if (currentPlane === 'probe') {
+        const { pitch = 90, rot = 0 } = options;
+        const axes = getProbeSliceAxes(bl, pitch, rot, ap, ml);
+        const cornerAt = (x, yDv) => [
+            ap + x * axes.xAp,
+            -yDv,
+            ml + x * axes.xMl,
+        ];
+        corners = [
+            cornerAt(axes.xStart, axes.dvStart),
+            cornerAt(axes.xEnd, axes.dvStart),
+            cornerAt(axes.xEnd, axes.dvEnd),
+            cornerAt(axes.xStart, axes.dvEnd),
+        ];
+    } else
         corners = [[apStart, -dv, mlStart], [apStart, -dv, mlEnd], [apEnd, -dv, mlEnd], [apEnd, -dv, mlStart]];
 
     const verts = new Float32Array(corners.flat());
@@ -102,14 +119,14 @@ export function updateSlice3dMesh(ap, ml, dv, bl, currentPlane) {
  * @param {boolean} hasSliceData - currentSliceData 是否存在
  * @param {ImageData|null} baseImageData - 预渲染的 2D 基底图
  */
-export function refreshSlice3D(ap, ml, dv, bl, currentPlane, hasSliceData, baseImageData) {
+export function refreshSlice3D(ap, ml, dv, bl, currentPlane, hasSliceData, baseImageData, options = {}) {
     if (!slice3dPlane || !slice3dMesh || !hasSliceData) {
         if (slice3dMesh) slice3dMesh.visible = false;
         return;
     }
 
     // 3D 切片平面使用独立选择的切面方向
-    updateSlice3dMesh(ap, ml, dv, bl, slice3dPlane);
+    updateSlice3dMesh(ap, ml, dv, bl, slice3dPlane, options);
 
     if (baseImageData) {
         const w = baseImageData.width, h = baseImageData.height;

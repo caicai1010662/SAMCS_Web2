@@ -99,7 +99,7 @@ export function draw2DFromCurrentCoords(lastVoxelAP, lastVoxelML, lastVoxelDV,
  * @param {Function} onBaseImageReady - (imgData, key) => void, 供 3D 切片复用
  */
 export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
-                               currentSliceKey, brainDict, onBaseImageReady) {
+                               currentSliceKey, brainDict, onBaseImageReady, renderOptions = {}) {
     if (!currentSliceData) return;
 
     sliceStatusEl.innerText = '';
@@ -192,6 +192,23 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
         drawSliceLabels(ctx2d, labels);
     }
 
+    if (renderOptions.probeOverlay) {
+        const { entry, target } = renderOptions.probeOverlay;
+        ctx2d.save();
+        ctx2d.strokeStyle = 'rgba(230, 0, 0, 0.95)';
+        ctx2d.fillStyle = 'rgba(230, 0, 0, 0.95)';
+        ctx2d.lineWidth = 4;
+        ctx2d.lineCap = 'round';
+        ctx2d.beginPath();
+        ctx2d.moveTo(entry.x, entry.y);
+        ctx2d.lineTo(target.x, target.y);
+        ctx2d.stroke();
+        ctx2d.beginPath();
+        ctx2d.arc(entry.x, entry.y, 4, 0, Math.PI * 2);
+        ctx2d.fill();
+        ctx2d.restore();
+    }
+
     ctx2d.strokeStyle = 'rgb(255, 255, 255)';
     ctx2d.lineWidth = 3.5;
     ctx2d.beginPath();
@@ -211,13 +228,15 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
  * 按切面类型将切片渲染到 Canvas。
  */
 export function drawSliceForPlane(ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
-                                    sliceStatusEl, currentSliceKey, brainDict, onBaseImageReady) {
+                                    sliceStatusEl, currentSliceKey, brainDict,
+                                    onBaseImageReady, renderOptions = {}) {
     if (!currentSliceData) return;
 
-    const { W, H, crossX, crossY } = getSliceGeometry(ap, ml, dv, bl, currentPlane);
+    const { pitch = 90, rot = 0 } = renderOptions;
+    const { W, H, crossX, crossY } = getSliceGeometry(ap, ml, dv, bl, currentPlane, pitch, rot);
     if (canvas2d.width !== W) canvas2d.width = W;
     if (canvas2d.height !== H) canvas2d.height = H;
 
     draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
-                 currentSliceKey, brainDict, onBaseImageReady);
+                 currentSliceKey, brainDict, onBaseImageReady, renderOptions);
 }

@@ -77,8 +77,10 @@ let currentVoxelKey = '';
  * @param {string} currentPlane - 切面类型 ('coronal'|'sagittal'|'horizontal')
  * @returns {Promise<boolean>} 是否成功获取数据
  */
-export async function loadSliceData(ap, ml, dv, bl, currentPlane) {
-    const cacheKey = getSliceKey(ap, ml, dv, bl, currentPlane);
+export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) {
+    const pitch = options.pitch ?? 90;
+    const rot = options.rot ?? 0;
+    const cacheKey = getSliceKey(ap, ml, dv, bl, currentPlane, pitch, rot);
 
     // ── 缓存键变化时 abort 旧请求 ──
     if (currentSliceKey !== cacheKey && activeSliceAbortController) {
@@ -107,17 +109,25 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane) {
     sliceStatusEl.innerText = '切片数据加载..';
 
     try {
-        const params = new URLSearchParams({ plane: currentPlane, ap, ml, dv, bl });
+        const params = currentPlane === 'probe'
+            ? new URLSearchParams({ ap, ml, dv, pitch, rot, bl })
+            : new URLSearchParams({ plane: currentPlane, ap, ml, dv, bl });
+        const grayUrl = currentPlane === 'probe'
+            ? `/get_probe_slice?${params}`
+            : `/get_bregma_slice?${params}`;
+        const annoUrl = currentPlane === 'probe'
+            ? `/get_probe_annotation_slice?${params}`
+            : `/get_bregma_annotation_slice?${params}`;
         const [resGray, resAnno] = await Promise.all([
-            fetch(`/get_bregma_slice?${params}`, { signal: controller.signal }),
-            fetch(`/get_bregma_annotation_slice?${params}`, { signal: controller.signal }),
+            fetch(grayUrl, { signal: controller.signal }),
+            fetch(annoUrl, { signal: controller.signal }),
         ]);
 
         if (!resGray.ok || !resAnno.ok) {
             throw new Error(`切片请求失败: gray=${resGray.status}, anno=${resAnno.status}`);
         }
 
-        const geom = getSliceGeometry(ap, ml, dv, bl, currentPlane);
+        const geom = getSliceGeometry(ap, ml, dv, bl, currentPlane, pitch, rot);
         const W = geom.W;
         const H = geom.H;
 
@@ -146,7 +156,8 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane) {
         if (requestId !== sliceRequestId || controller.signal.aborted) return false;
 
         const planeCoord = currentPlane === 'coronal' ? ap
-            : (currentPlane === 'sagittal' ? ml : dv);
+            : (currentPlane === 'sagittal' ? ml
+                : (currentPlane === 'horizontal' ? dv : 0));
 
         const sliceEntry = {
             planeCoord,

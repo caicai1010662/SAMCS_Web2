@@ -38,7 +38,7 @@ import {
     currentSliceKey, resetSliceCoord,
 } from './data-fetch.js';
 import {
-    getTransformMatrices, AP_SIZE_FULL, DV_SIZE_FULL, ML_SIZE_FULL,
+    getTransformMatrices, getProbeSliceOverlay, AP_SIZE_FULL, DV_SIZE_FULL, ML_SIZE_FULL,
 } from './coords.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -53,8 +53,10 @@ let lastVoxelML = -1, lastVoxelDV = -1, lastVoxelAP = -1;
 
 /** 最近一次 Bregma 坐标（供视图切换和 resize 时重绘） */
 let lastBregmaAP = 0, lastBregmaML = 0, lastBregmaDV = 0, lastBL = 4.1;
+let lastEntryAP = 0, lastEntryML = 0, lastEntryDV = 0;
+let lastPitch = 90, lastRot = 0;
 
-/** 当前切面类型 ('coronal' | 'sagittal' | 'horizontal') */
+/** 当前切面类型 ('coronal' | 'sagittal' | 'horizontal' | 'probe') */
 let currentPlane = 'coronal';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -76,6 +78,7 @@ const SLICE_3D_STATES = [
     { plane: 'coronal', label: '冠状切片' },
     { plane: 'sagittal', label: '矢状切片' },
     { plane: 'horizontal', label: '水平切片' },
+    { plane: 'probe', label: '电极切片' },
 ];
 
 function syncSlice3DButton() {
@@ -190,6 +193,8 @@ async function updateKinematics() {
     // 记录最近坐标（供视图切换 / resize 时重绘，使用 TargetPoint）
     lastVoxelML = vML; lastVoxelDV = vDV; lastVoxelAP = vAP;
     lastBregmaAP = tpAP; lastBregmaML = tpML; lastBregmaDV = tpDV; lastBL = bl;
+    lastEntryAP = ap; lastEntryML = ml; lastEntryDV = dv;
+    lastPitch = pitch; lastRot = rot;
 
     // ── 越界检查 ──
     if (vAP < 0 || vAP > AP_SIZE_FULL - 1 ||
@@ -213,13 +218,16 @@ async function updateKinematics() {
     fetchProbeAreas(tpAP, tpML, tpDV, pitch, rot, bl, 2.0, brainDict);
 
     // ── Step 8: 请求切片数据（TargetPoint 位置）──
-    const sliceReady = await loadSliceData(tpAP, tpML, tpDV, bl, currentPlane);
+    const sliceReady = await loadSliceData(tpAP, tpML, tpDV, bl, currentPlane, { pitch, rot });
     if (!sliceReady) return;
+
+    const renderOptions = getCurrentSliceRenderOptions(tpAP, tpML, tpDV, bl);
 
     // ── Step 9: 刷新 3D 切片平面纹理 ──
     refreshSlice3D(
         tpAP, tpML, tpDV, bl, currentPlane,
         !!currentSliceData, currentBaseImageData,
+        renderOptions,
     );
 
     // ── Step 10: 渲染 2D 切片 Canvas ──
@@ -227,9 +235,11 @@ async function updateKinematics() {
         tpAP, tpML, tpDV, bl, currentPlane, ctx2d, canvas2d,
         sliceStatusEl, currentSliceKey, brainDict,
         (imgData) => refreshSlice3D(
-            ap, ml, dv, bl, currentPlane,
+            tpAP, tpML, tpDV, bl, currentPlane,
             !!currentSliceData, imgData,
+            renderOptions,
         ),
+        renderOptions,
     );
 
     // ── Step 11: 查询体素脑区名称 ──
@@ -244,6 +254,20 @@ async function updateKinematics() {
  * 使用最近记录的坐标重绘 2D 切片。
  * 用于图层开关、窗口缩放等场景。
  */
+function getCurrentSliceRenderOptions(ap, ml, dv, bl) {
+    const options = { pitch: lastPitch, rot: lastRot };
+    if (currentPlane !== 'probe') return options;
+
+    options.probeOverlay = getProbeSliceOverlay(
+        { ap: lastEntryAP, ml: lastEntryML, dv: lastEntryDV },
+        { ap, ml, dv },
+        bl,
+        lastPitch,
+        lastRot,
+    );
+    return options;
+}
+
 function triggerDraw2D() {
     draw2DFromCurrentCoords(
         lastVoxelAP, lastVoxelML, lastVoxelDV,
@@ -254,7 +278,9 @@ function triggerDraw2D() {
             (imgData) => refreshSlice3D(
                 ap, ml, dv, bl, currentPlane,
                 !!currentSliceData, imgData,
+                getCurrentSliceRenderOptions(ap, ml, dv, bl),
             ),
+            getCurrentSliceRenderOptions(ap, ml, dv, bl),
         ),
         currentSliceKey,
     );
@@ -416,7 +442,9 @@ window.addEventListener('resize', () => {
             (imgData) => refreshSlice3D(
                 ap, ml, dv, bl, currentPlane,
                 !!currentSliceData, imgData,
+                getCurrentSliceRenderOptions(ap, ml, dv, bl),
             ),
+            getCurrentSliceRenderOptions(ap, ml, dv, bl),
         ),
         currentSliceKey,
     );

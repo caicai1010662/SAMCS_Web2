@@ -24,7 +24,7 @@
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from core.coord import (
-    get_bregma_aligned_slice, validate_voxel_coords,
+    get_bregma_aligned_slice, get_probe_aligned_slice, validate_voxel_coords,
     VALID_PLANES, AP_SIZE, DV_SIZE, ML_SIZE,
 )
 
@@ -64,6 +64,15 @@ def _validate_bregma_slice_request(plane: str, bl: float):
         raise HTTPException(status_code=400, detail="非法切面类型")
     if not (3.0 <= bl <= 5.5):
         raise HTTPException(status_code=400, detail="B-L 距离超出合理范围")
+
+
+def _validate_probe_slice_request(bl: float, pitch: float, rot: float):
+    if not (3.0 <= bl <= 5.5):
+        raise HTTPException(status_code=400, detail="B-L 距离超出合理范围")
+    if not (0.0 <= pitch <= 90.0):
+        raise HTTPException(status_code=400, detail="Pitch 超出合理范围")
+    if not (-180.0 <= rot <= 180.0):
+        raise HTTPException(status_code=400, detail="Rot 超出合理范围")
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -121,6 +130,26 @@ def register_slice_routes(app, template_mmap, annotation_mmap):
         """
         _validate_bregma_slice_request(plane, bl)
         anno_slice = get_bregma_aligned_slice(annotation_mmap, plane, ap, ml, dv, bl)
+        return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
+
+    @router.get("/get_probe_slice")
+    def get_probe_slice(ap: float = 0, ml: float = 0, dv: float = 0,
+                        pitch: float = 90, rot: float = 0, bl: float = 4.1):
+        """
+        电极轴向灰度切片。切面穿过当前 TargetPoint，并沿电极水平投影展开。
+        """
+        _validate_probe_slice_request(bl, pitch, rot)
+        slice_2d = get_probe_aligned_slice(template_mmap, ap, ml, dv, pitch, rot, bl)
+        return Response(content=slice_2d.tobytes(), media_type="application/octet-stream")
+
+    @router.get("/get_probe_annotation_slice")
+    def get_probe_annotation_slice(ap: float = 0, ml: float = 0, dv: float = 0,
+                                   pitch: float = 90, rot: float = 0, bl: float = 4.1):
+        """
+        电极轴向标注切片。几何定义与 /get_probe_slice 完全一致。
+        """
+        _validate_probe_slice_request(bl, pitch, rot)
+        anno_slice = get_probe_aligned_slice(annotation_mmap, ap, ml, dv, pitch, rot, bl)
         return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
 
     # ── 原始 CCF 切片（直接从 mmap 切片，不经过坐标变换）──
