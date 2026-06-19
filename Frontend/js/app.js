@@ -348,12 +348,12 @@ btnLayer.addEventListener('click', function () {
     triggerDraw2D();
 });
 
-// ── 脑模型显隐 ──
+// ── 脑模型显隐（始终蓝底）──
 document.getElementById('btnBrain').addEventListener('click', function () {
     if (!brainMesh) return;
     brainMesh.visible = !brainMesh.visible;
     this.textContent = brainMesh.visible ? '隐藏模型' : '显示模型';
-    this.classList.toggle('active', brainMesh.visible);
+    this.classList.add('active');
 });
 
 // ── 3D 切片平面选择（仅 3D 模式下可用，2D 模式时忽略）──
