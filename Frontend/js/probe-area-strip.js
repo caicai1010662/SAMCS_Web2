@@ -10,7 +10,7 @@ const probeAreaStripCtx = probeAreaStripCanvas.getContext('2d');
 
 /**
  * Draw the 2D brain-area strip.
- * Depth axis: 0 = insertion point (top), maxDepth = deepest point (bottom).
+ * Depth axis: 0 = tip at bottom, maxDepth = along shaft toward dorsal (top).
  */
 export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     const canvas = probeAreaStripCanvas;
@@ -39,8 +39,8 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
 
     // ══ 画脑区色块 ══
     segs.forEach(seg => {
-        const y0 = padTop + (seg.depth_start / maxDepth) * usableH;
-        const y1 = padTop + (seg.depth_end / maxDepth) * usableH;
+        const y0 = padTop + (1 - seg.depth_start / maxDepth) * usableH;
+        const y1 = padTop + (1 - seg.depth_end / maxDepth) * usableH;
 
         const info = brainDict[seg.region_id];
         let fillStyle = '#808080';
@@ -49,7 +49,10 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
         }
 
         ctx.fillStyle = fillStyle;
-        ctx.fillRect(stripX, y0, stripW, Math.max(1, y1 - y0));
+        // y 轴反转后 y1 < y0，以较小值为起点、差值为高度
+        const segY = Math.min(y0, y1);
+        const segH = Math.max(1, Math.abs(y1 - y0));
+        ctx.fillRect(stripX, segY, stripW, segH);
 
         // 段间分隔线
         if (seg.depth_start > 0.001) {
@@ -62,27 +65,27 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
         }
     });
 
-    // ══ 顶部红线（插入点标记）══
-    const yTop = padTop;
+    // ══ 底部红线（针尖/插入点标记）══
+    const yTip = padTop + usableH;
     ctx.strokeStyle = '#ff3333';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(stripX, yTop);
-    ctx.lineTo(stripX + stripW, yTop);
+    ctx.moveTo(stripX, yTip);
+    ctx.lineTo(stripX + stripW, yTip);
     ctx.stroke();
 
-    // ══ 深度刻度：每 0.5mm 一个 tick ══
-    const tickInterval = 0.5;
-    ctx.fillStyle = '#333';
-    ctx.font = 'bold 9px "Consolas", monospace';
+    // ══ 深度刻度：每 0.2mm 一个 tick ══
+    const tickInterval = 0.2;
+    ctx.fillStyle = '#000000';
+    ctx.font = 'bold 15px "Consolas", monospace';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     for (let d = 0; d <= maxDepth + tickInterval / 2; d += tickInterval) {
-        const y = padTop + (d / maxDepth) * usableH;
+        const y = padTop + (1 - d / maxDepth) * usableH;
         if (y > padTop + usableH + 1 || y < padTop - 1) continue;
         // 刻度线
-        ctx.strokeStyle = '#888';
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(stripX - 6, y);
         ctx.lineTo(stripX, y);
@@ -97,8 +100,8 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     segs.forEach(seg => {
-        const y0 = padTop + (seg.depth_start / maxDepth) * usableH;
-        const y1 = padTop + (seg.depth_end / maxDepth) * usableH;
+        const y0 = padTop + (1 - seg.depth_start / maxDepth) * usableH;
+        const y1 = padTop + (1 - seg.depth_end / maxDepth) * usableH;
         const segH = y1 - y0;
         if (segH < 14) return;
         const info = brainDict[seg.region_id];
