@@ -55,6 +55,7 @@ let lastVoxelML = -1, lastVoxelDV = -1, lastVoxelAP = -1;
 let lastBregmaAP = 0, lastBregmaML = 0, lastBregmaDV = 0, lastBL = 4.1;
 let lastEntryAP = 0, lastEntryML = 0, lastEntryDV = 0;
 let lastPitch = 90, lastRot = 0;
+let lastProbeDirection = new THREE.Vector3(0, -1, 0);
 
 /** 当前切面类型 ('coronal' | 'sagittal' | 'horizontal' | 'probe') */
 let currentPlane = 'coronal';
@@ -195,6 +196,7 @@ async function updateKinematics() {
     lastBregmaAP = tpAP; lastBregmaML = tpML; lastBregmaDV = tpDV; lastBL = bl;
     lastEntryAP = ap; lastEntryML = ml; lastEntryDV = dv;
     lastPitch = pitch; lastRot = rot;
+    lastProbeDirection.copy(direction);
 
     // ── 越界检查 ──
     if (vAP < 0 || vAP > AP_SIZE_FULL - 1 ||
@@ -255,7 +257,11 @@ async function updateKinematics() {
  * 用于图层开关、窗口缩放等场景。
  */
 function getCurrentSliceRenderOptions(ap, ml, dv, bl) {
-    const options = { pitch: lastPitch, rot: lastRot };
+    const options = {
+        pitch: lastPitch,
+        rot: lastRot,
+        probeDirection: lastProbeDirection.clone(),
+    };
     if (currentPlane !== 'probe') return options;
 
     options.probeOverlay = getProbeSliceOverlay(

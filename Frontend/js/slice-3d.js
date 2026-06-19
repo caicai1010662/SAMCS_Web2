@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { scene } from './three-scene.js';
 import {
-    getBregmaVolumeBounds, getProbeSliceAxes,
+    getBregmaVolumeBounds, getProbeSliceAxes, getProbeSliceAxesForDirection,
     AP_SIZE_FULL, DV_SIZE_FULL, ML_SIZE_FULL,
 } from './coords.js';
 
@@ -77,8 +77,10 @@ export function updateSlice3dMesh(ap, ml, dv, bl, currentPlane, options = {}) {
     else if (currentPlane === 'sagittal')
         corners = [[apStart, -dvStart, ml], [apEnd, -dvStart, ml], [apEnd, -dvEnd, ml], [apStart, -dvEnd, ml]];
     else if (currentPlane === 'probe') {
-        const { pitch = 90, rot = 0 } = options;
-        const axes = getProbeSliceAxes(bl, pitch, rot, ap, ml);
+        const { pitch = 90, rot = 0, probeDirection = null } = options;
+        const axes = probeDirection
+            ? getProbeSliceAxesForDirection(bl, ap, ml, probeDirection.x, probeDirection.z)
+            : getProbeSliceAxes(bl, pitch, rot, ap, ml);
         const cornerAt = (x, yDv) => [
             ap + x * axes.xAp,
             -yDv,

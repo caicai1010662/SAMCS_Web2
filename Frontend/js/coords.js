@@ -151,11 +151,7 @@ export function axisPixel(value, start, end, size) {
     return (value - start) * (size - 1) / (end - start);
 }
 
-export function getProbeSliceAxes(bl, pitch, rot, centerAp, centerMl) {
-    const pitchRad = THREE.MathUtils.degToRad(pitch);
-    const rotRad = THREE.MathUtils.degToRad(rot);
-    let xAp = Math.cos(pitchRad) * Math.cos(rotRad);
-    let xMl = Math.cos(pitchRad) * Math.sin(rotRad);
+export function getProbeSliceAxesForDirection(bl, centerAp, centerMl, xAp, xMl) {
     const horizontalLen = Math.hypot(xAp, xMl);
     if (horizontalLen < 1e-6) {
         xAp = 0;
@@ -184,6 +180,18 @@ export function getProbeSliceAxes(bl, pitch, rot, centerAp, centerMl) {
         dvStart: bounds.dvMin,
         dvEnd: bounds.dvMax,
     };
+}
+
+export function getProbeSliceAxes(bl, pitch, rot, centerAp, centerMl) {
+    const pitchRad = THREE.MathUtils.degToRad(pitch);
+    const rotRad = THREE.MathUtils.degToRad(rot);
+    return getProbeSliceAxesForDirection(
+        bl,
+        centerAp,
+        centerMl,
+        Math.cos(pitchRad) * Math.cos(rotRad),
+        Math.cos(pitchRad) * Math.sin(rotRad),
+    );
 }
 
 export function projectProbeSlicePoint(point, center, bl, pitch, rot) {
