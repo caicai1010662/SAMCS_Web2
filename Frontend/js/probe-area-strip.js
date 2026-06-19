@@ -27,11 +27,11 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     if (!segs || segs.length === 0) return;
 
     // NTE 风格：条带几乎撑满 canvas，仅留少量边距
-    const padTop = height * 0.04;
-    const padBottom = height * 0.04;
+    const padTop = height * 0.05;
+    const padBottom = height * 0.05;
 
     // 左侧留刻度空间，条带宽度按比例
-    const stripX = width * 0.28;
+    const stripX = width * 0.3;
     const stripW = width * 0.50;
     const usableH = height - padTop - padBottom;
     const maxDepth = segs[segs.length - 1].depth_end;
