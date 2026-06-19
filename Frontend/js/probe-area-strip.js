@@ -41,7 +41,7 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
 
     // 左侧留刻度空间，条带宽度按比例
     const stripX = width * 0.3;
-    const stripW = width * 0.50;
+    const stripW = width * 0.60;
     const usableH = height - padTop - padBottom;
     // 固定显示 0→2mm，与红虚线长度一致
     const maxDepth = 2.0;
@@ -83,7 +83,7 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     // ══ 深度刻度：竖线在右贴条带，tick 向左伸出 ══
     const tickX = stripX - 5;   // 竖线与条带之间留空
     const tickLen = 7;          // 刻度线向左伸出长度
-    const tickInterval = 0.1;
+    const tickInterval = 0.2;
     ctx.font = 'bold 15px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';

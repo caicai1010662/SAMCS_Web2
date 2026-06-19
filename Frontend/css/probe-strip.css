@@ -16,7 +16,7 @@
     position: absolute;
     top: 15px;                        /* NTE 风格：贴近顶部 */
     left: 10px;
-    width: 200px;                    /* 固定宽度，类似 NTE 的 15% 窗口宽 */
+    width: 170px;                    /* 固定宽度，类似 NTE 的 15% 窗口宽 */
     height: calc(100% - 70px);       /* 几乎撑满高度，留底部按钮空间 */
     min-height: 200px;
     z-index: 5;                      /* 低于其他控件 */

@@ -6,15 +6,21 @@
 // with collision avoidance.
 // =============================================================================
 
-export const LABEL_MIN_AREA_PX = 700;
+export const LABEL_MIN_AREA_PX = 140;
 export const LABEL_FONT = '16px Georgia, "Times New Roman", serif';
-export const LABEL_MAX_COUNT = 120;
-export const LABEL_PADDING_PX = 6;
+export const LABEL_MAX_COUNT = 260;
+export const LABEL_PADDING_PX = 4;
 
-const LABEL_FONT_SIZE_PX = 16;
-const LABEL_MIN_WIDTH_EXTRA_PX = 8;
-const LABEL_MIN_HEIGHT_EXTRA_PX = 6;
-const LABEL_LINE_HEIGHT_PX = LABEL_FONT_SIZE_PX + LABEL_MIN_HEIGHT_EXTRA_PX;
+const LABEL_FONT_FAMILY = 'Georgia, "Times New Roman", serif';
+const LABEL_FONT_TIERS = [
+    { size: 16, minArea: 700, padding: 6 },
+    { size: 13, minArea: 360, padding: 4 },
+    { size: 11, minArea: 220, padding: 3 },
+    { size: 10, minArea: LABEL_MIN_AREA_PX, padding: 2 },
+];
+const LABEL_MIN_WIDTH_EXTRA_PX = 4;
+const LABEL_MIN_HEIGHT_EXTRA_PX = 3;
+const LABEL_COLLISION_GAP_PX = 1;
 
 const labelCache = new WeakMap();
 
@@ -39,11 +45,19 @@ function setCachedLabels(annotationData, cacheKey, labels) {
 
 function boxesOverlap(a, b) {
     return !(
-        a.x + a.width < b.x ||
-        b.x + b.width < a.x ||
-        a.y + a.height < b.y ||
-        b.y + b.height < a.y
+        a.x + a.width + LABEL_COLLISION_GAP_PX < b.x ||
+        b.x + b.width + LABEL_COLLISION_GAP_PX < a.x ||
+        a.y + a.height + LABEL_COLLISION_GAP_PX < b.y ||
+        b.y + b.height + LABEL_COLLISION_GAP_PX < a.y
     );
+}
+
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+}
+
+function getTierFont(tier) {
+    return `${tier.size}px ${LABEL_FONT_FAMILY}`;
 }
 
 function makeLabelCandidate(component, brainDict, ctx) {
@@ -51,24 +65,48 @@ function makeLabelCandidate(component, brainDict, ctx) {
     const text = info && info.acronym ? info.acronym.trim() : '';
     if (!text) return null;
 
-    const textWidth = Math.ceil(ctx.measureText(text).width);
     const bboxWidth = component.maxX - component.minX + 1;
     const bboxHeight = component.maxY - component.minY + 1;
 
-    if (textWidth + LABEL_MIN_WIDTH_EXTRA_PX > bboxWidth) return null;
-    if (LABEL_FONT_SIZE_PX + LABEL_MIN_HEIGHT_EXTRA_PX > bboxHeight) return null;
+    let chosen = null;
+    for (const tier of LABEL_FONT_TIERS) {
+        if (component.area < tier.minArea) continue;
 
-    const width = textWidth + LABEL_PADDING_PX * 2;
-    const height = LABEL_LINE_HEIGHT_PX;
+        ctx.font = getTierFont(tier);
+        const textWidth = Math.ceil(ctx.measureText(text).width);
+        const lineHeight = tier.size + LABEL_MIN_HEIGHT_EXTRA_PX;
+
+        if (textWidth + LABEL_MIN_WIDTH_EXTRA_PX > bboxWidth) continue;
+        if (lineHeight > bboxHeight) continue;
+
+        chosen = {
+            tier,
+            font: getTierFont(tier),
+            width: textWidth + tier.padding * 2,
+            height: lineHeight,
+        };
+        break;
+    }
+
+    if (!chosen) return null;
+
+    const width = chosen.width;
+    const height = chosen.height;
     const centerX = component.sumX / component.area;
     const centerY = component.sumY / component.area;
+    const minX = component.minX;
+    const maxX = component.maxX - width + 1;
+    const minY = component.minY;
+    const maxY = component.maxY - height + 1;
 
     return {
         text,
-        x: centerX - width / 2,
-        y: centerY - height / 2,
+        x: clamp(centerX - width / 2, minX, maxX),
+        y: clamp(centerY - height / 2, minY, maxY),
         width,
         height,
+        font: chosen.font,
+        fontSize: chosen.tier.size,
         regionId: component.regionId,
         area: component.area,
     };
@@ -137,13 +175,11 @@ function findComponent(annotationData, W, H, startIndex, visited, stack) {
 export function computeSliceLabels(annotationData, W, H, brainDict, ctx) {
     if (!annotationData || !brainDict || !ctx) return [];
 
-    const cacheKey = `${W}x${H}|${LABEL_FONT}|${getBrainDictVersion(brainDict)}`;
+    const cacheKey = `${W}x${H}|adaptive-v2|${getBrainDictVersion(brainDict)}`;
     const cached = getCachedLabels(annotationData, cacheKey);
     if (cached) return cached;
 
     ctx.save();
-    ctx.font = LABEL_FONT;
-
     const total = annotationData.length;
     const visited = new Uint8Array(total);
     const stack = new Int32Array(total);
@@ -167,12 +203,15 @@ export function computeSliceLabels(annotationData, W, H, brainDict, ctx) {
 
     ctx.restore();
 
-    candidates.sort((a, b) => b.area - a.area);
+    candidates.sort((a, b) => {
+        if (b.fontSize !== a.fontSize) return b.fontSize - a.fontSize;
+        return b.area - a.area;
+    });
 
     const labels = [];
     for (const candidate of candidates) {
-        if (candidate.x < 0 || candidate.y < 0) continue;
-        if (candidate.x + candidate.width > W || candidate.y + candidate.height > H) continue;
+        candidate.x = clamp(candidate.x, 0, W - candidate.width);
+        candidate.y = clamp(candidate.y, 0, H - candidate.height);
         if (labels.some(label => boxesOverlap(candidate, label))) continue;
 
         labels.push(candidate);
@@ -187,15 +226,15 @@ export function drawSliceLabels(ctx, labels) {
     if (!ctx || !labels || labels.length === 0) return;
 
     ctx.save();
-    ctx.font = LABEL_FONT;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = 4;
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
     ctx.fillStyle = 'rgba(0, 0, 0, 0.92)';
 
     for (const label of labels) {
+        ctx.font = label.font || LABEL_FONT;
+        ctx.lineWidth = label.fontSize >= 13 ? 4 : 3;
         const x = label.x + label.width / 2;
         const y = label.y + label.height / 2;
         ctx.strokeText(label.text, x, y);
