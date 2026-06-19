@@ -140,11 +140,7 @@ async function updateKinematics() {
     // ── Step 2: 脑模型 B-L 缩放 ──
     applyBrainScale(bl);
 
-    // ── Step 3: 探针位姿计算 ──
-    const tipPoint = new THREE.Vector3(ap, -dv, ml);
-    const bregmaPoint = new THREE.Vector3(ap, dv, ml);
-
-    // ── Step 4: 进针方向 ──
+    // ── Step 3: 进针方向 ──
     const direction = new THREE.Vector3(0, -1, 0);
     const actualPitch = 90 - pitch;
     direction.applyAxisAngle(
@@ -154,19 +150,32 @@ async function updateKinematics() {
         new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(-rot),
     );
 
-    // ── Step 5: 更新探针 3D 模型 ──
-    updateProbePose(tipPoint, direction);
+    // ── Step 4: TargetPoint = EntryPoint + direction × Depth ──
+    const entryPoint = new THREE.Vector3(ap, -dv, ml);
+    const targetPoint = entryPoint.clone().addScaledVector(direction, depth);
 
-    // ── Step 6: Bregma → CCF 反算 ──
+    // TargetPoint Bregma 坐标（用于显示 + 后端采样）
+    const tpAP = targetPoint.x;
+    const tpDV = -targetPoint.y;   // THREE Y = -DV
+    const tpML = targetPoint.z;
+    document.getElementById('tpAP').textContent = tpAP.toFixed(3);
+    document.getElementById('tpML').textContent = tpML.toFixed(3);
+    document.getElementById('tpDV').textContent = tpDV.toFixed(3);
+
+    // ── Step 5: 更新探针 3D 模型（尖端在 TargetPoint）──
+    updateProbePose(targetPoint, direction);
+
+    // ── Step 6: Bregma → CCF 反算（从 TargetPoint 出发）──
     const { bregmaToCcf } = getTransformMatrices(bl);
-    const tipVoxel = bregmaPoint.clone().applyMatrix4(bregmaToCcf);
+    const tipBregma = new THREE.Vector3(tpAP, tpDV, tpML);
+    const tipVoxel = tipBregma.clone().applyMatrix4(bregmaToCcf);
     const vAP = Math.round(tipVoxel.x);
     const vDV = Math.round(tipVoxel.y);
     const vML = Math.round(tipVoxel.z);
 
-    // 记录最近坐标（供视图切换 / resize 时重绘）
+    // 记录最近坐标（供视图切换 / resize 时重绘，使用 TargetPoint）
     lastVoxelML = vML; lastVoxelDV = vDV; lastVoxelAP = vAP;
-    lastBregmaAP = ap; lastBregmaML = ml; lastBregmaDV = dv; lastBL = bl;
+    lastBregmaAP = tpAP; lastBregmaML = tpML; lastBregmaDV = tpDV; lastBL = bl;
 
     // ── 越界检查 ──
     if (vAP < 0 || vAP > AP_SIZE_FULL - 1 ||
@@ -187,21 +196,21 @@ async function updateKinematics() {
     }
 
     // ── Step 7: 并行请求探针脑区条带（非阻塞）──
-    fetchProbeAreas(ap, ml, dv, pitch, rot, bl, depth, brainDict);
+    fetchProbeAreas(tpAP, tpML, tpDV, pitch, rot, bl, depth, brainDict);
 
-    // ── Step 8: 请求切片数据 ──
-    const sliceReady = await loadSliceData(ap, ml, dv, bl, currentPlane);
+    // ── Step 8: 请求切片数据（TargetPoint 位置）──
+    const sliceReady = await loadSliceData(tpAP, tpML, tpDV, bl, currentPlane);
     if (!sliceReady) return;
 
     // ── Step 9: 刷新 3D 切片平面纹理 ──
     refreshSlice3D(
-        ap, ml, dv, bl, currentPlane,
+        tpAP, tpML, tpDV, bl, currentPlane,
         !!currentSliceData, currentBaseImageData,
     );
 
     // ── Step 10: 渲染 2D 切片 Canvas ──
     drawSliceForPlane(
-        ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
+        tpAP, tpML, tpDV, bl, currentPlane, ctx2d, canvas2d,
         sliceStatusEl, currentSliceKey, brainDict,
         (imgData) => refreshSlice3D(
             ap, ml, dv, bl, currentPlane,

@@ -130,6 +130,19 @@
     margin: 0;
 }
 
+/* TargetPoint 只读行 */
+.tp-readonly {
+    justify-content: space-evenly;
+}
+
+.tp-row {
+    font-size: 12px;
+    font-weight: bold;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    切面切换按钮 — 3D 视图左下方横排，按钮各自独立
    ═══════════════════════════════════════════════════════════════════════════ */
