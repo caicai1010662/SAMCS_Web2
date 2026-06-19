@@ -80,8 +80,8 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     ctx.lineTo(stripX + stripW, yTop);
     ctx.stroke();
 
-    // ══ 深度刻度：每 0.2mm 一个 tick ══
-    const tickInterval = 0.2;
+    // ══ 深度刻度：每 0.1mm 一个 tick ══
+    const tickInterval = 0.1;
     ctx.fillStyle = '#000000';
     ctx.font = 'bold 15px "Consolas", monospace';
     ctx.textAlign = 'right';
@@ -96,9 +96,22 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
         ctx.moveTo(stripX - 6, y);
         ctx.lineTo(stripX, y);
         ctx.stroke();
-        // 数字
+        // 数字 + 单位
         ctx.fillText(d.toFixed(1), stripX - 8, y);
     }
+    // 单位标签（顶部）
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#000000';
+    ctx.font = 'bold 11px "Consolas", monospace';
+    ctx.fillText('mm', stripX - 8, padTop - 10);
+
+    // ══ 刻度竖线（连通所有 tick 左端）══
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(stripX - 6, padTop);
+    ctx.lineTo(stripX - 6, padTop + usableH);
+    ctx.stroke();
 
     // ══ 脑区缩写标签（居中描边）══
     ctx.fillStyle = '#000000';
