@@ -255,8 +255,9 @@ export function drawSliceLabels(ctx, labels) {
 
     for (const label of labels) {
         ctx.font = label.font || LABEL_FONT;
-        const x = label.x + label.width / 2;
-        const y = label.y + label.height / 2;
+        const x = label.textX ?? label.x + label.width / 2;
+        const y = label.textY ?? label.y + label.height / 2;
+        ctx.strokeText(label.text, x, y);
         ctx.fillText(label.text, x, y);
     }
 
