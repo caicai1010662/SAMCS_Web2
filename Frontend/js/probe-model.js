@@ -43,9 +43,9 @@ export const probeGroup = new THREE.Group();
 export const probeShaftCylinder = new THREE.Mesh(
     new THREE.CylinderGeometry(shaftRadius, shaftRadius, shaftLength, 8),
     new THREE.MeshStandardMaterial({
-        color: 0x2266cc,       // 🔧可调: 探针蓝色
-        roughness: 0.4,
-        metalness: 0.3,
+        color: 0x0052FF,       // 探针蓝色
+        roughness: 0.3,
+        metalness: 0.5,
         emissive: 0x001133,
         emissiveIntensity: 0.3,
         transparent: true,
@@ -69,8 +69,8 @@ const guideGeom = new THREE.BufferGeometry().setFromPoints([
 ]);
 const guideMat = new THREE.LineDashedMaterial({
     color: 0xff3333,       // 🔧可调: 引导线红色
-    dashSize: 0.15,
-    gapSize: 0.08,
+    dashSize: 0.05,
+    gapSize: 0.05,
     transparent: true,
     opacity: 1.0,
     depthTest: false,

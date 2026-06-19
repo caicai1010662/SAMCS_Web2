@@ -26,18 +26,29 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
 
     if (!segs || segs.length === 0) return;
 
-    // 条带占满画布，上下仅留 6px 边距用于刻度标签呼吸感
-    const padTop = 6;
-    const padBottom = 6;
-    const stripX = 40;
-    const stripW = Math.max(40, Math.min(58, width - stripX - 14));
-    const usableH = Math.max(40, height - padTop - padBottom);
-    const maxDepth = segs[segs.length - 1].depth_end;
-    if (maxDepth <= 0) return;
+    // NTE 风格：条带几乎撑满 canvas，仅留少量边距
+    const padTop = height * 0.04;
+    const padBottom = height * 0.04;
 
+    // 左侧留刻度空间，条带宽度按比例
+    const stripX = width * 0.28;
+    const stripW = width * 0.50;
+    const usableH = height - padTop - padBottom;
+
+    // ══ 深度范围：trajectory 全轨迹模式 ══
+    //   TODO: 后续可切换为 probe 模式（探针实体范围）
+    const visibleStartDepth = 0;
+    const visibleEndDepth = segs[segs.length - 1].depth_end;
+    const depthRange = visibleEndDepth - visibleStartDepth;
+    if (depthRange <= 0) return;
+
+    /** NTE 风格：真实 mm 深度 → Y 像素 */
+    const depthToY = (d) => padTop + (d - visibleStartDepth) / depthRange * usableH;
+
+    // ══ 画脑区色块 ══
     segs.forEach(seg => {
-        const y0 = padTop + (seg.depth_start / maxDepth) * usableH;
-        const y1 = padTop + (seg.depth_end / maxDepth) * usableH;
+        const y0 = depthToY(seg.depth_start);
+        const y1 = depthToY(seg.depth_end);
 
         const info = brainDict[seg.region_id];
         let fillStyle = '#808080';
@@ -46,11 +57,12 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
         }
 
         ctx.fillStyle = fillStyle;
-        ctx.fillRect(stripX, y0, stripW, y1 - y0);
+        ctx.fillRect(stripX, y0, stripW, Math.max(1, y1 - y0));
 
-        if (seg.depth_start > 0) {
-            ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-            ctx.lineWidth = 1;
+        // 段间分隔线
+        if (seg.depth_start > 0.001) {
+            ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+            ctx.lineWidth = 0.5;
             ctx.beginPath();
             ctx.moveTo(stripX, y0);
             ctx.lineTo(stripX + stripW, y0);
@@ -58,43 +70,47 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
         }
     });
 
+    // ══ 顶部红线（插入点标记）══
+    const yTop = depthToY(0);
     ctx.strokeStyle = '#ff3333';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(stripX, padTop);
-    ctx.lineTo(stripX + stripW, padTop);
+    ctx.moveTo(stripX, yTop);
+    ctx.lineTo(stripX + stripW, yTop);
     ctx.stroke();
 
-    ctx.fillStyle = '#555';
-    ctx.font = '9px "Consolas", monospace';
+    // ══ 深度刻度：NTE 风格每 0.5mm 一个 tick ══
+    const tickInterval = 0.5;
+    ctx.fillStyle = '#666';
+    ctx.font = '8px "Consolas", monospace';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    const tickInterval = maxDepth > 0.6 ? 0.2 : 0.1;
-    for (let d = 0; d <= maxDepth + tickInterval / 2; d += tickInterval) {
-        const y = padTop + (d / maxDepth) * usableH;
-        if (y > padTop + usableH + 1) continue;
-        ctx.strokeStyle = '#999';
+    for (let d = visibleStartDepth; d <= visibleEndDepth + tickInterval / 2; d += tickInterval) {
+        const y = depthToY(d);
+        if (y > padTop + usableH + 1 || y < padTop - 1) continue;
+        ctx.strokeStyle = '#bbb';
         ctx.lineWidth = 0.5;
         ctx.beginPath();
-        ctx.moveTo(stripX - 3, y);
+        ctx.moveTo(stripX - 4, y);
         ctx.lineTo(stripX, y);
         ctx.stroke();
-        ctx.fillText(d.toFixed(1), stripX - 5, y);
+        ctx.fillText(d.toFixed(1), stripX - 6, y);
     }
 
+    // ══ 脑区缩写标签（居中描边）══
     ctx.fillStyle = '#fff';
-    ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
+    ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     segs.forEach(seg => {
-        const y0 = padTop + (seg.depth_start / maxDepth) * usableH;
-        const y1 = padTop + (seg.depth_end / maxDepth) * usableH;
+        const y0 = depthToY(seg.depth_start);
+        const y1 = depthToY(seg.depth_end);
         const segH = y1 - y0;
-        if (segH < 12) return;
+        if (segH < 14) return;
         const info = brainDict[seg.region_id];
         if (!info || !info.acronym) return;
         ctx.strokeStyle = 'rgba(0,0,0,0.5)';
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2;
         ctx.strokeText(info.acronym, stripX + stripW / 2, (y0 + y1) / 2);
         ctx.fillText(info.acronym, stripX + stripW / 2, (y0 + y1) / 2);
     });
