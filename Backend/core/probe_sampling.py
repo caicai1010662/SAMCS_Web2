@@ -60,15 +60,15 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
                 }
             insertion_depth: float  — 从针尖到首次进入脑组织的深度 (mm)
     """
-    # ── 方向向量计算 ──
-    # pitch: 0°=垂直向下 (沿 DV 轴)；转换为与 DV 轴的夹角
-    # rot:   绕 DV 轴的旋转角
-    pitch_rad = math.radians(90 - pitch)
-    rot_rad = math.radians(-rot)
+    # ── 方向向量计算（与前端 THREE.js applyAxisAngle 等效）──
+    # pitch: 0°=水平(AP方向), 90°=垂直向下(DV方向)
+    # rot:   绕 DV 轴的旋转角，正=右旋
+    pitch_rad = math.radians(pitch)
+    rot_rad = math.radians(rot)
 
-    dx_ap = math.sin(rot_rad)
-    dy_dv = math.cos(pitch_rad) * math.cos(rot_rad)
-    dz_ml = math.sin(pitch_rad) * math.cos(rot_rad)
+    dx_ap = math.cos(pitch_rad) * math.cos(rot_rad)
+    dy_dv = math.sin(pitch_rad)
+    dz_ml = math.cos(pitch_rad) * math.sin(rot_rad)
 
     # ── 沿红虚线（进针方向）生成采样点 ──
     depths = np.arange(0, PROBE_MAX_DEPTH_MM + PROBE_STEP_MM, PROBE_STEP_MM)
