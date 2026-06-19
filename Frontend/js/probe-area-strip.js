@@ -101,20 +101,17 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     }
 
     // ══ 脑区缩写标签（居中描边）══
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = '#000000';
+    ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     segs.forEach(seg => {
         const y0 = padTop + (seg.depth_start / maxDepth) * usableH;
         const y1 = padTop + (seg.depth_end / maxDepth) * usableH;
         const segH = y1 - y0;
-        if (segH < 14) return;
+        if (segH < 3) return;
         const info = brainDict[seg.region_id];
         if (!info || !info.acronym) return;
-        ctx.strokeStyle = 'rgba(0,0,0,0.5)';
-        ctx.lineWidth = 2;
-        ctx.strokeText(info.acronym, stripX + stripW / 2, (y0 + y1) / 2);
         ctx.fillText(info.acronym, stripX + stripW / 2, (y0 + y1) / 2);
     });
 }
