@@ -34,21 +34,13 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     const stripX = width * 0.28;
     const stripW = width * 0.50;
     const usableH = height - padTop - padBottom;
-
-    // ══ 深度范围：trajectory 全轨迹模式 ══
-    //   TODO: 后续可切换为 probe 模式（探针实体范围）
-    const visibleStartDepth = 0;
-    const visibleEndDepth = segs[segs.length - 1].depth_end;
-    const depthRange = visibleEndDepth - visibleStartDepth;
-    if (depthRange <= 0) return;
-
-    /** NTE 风格：真实 mm 深度 → Y 像素 */
-    const depthToY = (d) => padTop + (d - visibleStartDepth) / depthRange * usableH;
+    const maxDepth = segs[segs.length - 1].depth_end;
+    if (maxDepth <= 0) return;
 
     // ══ 画脑区色块 ══
     segs.forEach(seg => {
-        const y0 = depthToY(seg.depth_start);
-        const y1 = depthToY(seg.depth_end);
+        const y0 = padTop + (seg.depth_start / maxDepth) * usableH;
+        const y1 = padTop + (seg.depth_end / maxDepth) * usableH;
 
         const info = brainDict[seg.region_id];
         let fillStyle = '#808080';
@@ -71,7 +63,7 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     });
 
     // ══ 顶部红线（插入点标记）══
-    const yTop = depthToY(0);
+    const yTop = padTop;
     ctx.strokeStyle = '#ff3333';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -85,8 +77,8 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     ctx.font = '8px "Consolas", monospace';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    for (let d = visibleStartDepth; d <= visibleEndDepth + tickInterval / 2; d += tickInterval) {
-        const y = depthToY(d);
+    for (let d = 0; d <= maxDepth + tickInterval / 2; d += tickInterval) {
+        const y = padTop + (d / maxDepth) * usableH;
         if (y > padTop + usableH + 1 || y < padTop - 1) continue;
         ctx.strokeStyle = '#bbb';
         ctx.lineWidth = 0.5;
@@ -103,8 +95,8 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     segs.forEach(seg => {
-        const y0 = depthToY(seg.depth_start);
-        const y1 = depthToY(seg.depth_end);
+        const y0 = padTop + (seg.depth_start / maxDepth) * usableH;
+        const y1 = padTop + (seg.depth_end / maxDepth) * usableH;
         const segH = y1 - y0;
         if (segH < 14) return;
         const info = brainDict[seg.region_id];
