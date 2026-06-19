@@ -74,7 +74,7 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     // ══ 顶部蓝线（插入点标记，与探针同色）══
     const yTop = padTop;
     ctx.strokeStyle = '#2266cc';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(stripX, yTop);
     ctx.lineTo(stripX + stripW, yTop);
