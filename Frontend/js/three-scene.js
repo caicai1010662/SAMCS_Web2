@@ -36,8 +36,9 @@ threeContainer.appendChild(renderer.domElement);
 // OrbitControls: 鼠标旋转/缩放/平移
 export const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(-1, -3, -1);  // 聚焦 Bregma 原点
-controls.mouseButtons.RIGHT = -1;  // 禁用右键拖动平移
-controls.enableZoom = false;       // 禁用滚轮缩放
+controls.mouseButtons.RIGHT = -1;   // 禁用右键
+controls.mouseButtons.MIDDLE = THREE.MOUSE.PAN;  // 中键拖动平移
+controls.enableZoom = false;        // 禁用滚轮缩放
 controls.update();
 
 // ══════════════════════════════════════════════════════════
