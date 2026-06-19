@@ -4,7 +4,7 @@
 // 本模块在 Three.js 场景中构建虚拟电极的 3D 可视化组件：
 //   - 蓝色探针杆 (probeShaftCylinder) — 圆柱体，长度 2.0 mm
 //   - 脑区分段着色容器 (probeAreaGroup) — 挂在 probeGroup 下的空 Group
-//   - 红色轨迹引导虚线 (guideLine) — 从针尖向前延伸 1.0 mm
+//   - 红色轨迹引导虚线 (guideLine) — 针尖→脑内进针方向，条带采样区域
 //
 // 所有组件挂在 probeGroup 下，通过 updateProbePose() 统一移动和旋转。
 //

@@ -1,11 +1,11 @@
 """
-探针轨迹脑区采样算法。
+红虚线轨迹脑区采样算法。
 
-沿虚拟电极植入方向，以固定步长在标注矩阵中采样，
+沿进针方向（红色虚线，针尖→脑内），以固定步长在标注矩阵中采样，
 将连续相同脑区的采样点合并为分段 (segment)。
 
 采样参数：
-    PROBE_MAX_DEPTH_MM = 1.0   沿探针方向的采样总深度 (mm)
+    PROBE_MAX_DEPTH_MM = 1.0   沿红虚线方向的采样总深度 (mm)
     PROBE_STEP_MM      = 0.01  相邻采样点的间距 (mm)，即 101 个点覆盖 1.0 mm
 """
 
@@ -15,7 +15,7 @@ import numpy as np
 
 from core.coord import AP_SIZE, DV_SIZE, ML_SIZE, bregma_to_ccf
 
-# 采样总深度：从针尖起沿进针方向的最大采样距离
+# 采样总深度：从针尖起沿红虚线（进针方向）的最大采样距离
 PROBE_MAX_DEPTH_MM = 1.0  # mm
 
 # 采样步长：相邻采样点的间距，决定脑区分段的空间分辨率
@@ -25,10 +25,10 @@ PROBE_STEP_MM = 0.01      # mm（每段最深 101 个采样点）
 def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
                        pitch: float = 0, rot: float = 0, bl: float = 4.1):
     """
-    沿探针轨迹采样脑区标签，返回按脑区 ID 分段压缩的结果。
+    沿红虚线轨迹（针尖→脑内进针方向）采样脑区标签，返回按脑区 ID 分段压缩的结果。
 
     算法流程：
-        1. 根据 pitch（俯仰角）和 rot（旋转角）计算探针方向向量
+        1. 根据 pitch（俯仰角）和 rot（旋转角）计算进针方向向量
         2. 在 0 ~ PROBE_MAX_DEPTH_MM 上以 PROBE_STEP_MM 为步长生成采样点
         3. 将所有采样点从 Bregma 坐标反变换为 CCF 体素坐标
         4. 按 CCF 坐标从标注矩阵中取出脑区 ID
@@ -70,7 +70,7 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
     dy_dv = math.cos(pitch_rad) * math.cos(rot_rad)
     dz_ml = math.sin(pitch_rad) * math.cos(rot_rad)
 
-    # ── 沿探针方向生成采样点 ──
+    # ── 沿红虚线（进针方向）生成采样点 ──
     depths = np.arange(0, PROBE_MAX_DEPTH_MM + PROBE_STEP_MM, PROBE_STEP_MM)
 
     samples_ap = ap + dx_ap * depths
