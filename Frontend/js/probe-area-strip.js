@@ -19,9 +19,18 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
 
     const rect = canvas.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
-    const width = rect.width || canvas.width / dpr;
-    const height = rect.height || canvas.height / dpr;
+    const w = Math.floor(rect.width * dpr);
+    const h = Math.floor(rect.height * dpr);
 
+    // 确保 backing store 尺寸与 CSS 尺寸一致（首次绘制时可能未 resize）
+    if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    const width = rect.width;
+    const height = rect.height;
     ctx.clearRect(0, 0, width, height);
 
     if (!segs || segs.length === 0) return;
