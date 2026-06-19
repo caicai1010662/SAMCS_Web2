@@ -43,8 +43,8 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     const stripX = width * 0.3;
     const stripW = width * 0.50;
     const usableH = height - padTop - padBottom;
-    const maxDepth = segs[segs.length - 1].depth_end;
-    if (maxDepth <= 0) return;
+    // 固定 0→1mm，与后端 PROBE_MAX_DEPTH_MM = 1.0 对应
+    const maxDepth = 1.0;
 
     // ══ 画脑区色块 ══
     segs.forEach(seg => {
