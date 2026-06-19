@@ -216,6 +216,23 @@
     font-weight: 600;
 }
 
+#overlayToggles button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+}
+
+#overlayToggles button:disabled:hover {
+    background: rgba(255, 255, 255, 0.82);
+    color: var(--text-muted);
+    border-color: var(--border-light);
+}
+
+#overlayToggles button.active:disabled:hover {
+    background: var(--accent-blue);
+    color: #fff;
+    border-color: var(--accent-blue);
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    脑区信息显示 — 3D 模型右上角，格式 "简称 - 全称"
    ═══════════════════════════════════════════════════════════════════════════ */

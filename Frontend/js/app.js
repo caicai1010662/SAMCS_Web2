@@ -69,6 +69,20 @@ const regionFullName3dEl = document.getElementById('regionFullName3d');
 const workspaceEl = document.getElementById('workspace');
 const threePane = document.getElementById('threePane');
 const slicePane = document.getElementById('slicePane');
+const btnBrain = document.getElementById('btnBrain');
+const btnSlice3D = document.getElementById('btnSlice3D');
+const SLICE_3D_STATES = [
+    { plane: null, label: '关闭切片' },
+    { plane: 'coronal', label: '冠状切片' },
+    { plane: 'sagittal', label: '矢状切片' },
+    { plane: 'horizontal', label: '水平切片' },
+];
+
+function syncSlice3DButton() {
+    const state = SLICE_3D_STATES.find(item => item.plane === slice3dPlane) || SLICE_3D_STATES[0];
+    btnSlice3D.textContent = state.label;
+    btnSlice3D.classList.toggle('active', !!state.plane);
+}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 脑区字典加载
@@ -264,13 +278,14 @@ function switchTo3D() {
     slicePane.classList.remove('active');
     workspaceEl.classList.add('view-3d');
     workspaceEl.classList.remove('view-2d');
+    btnBrain.disabled = false;
+    btnSlice3D.disabled = false;
 
     // 如果 3D 切片平面激活，恢复切面方向 + 按钮状态
     if (slice3dPlane) {
         currentPlane = slice3dPlane;
-        document.querySelectorAll('#overlayToggles button[data-plane3d]')
-            .forEach(b => b.classList.toggle('active', b.dataset.plane3d === slice3dPlane));
     }
+    syncSlice3DButton();
 
     // 3D 切片平面可见性
     if (slice3dMesh) slice3dMesh.visible = isSlice3dActive() && !!currentSliceData;
@@ -305,11 +320,12 @@ function switchToSlice(plane) {
     slicePane.classList.add('active');
     workspaceEl.classList.remove('view-3d');
     workspaceEl.classList.add('view-2d');
+    btnBrain.disabled = true;
+    btnSlice3D.disabled = true;
 
     // 隐藏 3D 切片平面 + 清除按钮视觉（保留 slice3dPlane 状态供切回时恢复）
     if (slice3dMesh) slice3dMesh.visible = false;
-    document.querySelectorAll('#overlayToggles button[data-plane3d]')
-        .forEach(b => b.classList.remove('active'));
+    btnSlice3D.classList.remove('active');
 
     resetSliceCoord();
     updateKinematics();
@@ -359,35 +375,29 @@ btnLayer.addEventListener('click', function () {
 });
 
 // ── 脑模型显隐（始终蓝底）──
-document.getElementById('btnBrain').addEventListener('click', function () {
+btnBrain.addEventListener('click', function () {
+    if (slicePane.classList.contains('active')) return;
     if (!brainMesh) return;
     brainMesh.visible = !brainMesh.visible;
     this.textContent = brainMesh.visible ? '模型显示' : '模型隐藏';
     this.classList.add('active');
 });
 
-// ── 3D 切片平面选择（仅 3D 模式下可用，2D 模式时忽略）──
-document.getElementById('overlayToggles').addEventListener('click', (e) => {
-    if (e.target.tagName !== 'BUTTON' || !e.target.dataset.plane3d) return;
-    // 2D 切片大图激活时，不允许操作 3D 切面按钮
+// ── 3D 切片平面循环选择（关闭 → 冠状 → 矢状 → 水平）──
+btnSlice3D.addEventListener('click', () => {
     if (slicePane.classList.contains('active')) return;
-    const plane = e.target.dataset.plane3d;
 
-    // 同一平面再次点击 → 关闭 3D 切片平面
-    if (slice3dPlane === plane) {
-        setSlice3dPlane(null);
-        e.target.classList.remove('active');
+    const currentIndex = SLICE_3D_STATES.findIndex(item => item.plane === slice3dPlane);
+    const nextState = SLICE_3D_STATES[(currentIndex + 1) % SLICE_3D_STATES.length];
+    setSlice3dPlane(nextState.plane);
+    syncSlice3DButton();
+
+    if (!nextState.plane) {
         if (slice3dMesh) slice3dMesh.visible = false;
         return;
     }
 
-    // 切换平面：更新按钮状态
-    document.querySelectorAll('#overlayToggles button[data-plane3d]')
-        .forEach(b => b.classList.toggle('active', b.dataset.plane3d === plane));
-    setSlice3dPlane(plane);
-
-    // 同步 currentPlane + 重取数据 + 刷新 3D 切片
-    currentPlane = plane;
+    currentPlane = nextState.plane;
     resetSliceCoord();
     updateKinematics();
 });
@@ -422,5 +432,5 @@ document.getElementById('stereoToggle').addEventListener('click', () => {
 // ═══════════════════════════════════════════════════════════════════════════
 
 autoLoadDictionary();
-loadBrainModel('50um');   // 🔧可调: 初始脑模型精度
+loadBrainModel('100um');   // 初始脑模型精度
 animate();
