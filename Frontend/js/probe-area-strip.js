@@ -53,8 +53,8 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
 
         // 段间分隔线
         if (seg.depth_start > 0.001) {
-            ctx.strokeStyle = 'rgba(255,255,255,0.7)';
-            ctx.lineWidth = 0.5;
+            ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+            ctx.lineWidth = 1;
             ctx.beginPath();
             ctx.moveTo(stripX, y0);
             ctx.lineTo(stripX + stripW, y0);
@@ -71,22 +71,24 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     ctx.lineTo(stripX + stripW, yTop);
     ctx.stroke();
 
-    // ══ 深度刻度：NTE 风格每 0.5mm 一个 tick ══
+    // ══ 深度刻度：每 0.5mm 一个 tick ══
     const tickInterval = 0.5;
-    ctx.fillStyle = '#666';
-    ctx.font = '8px "Consolas", monospace';
+    ctx.fillStyle = '#333';
+    ctx.font = 'bold 9px "Consolas", monospace';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     for (let d = 0; d <= maxDepth + tickInterval / 2; d += tickInterval) {
         const y = padTop + (d / maxDepth) * usableH;
         if (y > padTop + usableH + 1 || y < padTop - 1) continue;
-        ctx.strokeStyle = '#bbb';
-        ctx.lineWidth = 0.5;
+        // 刻度线
+        ctx.strokeStyle = '#888';
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(stripX - 4, y);
+        ctx.moveTo(stripX - 6, y);
         ctx.lineTo(stripX, y);
         ctx.stroke();
-        ctx.fillText(d.toFixed(1), stripX - 6, y);
+        // 数字
+        ctx.fillText(d.toFixed(1), stripX - 8, y);
     }
 
     // ══ 脑区缩写标签（居中描边）══
