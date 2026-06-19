@@ -80,37 +80,38 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     ctx.lineTo(stripX + stripW, yTop);
     ctx.stroke();
 
-    // ══ 深度刻度：每 0.1mm 一个 tick ══
+    // ══ 深度刻度：竖线在右贴条带，tick 向左伸出 ══
+    const tickX = stripX - 1;   // 竖线紧贴条带左侧
+    const tickLen = 5;          // 刻度线向左伸出长度
     const tickInterval = 0.1;
-    ctx.fillStyle = '#000000';
     ctx.font = 'bold 15px "Consolas", monospace';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     for (let d = 0; d <= maxDepth + tickInterval / 2; d += tickInterval) {
         const y = padTop + (d / maxDepth) * usableH;
         if (y > padTop + usableH + 1 || y < padTop - 1) continue;
-        // 刻度线
+        // 刻度线：从竖线向左伸出
         ctx.strokeStyle = '#000000';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(stripX - 2, y);
-        ctx.lineTo(stripX, y);
+        ctx.moveTo(tickX - tickLen, y);
+        ctx.lineTo(tickX, y);
         ctx.stroke();
-        // 数字 + 单位
-        ctx.fillText(d.toFixed(1), stripX - 4, y);
+        // 数字
+        ctx.fillStyle = '#000000';
+        ctx.fillText(d.toFixed(1), tickX - tickLen - 2, y);
     }
     // 单位标签（顶部）
-    ctx.textAlign = 'right';
     ctx.fillStyle = '#000000';
     ctx.font = 'bold 11px "Consolas", monospace';
-    ctx.fillText('mm', stripX - 4, padTop - 10);
+    ctx.fillText('mm', tickX - tickLen - 2, padTop - 10);
 
-    // ══ 刻度竖线（连通所有 tick 左端）══
+    // ══ 刻度竖线（紧贴条带）══
     ctx.strokeStyle = '#000000';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(stripX - 2, padTop);
-    ctx.lineTo(stripX - 2, padTop + usableH);
+    ctx.moveTo(tickX, padTop);
+    ctx.lineTo(tickX, padTop + usableH);
     ctx.stroke();
 
     // ══ 脑区缩写标签（居中描边）══
