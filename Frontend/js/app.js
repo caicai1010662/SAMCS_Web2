@@ -328,24 +328,22 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
     });
 });
 
-// ── 图层开关（右下角按钮，灰度模板与脑区标注互斥）──
-const btnTemplate = document.getElementById('btnTemplate');
-const btnOverlay = document.getElementById('btnOverlay');
+// ── 图层切换（右下角单按钮三态循环：灰度模板 → 脑区着色 → 关闭）──
+const btnLayer = document.getElementById('btnLayer');
+const LAYER_STATES = [
+    { label: '灰度模板', template: true,  overlay: false },
+    { label: '脑区着色', template: false, overlay: true  },
+    { label: '关闭',     template: false, overlay: false },
+];
+let layerStateIdx = 0;  // 初始: 灰度模板
 
-btnTemplate.addEventListener('click', function () {
-    // 互斥：激活自己，关闭对方
-    this.classList.add('active');
-    btnOverlay.classList.remove('active');
-    setShowTemplate(true);
-    setShowOverlay(false);
-    triggerDraw2D();
-});
-
-btnOverlay.addEventListener('click', function () {
-    this.classList.add('active');
-    btnTemplate.classList.remove('active');
-    setShowTemplate(false);
-    setShowOverlay(true);
+btnLayer.addEventListener('click', function () {
+    layerStateIdx = (layerStateIdx + 1) % LAYER_STATES.length;
+    const st = LAYER_STATES[layerStateIdx];
+    this.textContent = st.label;
+    this.classList.toggle('active', st.template || st.overlay);
+    setShowTemplate(st.template);
+    setShowOverlay(st.overlay);
     triggerDraw2D();
 });
 
