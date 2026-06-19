@@ -333,7 +333,7 @@ const btnLayer = document.getElementById('btnLayer');
 const LAYER_STATES = [
     { label: '灰度模板', template: true,  overlay: false },
     { label: '脑区着色', template: false, overlay: true  },
-    { label: '关闭',     template: false, overlay: false },
+    { label: '隐藏图层', template: false, overlay: false },
 ];
 let layerStateIdx = 0;  // 初始: 灰度模板
 
