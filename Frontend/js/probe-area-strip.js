@@ -81,8 +81,8 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     ctx.stroke();
 
     // ══ 深度刻度：竖线在右贴条带，tick 向左伸出 ══
-    const tickX = stripX - 1;   // 竖线紧贴条带左侧
-    const tickLen = 5;          // 刻度线向左伸出长度
+    const tickX = stripX - 4;   // 竖线与条带之间留空
+    const tickLen = 7;          // 刻度线向左伸出长度
     const tickInterval = 0.1;
     ctx.font = 'bold 15px "Consolas", monospace';
     ctx.textAlign = 'right';
