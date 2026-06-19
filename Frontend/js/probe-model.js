@@ -62,7 +62,7 @@ export const probeAreaGroup = new THREE.Group();
 probeGroup.add(probeAreaGroup);
 
 // ── 轨迹引导虚线：红色，从针尖沿进针方向向前 ──
-const guideHalf = 1.0;   // 🔧可调: 引导线半长 (mm)
+const guideHalf = 2.0;   // 🔧可调: 引导线长度 (mm)，红虚线从针尖向前
 const guideGeom = new THREE.BufferGeometry().setFromPoints([
     new THREE.Vector3(0, -guideHalf, 0),
     new THREE.Vector3(0, 0, 0),

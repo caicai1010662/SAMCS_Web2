@@ -16,7 +16,7 @@ import numpy as np
 from core.coord import AP_SIZE, DV_SIZE, ML_SIZE, bregma_to_ccf
 
 # 采样总深度：从针尖起沿红虚线（进针方向）的最大采样距离
-PROBE_MAX_DEPTH_MM = 1.0  # mm
+PROBE_MAX_DEPTH_MM = 2.0  # mm
 
 # 采样步长：相邻采样点的间距，决定脑区分段的空间分辨率
 PROBE_STEP_MM = 0.01      # mm（每段最深 101 个采样点）
@@ -24,7 +24,7 @@ PROBE_STEP_MM = 0.01      # mm（每段最深 101 个采样点）
 
 def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
                        pitch: float = 90, rot: float = 0, bl: float = 4.1,
-                       depth: float = 1.0):
+                       depth: float = 2.0):
     """
     沿红虚线轨迹（针尖→脑内进针方向）采样脑区标签，返回按脑区 ID 分段压缩的结果。
 

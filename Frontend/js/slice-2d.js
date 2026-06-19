@@ -12,6 +12,7 @@
 import { getSliceGeometry } from './coords.js';
 import { getLruCache, setLruCache, SLICE_CACHE_LIMIT } from './cache.js';
 import { buildBoundaryMask8, drawDilatedBoundary, buildAlphaMask } from './slice-boundary.js';
+import { computeSliceLabels, drawSliceLabels } from './slice-labels.js';
 
 // ══════════════════════════════════════════════════════════
 // 状态
@@ -186,6 +187,11 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
     }
 
     // ---- 探针十字线 + 红点标记 ----
+    if (currentAnnotationData && brainDict && Object.keys(brainDict).length > 0) {
+        const labels = computeSliceLabels(currentAnnotationData, W, H, brainDict, ctx2d);
+        drawSliceLabels(ctx2d, labels);
+    }
+
     ctx2d.strokeStyle = 'rgb(255, 255, 255)';
     ctx2d.lineWidth = 3.5;
     ctx2d.beginPath();

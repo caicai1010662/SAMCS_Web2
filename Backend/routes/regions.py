@@ -67,7 +67,7 @@ def register_region_routes(app, annotation_mmap):
     @router.get("/get_probe_areas")
     def get_probe_areas(ap: float, ml: float, dv: float,
                         pitch: float = 90, rot: float = 0, bl: float = 4.1,
-                        depth: float = 1.0):
+                        depth: float = 2.0):
         """
         探针轨迹脑区采样。
 
