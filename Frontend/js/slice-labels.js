@@ -7,16 +7,16 @@
 // =============================================================================
 
 export const LABEL_MIN_AREA_PX = 140;
-export const LABEL_FONT = '16px Georgia, "Times New Roman", serif';
+export const LABEL_FONT = '14px Arial, Helvetica, sans-serif';
 export const LABEL_MAX_COUNT = 260;
 export const LABEL_PADDING_PX = 4;
 
-const LABEL_FONT_FAMILY = 'Georgia, "Times New Roman", serif';
+const LABEL_FONT_FAMILY = 'Arial, Helvetica, sans-serif';
 const LABEL_FONT_TIERS = [
-    { size: 16, minArea: 700, padding: 6 },
-    { size: 13, minArea: 360, padding: 4 },
-    { size: 11, minArea: 220, padding: 3 },
-    { size: 10, minArea: LABEL_MIN_AREA_PX, padding: 2 },
+    { size: 14, minArea: 700, padding: 5 },
+    { size: 12, minArea: 360, padding: 4 },
+    { size: 10, minArea: 220, padding: 3 },
+    { size: 9, minArea: LABEL_MIN_AREA_PX, padding: 2 },
 ];
 const LABEL_MIN_WIDTH_EXTRA_PX = 4;
 const LABEL_MIN_HEIGHT_EXTRA_PX = 3;
@@ -92,8 +92,8 @@ function makeLabelCandidate(component, brainDict, ctx) {
 
     const width = chosen.width;
     const height = chosen.height;
-    const centerX = component.sumX / component.area;
-    const centerY = component.sumY / component.area;
+    const centerX = component.anchorX;
+    const centerY = component.anchorY;
     const minX = component.minX;
     const maxX = component.maxX - width + 1;
     const minY = component.minY;
@@ -112,7 +112,7 @@ function makeLabelCandidate(component, brainDict, ctx) {
     };
 }
 
-function findComponent(annotationData, W, H, startIndex, visited, stack) {
+function findComponent(annotationData, W, H, startIndex, visited, stack, componentPixels) {
     const regionId = annotationData[startIndex];
     let stackSize = 0;
     let area = 0;
@@ -122,6 +122,7 @@ function findComponent(annotationData, W, H, startIndex, visited, stack) {
     let maxX = -1;
     let minY = H;
     let maxY = -1;
+    let pixelCount = 0;
 
     visited[startIndex] = 1;
     stack[stackSize++] = startIndex;
@@ -132,6 +133,7 @@ function findComponent(annotationData, W, H, startIndex, visited, stack) {
         const y = (index / W) | 0;
 
         area++;
+        componentPixels[pixelCount++] = index;
         sumX += x;
         sumY += y;
         if (x < minX) minX = x;
@@ -159,7 +161,27 @@ function findComponent(annotationData, W, H, startIndex, visited, stack) {
         }
     }
 
-    return { regionId, area, sumX, sumY, minX, maxX, minY, maxY };
+    const centroidX = sumX / area;
+    const centroidY = sumY / area;
+    let anchorX = centroidX;
+    let anchorY = centroidY;
+    let bestDistanceSq = Infinity;
+
+    for (let i = 0; i < pixelCount; i++) {
+        const pixelIndex = componentPixels[i];
+        const x = pixelIndex % W;
+        const y = (pixelIndex / W) | 0;
+        const dx = x - centroidX;
+        const dy = y - centroidY;
+        const distanceSq = dx * dx + dy * dy;
+        if (distanceSq < bestDistanceSq) {
+            bestDistanceSq = distanceSq;
+            anchorX = x;
+            anchorY = y;
+        }
+    }
+
+    return { regionId, area, sumX, sumY, minX, maxX, minY, maxY, anchorX, anchorY };
 }
 
 /**
@@ -175,7 +197,7 @@ function findComponent(annotationData, W, H, startIndex, visited, stack) {
 export function computeSliceLabels(annotationData, W, H, brainDict, ctx) {
     if (!annotationData || !brainDict || !ctx) return [];
 
-    const cacheKey = `${W}x${H}|adaptive-v2|${getBrainDictVersion(brainDict)}`;
+    const cacheKey = `${W}x${H}|white-anchor-v1|${getBrainDictVersion(brainDict)}`;
     const cached = getCachedLabels(annotationData, cacheKey);
     if (cached) return cached;
 
@@ -183,6 +205,7 @@ export function computeSliceLabels(annotationData, W, H, brainDict, ctx) {
     const total = annotationData.length;
     const visited = new Uint8Array(total);
     const stack = new Int32Array(total);
+    const componentPixels = new Int32Array(total);
     const candidates = [];
 
     for (let index = 0; index < total; index++) {
@@ -194,7 +217,7 @@ export function computeSliceLabels(annotationData, W, H, brainDict, ctx) {
             continue;
         }
 
-        const component = findComponent(annotationData, W, H, index, visited, stack);
+        const component = findComponent(annotationData, W, H, index, visited, stack, componentPixels);
         if (component.area < LABEL_MIN_AREA_PX) continue;
 
         const candidate = makeLabelCandidate(component, brainDict, ctx);
@@ -228,16 +251,12 @@ export function drawSliceLabels(ctx, labels) {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.92)';
+    ctx.fillStyle = '#ffffff';
 
     for (const label of labels) {
         ctx.font = label.font || LABEL_FONT;
-        ctx.lineWidth = label.fontSize >= 13 ? 4 : 3;
         const x = label.x + label.width / 2;
         const y = label.y + label.height / 2;
-        ctx.strokeText(label.text, x, y);
         ctx.fillText(label.text, x, y);
     }
 

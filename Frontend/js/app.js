@@ -196,7 +196,7 @@ async function updateKinematics() {
     }
 
     // ── Step 7: 并行请求探针脑区条带（非阻塞）──
-    fetchProbeAreas(tpAP, tpML, tpDV, pitch, rot, bl, depth, brainDict);
+    fetchProbeAreas(tpAP, tpML, tpDV, pitch, rot, bl, 2.0, brainDict);
 
     // ── Step 8: 请求切片数据（TargetPoint 位置）──
     const sliceReady = await loadSliceData(tpAP, tpML, tpDV, bl, currentPlane);
