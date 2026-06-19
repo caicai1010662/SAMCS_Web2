@@ -29,9 +29,9 @@
 
 #stereotaxicPanel {
     position: absolute;
-    top: 33%;
+    top: 20%;
     right: 5px;
-    bottom: 33%;
+    bottom: 20%;
     z-index: 18;
     display: flex;
     flex-direction: row;
@@ -72,7 +72,6 @@
 #stereotaxicCtrls {
     display: flex;
     flex-direction: column;
-    justify-content: space-evenly;
     gap: 2px;
     pointer-events: auto;
     background: rgba(255, 255, 255, 0.88);
@@ -81,16 +80,18 @@
     border-left: none;
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-    width: 160px;
+    width: 280px;
     overflow-y: auto;
 }
 
-/* 三段布局：EntryPoint / Depth / TargetPoint */
+/* 三段布局：按内容多少占位，不均分 */
 #stereotaxicCtrls .ctrl-section {
     display: flex;
     flex-direction: column;
-    flex: 1;
-    justify-content: center;
+}
+
+#stereotaxicCtrls .ctrl-section + .ctrl-section {
+    margin-top: 6px;  /* 段间间距 */
 }
 
 #stereotaxicCtrls .ctrl-section-title {
@@ -107,8 +108,6 @@
 #stereotaxicCtrls .ctrl-group {
     display: flex;
     flex-direction: column;
-    justify-content: space-evenly;
-    flex: 1;
 }
 
 #stereotaxicCtrls label {
