@@ -18,7 +18,7 @@
 
 import * as THREE from 'three';
 import { scene, camera, threeContainer, animate, resizeThreeView } from './three-scene.js';
-import { brainCenter, loadBrainModel, applyBrainScale } from './brain-model.js';
+import { brainCenter, brainMesh, loadBrainModel, applyBrainScale } from './brain-model.js';
 import { probeGroup, updateProbePose } from './probe-model.js';
 import {
     slice3dMesh, slice3dPlane, isSlice3dActive, setSlice3dPlane, refreshSlice3D,
@@ -346,6 +346,14 @@ btnLayer.addEventListener('click', function () {
     setShowTemplate(st.template);
     setShowOverlay(st.overlay);
     triggerDraw2D();
+});
+
+// ── 脑模型显隐 ──
+document.getElementById('btnBrain').addEventListener('click', function () {
+    if (!brainMesh) return;
+    brainMesh.visible = !brainMesh.visible;
+    this.textContent = brainMesh.visible ? '隐藏模型' : '显示模型';
+    this.classList.toggle('active', brainMesh.visible);
 });
 
 // ── 3D 切片平面选择（仅 3D 模式下可用，2D 模式时忽略）──
