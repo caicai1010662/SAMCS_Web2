@@ -76,16 +76,16 @@
                 </div>
             </div>
 
+            <!-- 探针脑区条带 — 模型左侧，3D/2D 始终可见 -->
+            <canvas id="probeAreaStrip" width="64" height="300"></canvas>
+
             <!-- ══════════════════════════════════════════════════════════ -->
-            <!-- 3D 面板：Three.js WebGL 渲染 + 探针条带 -->
+            <!-- 3D 面板：Three.js WebGL 渲染 -->
             <!-- ══════════════════════════════════════════════════════════ -->
             <div id="threePane" class="glass-pane main-pane active">
 
                 <!-- Three.js 渲染容器 — JS 自动挂载 WebGL canvas -->
                 <div id="threejs-container"></div>
-
-                <!-- 探针脑区条带 — Canvas 2D 绘制，位于模型左侧 -->
-                <canvas id="probeAreaStrip" width="64" height="300"></canvas>
 
             </div><!-- /#threePane -->
 

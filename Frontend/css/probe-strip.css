@@ -27,11 +27,7 @@
     box-sizing: border-box;
     box-shadow: none;                /* NTE 风格：无阴影 */
     image-rendering: auto;
-    display: none;
-}
-
-#workspace.view-3d #probeAreaStrip {
-    display: block;
+    display: block;                  /* 3D/2D 始终可见 */
 }
 
 @media (max-width: 1100px) {
