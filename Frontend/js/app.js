@@ -352,7 +352,7 @@ btnLayer.addEventListener('click', function () {
 document.getElementById('btnBrain').addEventListener('click', function () {
     if (!brainMesh) return;
     brainMesh.visible = !brainMesh.visible;
-    this.textContent = brainMesh.visible ? '模型隐藏' : '模型显示';
+    this.textContent = brainMesh.visible ? '模型显示' : '模型隐藏';
     this.classList.add('active');
 });
 

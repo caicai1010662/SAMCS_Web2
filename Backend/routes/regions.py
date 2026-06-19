@@ -66,7 +66,7 @@ def register_region_routes(app, annotation_mmap):
 
     @router.get("/get_probe_areas")
     def get_probe_areas(ap: float, ml: float, dv: float,
-                        pitch: float = 0, rot: float = 0, bl: float = 4.1):
+                        pitch: float = 90, rot: float = 0, bl: float = 4.1):
         """
         探针轨迹脑区采样。
 
@@ -77,8 +77,8 @@ def register_region_routes(app, annotation_mmap):
             ap:    针尖 Bregma AP 坐标 (mm)
             ml:    针尖 Bregma ML 坐标 (mm)
             dv:    针尖 Bregma DV 坐标 (mm)
-            pitch: 进针俯仰角 (度), 0°=垂直向下, 90°=水平
-            rot:   进针旋转角 (度), 0°=无偏转
+            pitch: 进针俯仰角 (度), 90°=垂直向下, 0°=水平
+            rot:   进针旋转角 (度), 0°=水平分量指向 AP
             bl:    B-L 距离 (mm)
 
         返回:

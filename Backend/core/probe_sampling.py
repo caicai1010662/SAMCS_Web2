@@ -23,7 +23,7 @@ PROBE_STEP_MM = 0.01      # mm（每段最深 101 个采样点）
 
 
 def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
-                       pitch: float = 0, rot: float = 0, bl: float = 4.1):
+                       pitch: float = 90, rot: float = 0, bl: float = 4.1):
     """
     沿红虚线轨迹（针尖→脑内进针方向）采样脑区标签，返回按脑区 ID 分段压缩的结果。
 
@@ -36,18 +36,18 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
         6. 将连续的相同脑区 ID 合并为单个分段
 
     方向向量定义（AP/DV/ML 右手系）：
-        - pitch = 0°  → 探针沿 DV 轴垂直向下（标准垂直植入）
-        - pitch = 90° → 探针沿 ML 轴水平插入
-        - rot   = 0°  → 无旋转偏移
-        - rot   = 90° → 探针尖端向 AP 方向旋转
+        - pitch = 90° → 探针沿 DV 轴垂直向下（标准垂直植入）
+        - pitch = 0°  → 探针水平向前，沿 AP 方向插入
+        - rot   = 0°  → 水平分量指向 AP 方向
+        - rot   = 90° → 水平分量从 AP 方向旋转到 ML 方向
 
     参数:
         annotation_volume: 标注矩阵 mmap, shape=(AP_SIZE, DV_SIZE, ML_SIZE)
         ap: 针尖 Bregma AP 坐标 (mm)
         ml: 针尖 Bregma ML 坐标 (mm)
         dv: 针尖 Bregma DV 坐标 (mm)
-        pitch: 进针俯仰角 (度)，0°=垂直向下
-        rot: 进针旋转角 (度)，0°=无偏转
+        pitch: 进针俯仰角 (度)，90°=垂直向下，0°=水平
+        rot: 进针旋转角 (度)，0°=水平分量指向 AP
         bl: 个体 B-L 距离 (mm)
 
     返回:
@@ -61,14 +61,20 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
             insertion_depth: float  — 从针尖到首次进入脑组织的深度 (mm)
     """
     # ── 方向向量计算 ──
-    # pitch: 0°=垂直向下 (沿 DV 轴)；转换为与 DV 轴的夹角
-    # rot:   绕 DV 轴的旋转角
-    pitch_rad = math.radians(90 - pitch)
-    rot_rad = math.radians(-rot)
+    # pitch/rot use the same convention as the frontend probe model.
+    # Match the frontend red guide line:
+    # Three.js starts from (AP, -DV, ML) = (0, -1, 0), rotates around Z by
+    # 90 - pitch, then around Y by -rot. Converted back to Bregma axes:
+    #   pitch=90 -> vertical down along DV
+    #   pitch=0, rot=0 -> horizontal along AP
+    #   rot rotates the horizontal component from AP toward ML
+    pitch_rad = math.radians(pitch)
+    rot_rad = math.radians(rot)
 
-    dx_ap = math.sin(rot_rad)
-    dy_dv = math.cos(pitch_rad) * math.cos(rot_rad)
-    dz_ml = math.sin(pitch_rad) * math.cos(rot_rad)
+    horizontal = math.cos(pitch_rad)
+    dx_ap = horizontal * math.cos(rot_rad)
+    dy_dv = math.sin(pitch_rad)
+    dz_ml = horizontal * math.sin(rot_rad)
 
     # ── 沿红虚线（进针方向）生成采样点 ──
     depths = np.arange(0, PROBE_MAX_DEPTH_MM + PROBE_STEP_MM, PROBE_STEP_MM)
