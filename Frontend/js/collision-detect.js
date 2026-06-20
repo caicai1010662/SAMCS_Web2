@@ -102,7 +102,7 @@ let _pendingRequest = null;
  *
  * 沿探针模型自身的轴线方向查找脑表面接触点：
  *   1. 以 entryPoint 作为轴线的基准参考点（定义轴线的空间位置）
- *   2. 将搜索起点从 tipPoint 后退 5 mm，确保搜索一定从脑外开始
+ *   2. 将搜索起点从 tipPoint 后退 10 mm，确保搜索一定从脑外开始
  *   3. 沿进针方向推进，查找首个脑组织体素 → 即轴线与脑表面的交点
  *
  * 这样无论探针尖端在脑内还是脑外，找到的都是轴线第一次
@@ -120,8 +120,8 @@ let _pendingRequest = null;
  * @param {number} rot - 进针旋转角 (度)
  */
 export function updateCollisionDetection(tipPoint, entryPoint, direction, bl, pitch, rot) {
-    // 搜索起点 = 从尖端沿轴线后退 5 mm（确保在脑外）
-    const searchOrigin = tipPoint.clone().addScaledVector(direction, -5);
+    // 搜索起点 = 从尖端沿轴线后退 10 mm（确保在脑外）
+    const searchOrigin = tipPoint.clone().addScaledVector(direction, -10);
     const searchAP = searchOrigin.x;
     const searchDV = -searchOrigin.y;
     const searchML = searchOrigin.z;
@@ -140,7 +140,7 @@ export function updateCollisionDetection(tipPoint, entryPoint, direction, bl, pi
     }
 
     // ── 发起网络请求 ──
-    const url = `/get_surface_contact?ap=${searchAP.toFixed(4)}&ml=${searchML.toFixed(4)}&dv=${searchDV.toFixed(4)}&pitch=${pitch}&rot=${rot}&bl=${bl}&depth=10`;
+    const url = `/get_surface_contact?ap=${searchAP.toFixed(4)}&ml=${searchML.toFixed(4)}&dv=${searchDV.toFixed(4)}&pitch=${pitch}&rot=${rot}&bl=${bl}&depth=20`;
 
     _doFetch(url, cacheKey);
 }
