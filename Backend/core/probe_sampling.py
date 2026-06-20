@@ -155,7 +155,7 @@ def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
     沿进针方向查找脑表面第一个接触点。
 
     从探针尖端出发，以 0.01 mm 步长沿进针方向推进，
-    在标注矩阵中查找首个非背景体素 (region_id >= 1)。
+    在标注矩阵中查找首个真实脑组织体素 (region_id > 1)。
     找到后立即停止并返回该点的 Bregma + CCF 坐标。
 
     与 sample_probe_areas 的区别：
@@ -224,7 +224,10 @@ def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
 
     # ── 查找第一个脑组织体素 ──
     region_ids = annotation_volume[ccf_ap, ccf_dv, ccf_ml].astype(int)
-    in_brain = region_ids >= 1  # 脑组织（含纤维束等低 ID 结构）
+    # Keep this threshold identical to make_3d_model.py. The rendered brain
+    # surface is extracted from annotation > 1, so label 1 must not count as
+    # surface contact or the marker floats outside the visible mesh.
+    in_brain = region_ids > 1
 
     if not in_brain.any():
         return {

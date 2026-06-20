@@ -222,15 +222,6 @@ async function updateKinematics() {
     // ── Step 5: 更新探针 3D 模型（尖端在 TargetPoint）──
     updateProbePose(targetPoint, direction);
 
-    // ── Step 5.5: 探针-脑表面碰撞检测（沿轴线搜索）──
-    try {
-        updateCollisionDetection(targetPoint, entryPoint, direction, bl, pitch, rot);
-    } catch (err) {
-        // 碰撞检测异常不应阻断切片数据加载和渲染
-        console.warn('碰撞检测异常（不影响切片）:', err);
-        hideContactMarker();
-    }
-
     // ── Step 6: Bregma → CCF 反算（从 TargetPoint 出发）──
     const { bregmaToCcf } = getTransformMatrices(bl);
     const tipBregma = new THREE.Vector3(tpAP, tpDV, tpML);
@@ -265,8 +256,13 @@ async function updateKinematics() {
         return;
     }
 
-    // ── Step 6.5: 探针-脑表面碰撞检测（回调自动刷新 ContactPoint UI）──
-    updateCollisionDetection(targetPoint, direction, bl, pitch, rot);
+    // ── Step 6.5: 探针-脑表面碰撞检测（沿轴线搜索，异常不影响切片）──
+    try {
+        updateCollisionDetection(targetPoint, entryPoint, direction, bl, pitch, rot);
+    } catch (err) {
+        console.warn('碰撞检测异常（不影响切片）:', err);
+        hideContactMarker();
+    }
 
     // ── Step 7: 并行请求探针脑区条带（非阻塞）──
     fetchProbeAreas(tpAP, tpML, tpDV, pitch, rot, bl, 2.0, brainDict);

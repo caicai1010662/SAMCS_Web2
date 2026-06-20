@@ -58,12 +58,14 @@ scene.add(contactMarker);
 
 const contactCache = new Map();
 const CONTACT_CACHE_LIMIT = 50;
+const CONTACT_REQUEST_DELAY_MS = 120;
 
 /**
  * 生成接触点查询的缓存键。
  * 精确到 0.01 mm，覆盖相邻滑块位置的查询。
  */
 function _contactKey(ap, ml, dv, pitch, rot, bl) {
+    if (![ap, ml, dv, pitch, rot, bl].every(Number.isFinite)) return null;
     return [
         ap.toFixed(2), ml.toFixed(2), dv.toFixed(2),
         pitch.toFixed(1), rot.toFixed(1), bl.toFixed(3),
@@ -96,6 +98,7 @@ function _notifyChange() {
 
 /** 保存当前请求参数，供 buildRequest 使用 */
 let _pendingRequest = null;
+let _pendingTimer = 0;
 
 /**
  * 执行探针-脑表面碰撞检测（体数据直查法）。
@@ -120,6 +123,12 @@ let _pendingRequest = null;
  * @param {number} rot - 进针旋转角 (度)
  */
 export function updateCollisionDetection(tipPoint, entryPoint, direction, bl, pitch, rot) {
+    if (!tipPoint || !entryPoint || !direction ||
+        ![bl, pitch, rot].every(Number.isFinite)) {
+        _setNoContact();
+        return;
+    }
+
     // 搜索起点 = 从尖端沿轴线后退 10 mm（确保在脑外）
     const searchOrigin = tipPoint.clone().addScaledVector(direction, -10);
     const searchAP = searchOrigin.x;
@@ -131,6 +140,10 @@ export function updateCollisionDetection(tipPoint, entryPoint, direction, bl, pi
     const axisDV = -entryPoint.y;
     const axisML = entryPoint.z;
     const cacheKey = _contactKey(axisAP, axisML, axisDV, pitch, rot, bl);
+    if (!cacheKey) {
+        _setNoContact();
+        return;
+    }
 
     // ── LRU 缓存命中 ──
     const cached = getLruCache(contactCache, cacheKey);
@@ -142,7 +155,23 @@ export function updateCollisionDetection(tipPoint, entryPoint, direction, bl, pi
     // ── 发起网络请求 ──
     const url = `/get_surface_contact?ap=${searchAP.toFixed(4)}&ml=${searchML.toFixed(4)}&dv=${searchDV.toFixed(4)}&pitch=${pitch}&rot=${rot}&bl=${bl}&depth=20`;
 
-    _doFetch(url, cacheKey);
+    _scheduleFetch(url, cacheKey);
+}
+
+function _scheduleFetch(url, cacheKey) {
+    if (_pendingTimer) {
+        clearTimeout(_pendingTimer);
+        _pendingTimer = 0;
+    }
+    if (_pendingRequest) {
+        _pendingRequest.controller.abort();
+        _pendingRequest = null;
+    }
+
+    _pendingTimer = window.setTimeout(() => {
+        _pendingTimer = 0;
+        _doFetch(url, cacheKey);
+    }, CONTACT_REQUEST_DELAY_MS);
 }
 
 /**
@@ -222,6 +251,10 @@ function _setNoContact() {
  * 隐藏接触标记（越界或视图切换时调用）。
  */
 export function hideContactMarker() {
+    if (_pendingTimer) {
+        clearTimeout(_pendingTimer);
+        _pendingTimer = 0;
+    }
     // 取消进行中的碰撞检测 fetch，防止过期响应覆盖越界状态
     if (_pendingRequest) {
         _pendingRequest.controller.abort();
