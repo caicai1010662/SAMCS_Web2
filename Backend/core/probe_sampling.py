@@ -182,9 +182,9 @@ def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
             ccf: {ap, dv, ml} | None     — 接触点 CCF 体素坐标
             distance_from_tip: float     — 从针尖到接触点的距离 (mm)
     """
-    # ── 方向向量计算（与 sample_probe_areas 完全一致）──
+    # ── 方向向量计算（与前端 applyAxisAngle(Y, -rot) 对齐）──
     pitch_rad = math.radians(pitch)
-    rot_rad = math.radians(rot)
+    rot_rad = math.radians(-rot)  # 负号匹配前端 Y 轴旋转方向
 
     horizontal = math.cos(pitch_rad)
     dx_ap = horizontal * math.cos(rot_rad)

@@ -184,6 +184,7 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
         currentBaseImageKey = baseImageKey;
     } else {
         ctx2d.putImageData(currentBaseImageData, 0, 0);
+        if (onBaseImageReady) onBaseImageReady(currentBaseImageData, baseImageKey);
     }
 
     // ---- 探针十字线 + 红点标记 ----

@@ -167,7 +167,8 @@ async function _doFetch(url, cacheKey) {
  * 将 API 返回数据应用到 contactPoint 状态和可视化标记。
  */
 function _applyContactData(data) {
-    if (!data.has_contact) {
+    // 防御：校验响应数据完整性
+    if (!data.has_contact || !data.bregma || !data.ccf) {
         _setNoContact();
         return;
     }
@@ -196,6 +197,8 @@ function _applyContactData(data) {
  * 设置"无接触"状态并隐藏标记。
  */
 function _setNoContact() {
+    // 避免重复触发 DOM 更新
+    if (!contactPoint.hasContact && !contactMarker.visible) return;
     contactPoint.hasContact = false;
     contactPoint.distanceFromTip = 0;
     contactMarker.visible = false;
@@ -206,6 +209,11 @@ function _setNoContact() {
  * 隐藏接触标记（越界或视图切换时调用）。
  */
 export function hideContactMarker() {
+    // 取消进行中的碰撞检测 fetch，防止过期响应覆盖越界状态
+    if (_pendingRequest) {
+        _pendingRequest.controller.abort();
+        _pendingRequest = null;
+    }
     contactMarker.visible = false;
     contactPoint.hasContact = false;
     _notifyChange();
