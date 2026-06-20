@@ -40,6 +40,7 @@ import {
 import {
     getTransformMatrices, getProbeSliceOverlay, AP_SIZE_FULL, DV_SIZE_FULL, ML_SIZE_FULL,
 } from './coords.js';
+import { contactPoint, updateCollisionDetection, hideContactMarker } from './collision-detect.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 全局状态
@@ -74,6 +75,10 @@ const threePane = document.getElementById('threePane');
 const slicePane = document.getElementById('slicePane');
 const btnBrain = document.getElementById('btnBrain');
 const btnSlice3D = document.getElementById('btnSlice3D');
+const cpAPEl = document.getElementById('cpAP');
+const cpMLEl = document.getElementById('cpML');
+const cpDVEl = document.getElementById('cpDV');
+const cpVoxelEl = document.getElementById('cpVoxel');
 const SLICE_3D_STATES = [
     { plane: null, label: '关闭切片' },
     { plane: 'coronal', label: '冠状切片' },
@@ -126,6 +131,38 @@ async function autoLoadDictionary() {
     } catch (e) {
         console.error('脑区字典加载失败:', e);
         updateKinematics();
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 接触点坐标显示
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * 将 contactPoint 状态渲染到 ContactPoint 面板。
+ * 有接触时显示 Bregma 毫米坐标 + CCF 体素坐标，
+ * 无接触时显示 "--" 和 "无接触"。
+ */
+function updateContactPointDisplay() {
+    if (contactPoint.hasContact) {
+        cpAPEl.textContent = contactPoint.bregma.ap.toFixed(3);
+        cpMLEl.textContent = contactPoint.bregma.ml.toFixed(3);
+        cpDVEl.textContent = contactPoint.bregma.dv.toFixed(3);
+        cpVoxelEl.textContent =
+            `[${contactPoint.ccf.vAP}, ${contactPoint.ccf.vDV}, ${contactPoint.ccf.vML}]`;
+        cpAPEl.style.color = '';
+        cpMLEl.style.color = '';
+        cpDVEl.style.color = '';
+        cpVoxelEl.style.color = '#00cc66'; // 绿色强调 CCF 坐标
+    } else {
+        cpAPEl.textContent = '--';
+        cpMLEl.textContent = '--';
+        cpDVEl.textContent = '--';
+        cpVoxelEl.textContent = '无接触';
+        cpAPEl.style.color = '#999';
+        cpMLEl.style.color = '#999';
+        cpDVEl.style.color = '#999';
+        cpVoxelEl.style.color = '#999';
     }
 }
 
@@ -183,6 +220,10 @@ async function updateKinematics() {
     // ── Step 5: 更新探针 3D 模型（尖端在 TargetPoint）──
     updateProbePose(targetPoint, direction);
 
+    // ── Step 5.5: 探针-脑表面碰撞检测 + 接触点坐标显示 ──
+    updateCollisionDetection(targetPoint, direction, bl);
+    updateContactPointDisplay();
+
     // ── Step 6: Bregma → CCF 反算（从 TargetPoint 出发）──
     const { bregmaToCcf } = getTransformMatrices(bl);
     const tipBregma = new THREE.Vector3(tpAP, tpDV, tpML);
@@ -213,6 +254,8 @@ async function updateKinematics() {
         regionFullName3dEl.innerText = '拖动滑块移回脑内';
         if (slice3dMesh) slice3dMesh.visible = false;
         ctx2d.clearRect(0, 0, canvas2d.width, canvas2d.height);
+        hideContactMarker();
+        updateContactPointDisplay();
         return;
     }
 
@@ -413,6 +456,8 @@ btnBrain.addEventListener('click', function () {
     brainMesh.visible = !brainMesh.visible;
     this.textContent = brainMesh.visible ? '模型显示' : '模型隐藏';
     this.classList.add('active');
+    if (!brainMesh.visible) hideContactMarker();
+    updateContactPointDisplay();
 });
 
 // ── 3D 切片平面循环选择（关闭 → 冠状 → 矢状 → 水平）──
