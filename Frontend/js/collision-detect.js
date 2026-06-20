@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { scene } from './three-scene.js';
 import { setLruCache, getLruCache } from './cache.js';
+import { PROBE_RENDER_ORDER } from './probe-model.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 接触点状态（对外暴露）
@@ -35,20 +36,20 @@ export const contactPoint = {
 // 可视化标记 — 绿色发光小球
 // ═══════════════════════════════════════════════════════════════════════════
 
-const markerGeom = new THREE.SphereGeometry(0.04, 16, 16);
+const markerGeom = new THREE.SphereGeometry(0.08, 12, 12);
 const markerMat = new THREE.MeshStandardMaterial({
-    color: 0xff2d2d,
+    color: 0xFF0000,
     roughness: 0.2,
     metalness: 0.1,
-    emissive: 0xff2d2d,
+    emissive: 0xFF0000,
     emissiveIntensity: 0.8,
     depthTest: false,
     depthWrite: false,
     transparent: true,
-    opacity: 0.9,
+    opacity: 1.0,
 });
 const contactMarker = new THREE.Mesh(markerGeom, markerMat);
-contactMarker.renderOrder = 200;
+contactMarker.renderOrder = PROBE_RENDER_ORDER;
 contactMarker.visible = false;
 scene.add(contactMarker);
 
@@ -57,17 +58,17 @@ const contactLineGeom = new THREE.BufferGeometry().setFromPoints([
     new THREE.Vector3(),
 ]);
 const contactLineMat = new THREE.LineDashedMaterial({
-    color: 0xff2d2d,
+    color: 0xFF0000,
     dashSize: 0.08,
     gapSize: 0.05,
     linewidth: 1,
     depthTest: false,
     depthWrite: false,
     transparent: true,
-    opacity: 0.95,
+    opacity: 1.0,
 });
 const contactLine = new THREE.Line(contactLineGeom, contactLineMat);
-contactLine.renderOrder = 199;
+contactLine.renderOrder = PROBE_RENDER_ORDER;
 contactLine.visible = false;
 scene.add(contactLine);
 

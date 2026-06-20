@@ -27,7 +27,7 @@ const shaftRadius = 0.03;     // 🔧可调: 探针轴半径 (mm)
 export const SHAFT_SEG_RADIUS = 0.035;
 
 /** 探针组件的渲染顺序（高于脑模型，确保可见） */
-const PROBE_RENDER_ORDER = 100;
+export const PROBE_RENDER_ORDER = 100;
 
 /** 探针杆的本地坐标系方向：+Y = 针尖 → 针尾 */
 const LOCAL_SHAFT_DIRECTION = new THREE.Vector3(0, 1, 0);

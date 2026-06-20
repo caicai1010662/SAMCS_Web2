@@ -19,7 +19,7 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { scene, camera, threeContainer, animate, resizeThreeView } from './three-scene.js';
+import { scene, camera, threeContainer, axesGroup, animate, resizeThreeView } from './three-scene.js';
 import { brainCenter, brainMesh, loadBrainModel, applyBrainScale } from './brain-model.js';
 import { probeGroup, updateProbePose } from './probe-model.js';
 import {
@@ -454,10 +454,11 @@ btnLayer.addEventListener('click', function () {
 btnBrain.addEventListener('click', function () {
     if (slicePane.classList.contains('active')) return;
     if (!brainMesh) return;
-    brainMesh.visible = !brainMesh.visible;
-    this.textContent = brainMesh.visible ? '模型显示' : '模型隐藏';
+    const nextVisible = !brainMesh.visible;
+    brainMesh.visible = nextVisible;
+    axesGroup.visible = nextVisible;
+    this.textContent = nextVisible ? '模型显示' : '模型隐藏';
     this.classList.add('active');
-    if (!brainMesh.visible) hideContactMarker();
 });
 
 // ── 3D 切片平面循环选择（关闭 → 冠状 → 矢状 → 水平）──
@@ -511,6 +512,6 @@ document.getElementById('stereoToggle').addEventListener('click', () => {
 // ═══════════════════════════════════════════════════════════════════════════
 
 autoLoadDictionary();
-loadBrainModel('10um');   // 初始脑模型精度
+loadBrainModel('50um');   // 初始脑模型精度
 setContactPointChangeCallback(updateContactPointDisplay);  // 注册碰撞检测回调
 animate();

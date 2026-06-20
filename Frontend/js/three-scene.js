@@ -54,12 +54,12 @@ scene.add(headLight);
 // 🔧可调: AXIS_LEN 轴长 / 颜色
 // ══════════════════════════════════════════════════════════
 
+export const axesGroup = new THREE.Group();
+
 (function () {
     const AXIS_LEN = 1.0;  // 🔧可调: 轴长 (mm)
 
     const COL_AP = 0xc62828, COL_DV = 0x1565c0, COL_ML = 0x2e7d32;
-
-    const axesGroup = new THREE.Group();
 
     // AP 轴 (+X)
     axesGroup.add(new THREE.Line(
