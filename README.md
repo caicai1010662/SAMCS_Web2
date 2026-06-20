@@ -34,7 +34,7 @@ SAMCS 解决的就是这个问题：
 | 3D 渲染 | Three.js | 浏览器里就能跑 3D，不需要装任何软件 |
 | 2D 切片 | Canvas 2D | 画图快，不卡顿 |
 | 后端服务 | FastAPI + uvicorn | Python 写的，简单好改 |
-| 数据处理 | NumPy | 处理巨型矩阵的神器 |
+| 数据处理 | NumPy | 启动时全量加载脑图谱到内存（~4.5GB），后续零磁盘读取 |
 | 脑模型生成 | scikit-image + trimesh | 自动从数据中提取 3D 表面 |
 
 ---
@@ -75,6 +75,8 @@ pip install -r requirements.txt
 | `brain_*.glb` | 10 个文件 | 不同精度的 3D 脑模型 | 运行生成脚本得到 |
 
 > ⚠️ 两个 `.npy` 文件加起来约 4.6 GB，是最大的文件。如果没有，联系项目负责人获取，或从 [Allen Brain Atlas](https://atlas.brain-map.org/) 下载原始数据后转换。
+> 
+> 💡 为获得最佳性能，建议将 `.npy` 文件放在 **SSD 固态硬盘**上（项目默认从 `C:/SAMCS_Data/` 读取）。机械硬盘也可以正常运行，但首次切片会稍慢约半秒。
 
 ### 第 4 步：启动后端
 
@@ -86,6 +88,9 @@ python Backend/main.py
 看到类似这样的输出就说明成功了：
 
 ```
+>>> 正在启动 SAMCS 微电极植入模块...
+>>> 全量加载成功！小鼠脑图谱维度: (1320, 800, 1140)
+>>> 内存占用: 4592 MB (4.5 GB)，零磁盘 I/O 模式
 INFO:     Started server process
 INFO:     Uvicorn running on http://127.0.0.1:8000
 ```
@@ -151,7 +156,7 @@ SAMCS_Web2/
 ├── Backend/               ← 后端（Python FastAPI）
 │   ├── main.py            ← 启动入口，运行这个就启动了整个后端
 │   ├── make_3d_model.py   ← 离线生成 3D 脑模型（一般不需要跑）
-│   ├── core/              ← 核心算法：坐标变换、体数据加载、探针采样
+│   ├── core/              ← 核心算法：坐标变换、体数据加载（全量 RAM）、探针采样
 │   └── routes/            ← API 接口：静态资源、切片、脑区查询
 ├── Frontend/              ← 前端（HTML + JS + CSS）
 │   ├── index.html         ← 网页入口
@@ -196,7 +201,8 @@ taskkill /PID <PID> /F              # 杀掉它
 ### Q: 拖动滑块很卡？
 
 - 检查 Network 面板（F12 → Network），看 API 请求是否正常返回
-- 如果请求一直 pending，可能是数据文件太大导致后端处理慢
+- 如果请求一直 pending，确认后端是否正常启动（体数据全量加载到 RAM 约需 1.7 秒）
+- 如果 `.npy` 文件在机械硬盘上，首次拖动时切片响应约 20ms，后续缓存命中后降至 ~10ms
 - 尝试切换脑模型精度（选 50μm 或 100μm 会更快）
 
 ### Q: 数据文件从哪里下载？

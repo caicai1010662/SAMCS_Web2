@@ -12,7 +12,7 @@
 |----|------|
 | 前端 3D | Three.js 0.160 (ES Module) + OrbitControls + Draco |
 | 前端 2D | Canvas 2D + PapaParse |
-| 后端 | FastAPI + uvicorn + numpy (mmap) |
+| 后端 | FastAPI + uvicorn + numpy (全量 RAM 加载) |
 | 数据 | Allen CCF v3 (1320×800×1140 voxels, 10μm) |
 
 ## 启动命令
@@ -21,9 +21,10 @@
 # 后端 (Python 3.9+)
 cd d:/MyRobot/SAMCS_Web/SAMCS_Web2
 python Backend/main.py
+# 启动时会将两份 .npy 体数据（合计 ~4.5 GB）全量加载到 RAM，约耗时 1.7 秒
 # → http://127.0.0.1:8000
 
-# 重新生成脑模型 (可选)
+# 重新生成脑模型 (可选，仍使用 mmap 模式)
 python Backend/make_3d_model.py
 ```
 
@@ -36,14 +37,14 @@ SAMCS_Web2/
 │   ├── make_3d_model.py     # 脑模型 GLB 离线生成器 (Marching Cubes + Draco)
 │   ├── core/
 │   │   ├── __init__.py      # 包导出：统一对外接口
-│   │   ├── config.py        # 路径、数据文件、HOST/PORT 配置
-│   │   ├── volumes.py       # Allen CCF .npy 体数据 mmap 加载
+│   │   ├── config.py        # 路径（支持 SSD/HDD 双源）、HOST/PORT 配置
+│   │   ├── volumes.py       # Allen CCF .npy 体数据加载（全量 RAM 为主，mmap 可回退）
 │   │   ├── coord.py         # 坐标变换 + 切片网格 + 采样 + 共享校验
 │   │   └── probe_sampling.py # 探针轨迹脑区采样算法
 │   └── routes/
 │       ├── __init__.py      # 包导出：函数式注册模式
 │       ├── static.py        # 前端、favicon、模型、CSS、JS 静态资源
-│       ├── slices.py        # 切片路由：Bregma对齐 + 原始CCF (4个端点)
+│       ├── slices.py        # 切片路由：Bregma对齐 + 探针轴向 + 原始CCF (6个端点)
 │       └── regions.py       # 脑区路由：单点查询 + 探针轨迹采样
 ├── Frontend/
 │   ├── index.html           # 主页面 (3D/2D 单视图切换)
@@ -70,11 +71,14 @@ SAMCS_Web2/
 │       ├── probe-areas.js   # 探针脑区条带数据获取 (基于CachedFetcher)
 │       └── probe-area-strip.js # 探针条带 Canvas 2D 绘制
 ├── Data/
-│   ├── annotation_volume_10um_by_index.npy  # 脑区标签矩阵 (int16, ~2.3GB)
-│   ├── template_volume_10um.npy            # Nissl模板矩阵 (uint16, ~2.3GB)
+│   ├── annotation_volume_10um_by_index.npy  # 脑区标签矩阵 (int16, ~2.3GB) — HDD 原始副本
+│   ├── template_volume_10um.npy            # Nissl模板矩阵 (uint16, ~2.3GB) — HDD 原始副本
 │   ├── structure_tree_safe_2017.csv        # 脑区结构字典 (1327条)
 │   ├── brain_*.glb                         # 预烘焙脑模型 (10档精度, Draco压缩)
 │   └── BlackCatSheriff.ico                 # 网站图标
+├── C:/SAMCS_Data/                          # SSD 工作副本（config.py 当前指向这里）
+│   ├── annotation_volume_10um_by_index.npy  # 同上 — NVMe SSD，读取更快
+│   └── template_volume_10um.npy            # 同上 — NVMe SSD
 ├── requirements.txt        # Python 依赖清单（pip install -r requirements.txt）
 ├── README.md               # 人类阅读的项目文档（新手友好）
 └── CLAUDE.md               # AI 助手的项目说明书（你正在看的）
@@ -166,11 +170,13 @@ SAMCS_Web2/
 
 ### `core/config.py` — 路径和运行配置
 - `BASE_DIR`, `DATA_DIR`, `FRONTEND_DIR`, `BACKEND_DIR`
-- `ANNOTATION_PATH`, `TEMPLATE_PATH`
+- `SSD_DATA_DIR` — NVMe SSD 数据目录 (`C:/SAMCS_Data`)
+- `ANNOTATION_PATH`, `TEMPLATE_PATH` — 当前指向 SSD；旧 HDD 路径注释保留
 - `HOST`, `PORT`
 
 ### `core/volumes.py` — 体数据加载
-- `load_atlas_volumes()` — mmap 方式加载 template 和 annotation 体数据
+- `load_atlas_volumes()` — 全量加载 template 和 annotation 到 RAM（~4.5 GB）
+- 旧 mmap 模式代码注释保留，修改两行即可回退
 
 ### `core/probe_sampling.py` — 探针轨迹采样
 - `PROBE_MAX_DEPTH_MM` (1.0 mm), `PROBE_STEP_MM` (0.01 mm)
@@ -184,6 +190,8 @@ SAMCS_Web2/
 ### `routes/slices.py` — 切片路由
 - `GET /get_bregma_slice` — Bregma对齐灰度切片
 - `GET /get_bregma_annotation_slice` — Bregma对齐标注切片
+- `GET /get_probe_slice` — 探针轴向灰度切片
+- `GET /get_probe_annotation_slice` — 探针轴向标注切片
 - `GET /get_slice` — 原始CCF灰度切片
 - `GET /get_annotation_slice` — 原始CCF标注切片
 
@@ -193,7 +201,7 @@ SAMCS_Web2/
 
 ### `main.py` — 入口
 - FastAPI app 初始化、CORS、GZip
-- 调用 `load_atlas_volumes()` 加载 mmap 数据
+- 调用 `load_atlas_volumes()` 全量加载体数据到 RAM（~4.5 GB，启动耗时约 1.7 秒）
 - 注册 static/slices/regions 子路由
 - uvicorn 启动
 
@@ -235,7 +243,7 @@ CCF→Bregma (模型烘焙):
 | 脑模型精度 | `app.js` loadBrainModel() | `'10um'` | 启动加载10μm最高精度 |
 | B-L距离 | `coords.js` STD_BL_DIST | `4.1` | C57BL/6J标准 |
 | Bregma CCF | `coords.js` BREGMA_CCF | `(520,44,570.5)` | 10μm分辨率 |
-| 探针采样深度 | `core/probe_sampling.py` PROBE_MAX_DEPTH_MM | `1.0` mm | 沿探针方向 |
+| 探针采样深度 | `core/probe_sampling.py` PROBE_MAX_DEPTH_MM | `2.0` mm | 沿探针方向（前端默认 Depth=2.0） |
 | 探针采样步长 | `core/probe_sampling.py` PROBE_STEP_MM | `0.01` mm | 每步一个采样点 |
 | 切片缓存上限 | `cache.js` SLICE_CACHE_LIMIT | `8` | LRU淘汰 |
 | 体素缓存上限 | `cache.js` VOXEL_CACHE_LIMIT | `600` | 覆盖拖拽轨迹 |
@@ -250,8 +258,12 @@ CCF→Bregma (模型烘焙):
 netstat -ano | findstr :8000
 taskkill /PID <PID> /F
 
-# 查看 npy 文件是否 Python 3 格式 (无 UserWarning)
-python -c "import numpy as np; np.load('Data/template_volume_10um.npy', mmap_mode='r'); print('OK')"
+# 验证体数据加载是否正常（全量 RAM 模式，启动约 1.7 秒）
+python -c "import sys; sys.path.insert(0,'Backend'); from core.volumes import load_atlas_volumes; t,a = load_atlas_volumes(); print(f'OK: {t.shape}, {t.nbytes/1e9:.1f} GB')"
+
+# 体数据加载模式切换：编辑 Backend/core/volumes.py
+#   全量 RAM：np.load(path)              ← 当前使用
+#   mmap 映射：np.load(path, mmap_mode='r') ← 注释保留，取消注释即可回退
 
 # 前端调试：浏览器 DevTools → Network 面板
 # 验证缓存命中：同一位置拖动两次，第二次应无网络请求
