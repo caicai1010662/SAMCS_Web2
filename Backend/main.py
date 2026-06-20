@@ -4,13 +4,13 @@
 # 本文件是 FastAPI 应用的组装与启动入口，职责如下：
 #   1. 创建 FastAPI 实例并配置中间件（CORS、GZip）
 #   2. 注册静态资源路由（无数据依赖，最早可用）
-#   3. 在 __main__ 中调用 _bootstrap() 加载脑图谱 mmap 并注册业务路由
+#   3. 在 __main__ 中调用 _bootstrap() 加载脑图谱体数据并注册业务路由
 #   4. 检查端口可用性后启动 uvicorn
 #
 # 设计原则：
 #   - 模块顶层只做轻量初始化（app 创建 + 静态路由）
-#   - 重操作（mmap 加载、业务路由注册）延迟到 _bootstrap()
-#   - 这样 import main 做测试 / 文档生成时不会触发 ~4.6 GB 的 mmap
+#   - 重操作（体数据加载、业务路由注册）延迟到 _bootstrap()
+#   - 这样 import main 做测试 / 文档生成时不会触发 ~4.6 GB 的数据加载
 #
 # 关键参数速查：
 #   BREGMA_CCF  = [520.0, 44.0, 570.5]   10μm 分辨率下的 Bregma 体素坐标
@@ -59,29 +59,29 @@ register_static_routes(app)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# 3. 业务启动引导 — 加载 mmap 体数据 + 注册切片 / 脑区路由
+# 3. 业务启动引导 — 加载体数据 + 注册切片 / 脑区路由
 # ═══════════════════════════════════════════════════════════════════════════
 
 def _bootstrap():
     """
-    加载体数据并注册依赖 mmap 的业务路由。
+    加载体数据并注册依赖体数据的业务路由。
 
     此函数仅在 __main__ 中调用，不在模块 import 时执行，
-    因此 import main 不会触发 ~4.6 GB 的 mmap 加载。
+    因此 import main 不会触发 ~4.6 GB 的数据加载。
 
     执行顺序：
-        1. load_atlas_volumes() → 以只读 mmap 模式打开两份 .npy 体数据
-        2. register_slice_routes() → 挂载 /get_bregma_slice 等 4 个切片端点
+        1. load_atlas_volumes() → 将两份 .npy 体数据全量加载到 RAM
+        2. register_slice_routes() → 挂载 /get_bregma_slice 等 6 个切片端点
         3. register_region_routes() → 挂载 /get_voxel 和 /get_probe_areas 端点
 
     返回:
-        (template_mmap, annotation_mmap): 两份 mmap 数组，供外部（如测试脚本）
-        直接访问。
+        (template_volume, annotation_volume): 两份体数据 ndarray，供外部
+        （如测试脚本）直接访问。
     """
-    template_mmap, annotation_mmap = load_atlas_volumes()
-    register_slice_routes(app, template_mmap, annotation_mmap)
-    register_region_routes(app, annotation_mmap)
-    return template_mmap, annotation_mmap
+    template_volume, annotation_volume = load_atlas_volumes()
+    register_slice_routes(app, template_volume, annotation_volume)
+    register_region_routes(app, annotation_volume)
+    return template_volume, annotation_volume
 
 
 # ═══════════════════════════════════════════════════════════════════════════

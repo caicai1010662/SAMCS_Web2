@@ -28,13 +28,13 @@ router = APIRouter()
 # 路由注册入口（闭包注入模式）
 # ═══════════════════════════════════════════════════════════════════════════
 
-def register_region_routes(app, annotation_mmap):
+def register_region_routes(app, annotation_volume):
     """
     将脑区查询端点注册到 FastAPI 应用。
 
     参数:
         app: FastAPI 应用实例
-        annotation_mmap: 标注矩阵 mmap 数组
+        annotation_volume: 标注矩阵体数据 ndarray
 
     注册后可用端点:
         GET /get_voxel
@@ -47,7 +47,7 @@ def register_region_routes(app, annotation_mmap):
         单点脑区查询。
 
         根据 CCF 体素坐标 (x, y, z) 返回该体素在 Allen CCF v3
-        标注矩阵中的脑区 ID。O(1) 的 mmap 索引操作。
+        标注矩阵中的脑区 ID。O(1) 的 ndarray 索引操作。
 
         查询参数:
             x: CCF AP 索引 (0~1319)，前后轴
@@ -61,7 +61,7 @@ def register_region_routes(app, annotation_mmap):
             validate_voxel_coords(x, y, z)
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
-        region_id = int(annotation_mmap[x, y, z])
+        region_id = int(annotation_volume[x, y, z])
         return {"status": "success", "region_id": region_id}
 
     @router.get("/get_probe_areas")
@@ -95,6 +95,6 @@ def register_region_routes(app, annotation_mmap):
                 "insertion_depth": 0.05           # 针尖到脑表面的深度 (mm)
             }
         """
-        return sample_probe_areas(annotation_mmap, ap, ml, dv, pitch, rot, bl, depth)
+        return sample_probe_areas(annotation_volume, ap, ml, dv, pitch, rot, bl, depth)
 
     app.include_router(router)

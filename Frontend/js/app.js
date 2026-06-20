@@ -466,5 +466,5 @@ document.getElementById('stereoToggle').addEventListener('click', () => {
 // ═══════════════════════════════════════════════════════════════════════════
 
 autoLoadDictionary();
-loadBrainModel('100um');   // 初始脑模型精度
+loadBrainModel('10um');   // 初始脑模型精度
 animate();

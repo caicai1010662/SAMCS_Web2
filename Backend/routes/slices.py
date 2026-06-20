@@ -14,8 +14,8 @@
 #     GET /get_annotation_slice        标注切片
 #
 # 架构说明：
-#   - 使用闭包注入模式：register_slice_routes(app, mmap, mmap)
-#     将两份 mmap 对象注入路由函数闭包，避免模块级全局变量。
+#   - 使用闭包注入模式：register_slice_routes(app, volume, volume)
+#     将两份体数据 ndarray 注入路由函数闭包，避免模块级全局变量。
 #     这使路由函数保持纯函数特征，便于测试。
 #   - 校验逻辑与领域逻辑分离：_validate_* 在本模块做参数校验，
 #     坐标计算委托给 core.coord。
@@ -79,18 +79,20 @@ def _validate_probe_slice_request(bl: float, pitch: float, rot: float):
 # 路由注册入口（闭包注入模式）
 # ═══════════════════════════════════════════════════════════════════════════
 
-def register_slice_routes(app, template_mmap, annotation_mmap):
+def register_slice_routes(app, template_volume, annotation_volume):
     """
     将切片端点注册到 FastAPI 应用。
 
     参数:
         app: FastAPI 应用实例
-        template_mmap: Nissl 模板 mmap 数组
-        annotation_mmap: 标注矩阵 mmap 数组
+        template_volume: Nissl 模板体数据 ndarray
+        annotation_volume: 标注矩阵体数据 ndarray
 
     注册后可用端点:
         GET /get_bregma_slice
         GET /get_bregma_annotation_slice
+        GET /get_probe_slice
+        GET /get_probe_annotation_slice
         GET /get_slice
         GET /get_annotation_slice
     """
@@ -114,7 +116,7 @@ def register_slice_routes(app, template_mmap, annotation_mmap):
             bl:    B-L 距离 (mm)，默认 4.1
         """
         _validate_bregma_slice_request(plane, bl)
-        slice_2d = get_bregma_aligned_slice(template_mmap, plane, ap, ml, dv, bl)
+        slice_2d = get_bregma_aligned_slice(template_volume, plane, ap, ml, dv, bl)
         return Response(content=slice_2d.tobytes(), media_type="application/octet-stream")
 
     @router.get("/get_bregma_annotation_slice")
@@ -129,7 +131,7 @@ def register_slice_routes(app, template_mmap, annotation_mmap):
         查询参数: 同 get_bregma_slice
         """
         _validate_bregma_slice_request(plane, bl)
-        anno_slice = get_bregma_aligned_slice(annotation_mmap, plane, ap, ml, dv, bl)
+        anno_slice = get_bregma_aligned_slice(annotation_volume, plane, ap, ml, dv, bl)
         return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
 
     @router.get("/get_probe_slice")
@@ -139,7 +141,7 @@ def register_slice_routes(app, template_mmap, annotation_mmap):
         电极轴向灰度切片。切面穿过当前 TargetPoint，并沿电极水平投影展开。
         """
         _validate_probe_slice_request(bl, pitch, rot)
-        slice_2d = get_probe_aligned_slice(template_mmap, ap, ml, dv, pitch, rot, bl)
+        slice_2d = get_probe_aligned_slice(template_volume, ap, ml, dv, pitch, rot, bl)
         return Response(content=slice_2d.tobytes(), media_type="application/octet-stream")
 
     @router.get("/get_probe_annotation_slice")
@@ -149,10 +151,10 @@ def register_slice_routes(app, template_mmap, annotation_mmap):
         电极轴向标注切片。几何定义与 /get_probe_slice 完全一致。
         """
         _validate_probe_slice_request(bl, pitch, rot)
-        anno_slice = get_probe_aligned_slice(annotation_mmap, ap, ml, dv, pitch, rot, bl)
+        anno_slice = get_probe_aligned_slice(annotation_volume, ap, ml, dv, pitch, rot, bl)
         return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
 
-    # ── 原始 CCF 切片（直接从 mmap 切片，不经过坐标变换）──
+    # ── 原始 CCF 切片（直接从 ndarray 切片，不经过坐标变换）──
 
     @router.get("/get_slice")
     def get_slice(plane: str = "coronal", ap: int = 0, ml: int = 0, dv: int = 0):
@@ -160,7 +162,7 @@ def register_slice_routes(app, template_mmap, annotation_mmap):
         原始 CCF 灰度切片。
 
         直接从 Nissl 模板矩阵沿指定轴切取一层，不做任何坐标变换。
-        性能最优（仅一次 mmap 切片操作），适用于需要体素精度
+        性能最优（仅一次 ndarray 切片操作），适用于需要体素精度
         的场景。
 
         查询参数:
@@ -171,11 +173,11 @@ def register_slice_routes(app, template_mmap, annotation_mmap):
         """
         _validate_slice_request(plane, ap, ml, dv)
         if plane == "coronal":
-            slice_2d = template_mmap[ap, :, :]
+            slice_2d = template_volume[ap, :, :]
         elif plane == "sagittal":
-            slice_2d = template_mmap[:, :, ml].T
+            slice_2d = template_volume[:, :, ml].T
         else:  # horizontal
-            slice_2d = template_mmap[:, dv, :]
+            slice_2d = template_volume[:, dv, :]
         return Response(content=slice_2d.tobytes(), media_type="application/octet-stream")
 
     @router.get("/get_annotation_slice")
@@ -190,11 +192,11 @@ def register_slice_routes(app, template_mmap, annotation_mmap):
         """
         _validate_slice_request(plane, ap, ml, dv)
         if plane == "coronal":
-            anno_slice = annotation_mmap[ap, :, :]
+            anno_slice = annotation_volume[ap, :, :]
         elif plane == "sagittal":
-            anno_slice = annotation_mmap[:, :, ml].T
+            anno_slice = annotation_volume[:, :, ml].T
         else:  # horizontal
-            anno_slice = annotation_mmap[:, dv, :]
+            anno_slice = annotation_volume[:, dv, :]
         return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
 
     app.include_router(router)

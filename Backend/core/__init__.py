@@ -7,7 +7,7 @@
 子模块：
     config.py         — 路径与运行参数
     coord.py          — Bregma ↔ CCF 坐标变换、切片网格、采样
-    volumes.py        — numpy mmap 体数据加载
+    volumes.py        — numpy 全量加载体数据到 RAM
     probe_sampling.py — 探针轨迹脑区采样
 """
 

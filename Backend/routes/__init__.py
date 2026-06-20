@@ -3,8 +3,8 @@
 
 本包包含三个子模块：
     static.py  — 前端静态资源和页面入口（无数据依赖）
-    slices.py  — 切片 API（依赖 template_mmap + annotation_mmap）
-    regions.py — 脑区查询 API（依赖 annotation_mmap）
+    slices.py  — 切片 API（依赖 template_volume + annotation_volume）
+    regions.py — 脑区查询 API（依赖 annotation_volume）
 
 所有子模块均采用「函数式注册」模式：
     对外暴露 register_xxx_routes(app, ...) 函数，
