@@ -13,7 +13,7 @@ import math
 
 import numpy as np
 
-from core.coord import AP_SIZE, DV_SIZE, ML_SIZE, bregma_to_ccf
+from core.coord import AP_SIZE, DV_SIZE, ML_SIZE, bregma_to_ccf, ccf_to_bregma
 
 # 采样总深度：从针尖起沿红虚线（进针方向）的最大采样距离
 PROBE_MAX_DEPTH_MM = 2.0  # mm
@@ -142,3 +142,123 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
     })
 
     return {"segments": segments, "insertion_depth": insertion_depth, "max_depth": depth}
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 探针-脑表面接触点检测（单点查找）
+# ═══════════════════════════════════════════════════════════════════════════
+
+def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
+                         pitch: float = 90, rot: float = 0, bl: float = 4.1,
+                         max_depth: float = 5.0):
+    """
+    沿进针方向查找脑表面第一个接触点。
+
+    从探针尖端出发，以 0.01 mm 步长沿进针方向推进，
+    在标注矩阵中查找首个非背景体素 (region_id >= 1)。
+    找到后立即停止并返回该点的 Bregma + CCF 坐标。
+
+    与 sample_probe_areas 的区别：
+        - 仅查找第一个接触点，不继续深入采样
+        - 步长可更密（0.01 mm），确保找到精确边界
+        - 返回接触点坐标而非脑区分段
+
+    方向向量定义（与前端完全一致）：
+        - pitch = 90° → 探针沿 DV 轴垂直向下
+        - pitch = 0°, rot = 0° → 水平沿 AP 方向
+        - rot 将水平分量从 AP 方向旋转到 ML 方向
+
+    参数:
+        annotation_volume: 标注矩阵 ndarray, shape=(AP_SIZE, DV_SIZE, ML_SIZE)
+        ap, ml, dv: 针尖 Bregma 坐标 (mm)
+        pitch, rot: 进针角度 (度)
+        bl: 个体 B-L 距离 (mm)
+        max_depth: 最大搜索深度 (mm)，默认 5.0 覆盖整个脑体积
+
+    返回:
+        dict:
+            has_contact: bool  — 是否找到脑表面接触点
+            bregma: {ap, dv, ml} | None  — 接触点 Bregma 毫米坐标
+            ccf: {ap, dv, ml} | None     — 接触点 CCF 体素坐标
+            distance_from_tip: float     — 从针尖到接触点的距离 (mm)
+    """
+    # ── 方向向量计算（与 sample_probe_areas 完全一致）──
+    pitch_rad = math.radians(pitch)
+    rot_rad = math.radians(rot)
+
+    horizontal = math.cos(pitch_rad)
+    dx_ap = horizontal * math.cos(rot_rad)
+    dy_dv = math.sin(pitch_rad)
+    dz_ml = horizontal * math.sin(rot_rad)
+
+    # ── 沿进针方向生成采样点（0.01 mm 步长）──
+    step = 0.01  # mm
+    depths = np.arange(0, max_depth + step, step)
+
+    samples_ap = ap + dx_ap * depths
+    samples_dv = dv + dy_dv * depths
+    samples_ml = ml + dz_ml * depths
+
+    # ── Bregma → CCF 坐标反算 ──
+    ccf_ap, ccf_dv, ccf_ml = bregma_to_ccf(samples_ap, samples_dv, samples_ml, bl)
+
+    # ── 过滤越界采样点 ──
+    valid = (
+        (ccf_ap >= 0) & (ccf_ap < AP_SIZE) &
+        (ccf_dv >= 0) & (ccf_dv < DV_SIZE) &
+        (ccf_ml >= 0) & (ccf_ml < ML_SIZE)
+    )
+
+    if not valid.any():
+        return {
+            "has_contact": False,
+            "bregma": None,
+            "ccf": None,
+            "distance_from_tip": 0,
+        }
+
+    ccf_ap = ccf_ap[valid]
+    ccf_dv = ccf_dv[valid]
+    ccf_ml = ccf_ml[valid]
+    depths_valid = depths[valid]
+
+    # ── 查找第一个脑组织体素 ──
+    region_ids = annotation_volume[ccf_ap, ccf_dv, ccf_ml].astype(int)
+    in_brain = region_ids >= 1  # 脑组织（含纤维束等低 ID 结构）
+
+    if not in_brain.any():
+        return {
+            "has_contact": False,
+            "bregma": None,
+            "ccf": None,
+            "distance_from_tip": 0,
+        }
+
+    # 第一个命中点的索引
+    first_idx = int(np.argmax(in_brain))  # argmax 对 bool 数组返回第一个 True
+    hit_distance = float(depths_valid[first_idx])
+
+    # 命中点的 CCF 坐标
+    hit_ccf_ap = int(ccf_ap[first_idx])
+    hit_ccf_dv = int(ccf_dv[first_idx])
+    hit_ccf_ml = int(ccf_ml[first_idx])
+
+    # 命中点 CCF → Bregma 毫米坐标
+    hit_bregma_ap, hit_bregma_dv, hit_bregma_ml = ccf_to_bregma(
+        hit_ccf_ap, hit_ccf_dv, hit_ccf_ml, bl
+    )
+
+    return {
+        "has_contact": True,
+        "bregma": {
+            "ap": round(float(hit_bregma_ap), 4),
+            "dv": round(float(hit_bregma_dv), 4),
+            "ml": round(float(hit_bregma_ml), 4),
+        },
+        "ccf": {
+            "ap": hit_ccf_ap,
+            "dv": hit_ccf_dv,
+            "ml": hit_ccf_ml,
+        },
+        "distance_from_tip": round(hit_distance, 4),
+    }

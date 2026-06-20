@@ -1,18 +1,22 @@
 // =============================================================================
-// collision-detect.js — 探针-脑表面碰撞检测
+// collision-detect.js — 探针-脑表面碰撞检测（体数据直查法）
 //
 // 本模块负责：
-//   - 从探针尖端沿进针方向发射射线，检测与脑模型表面的交点
+//   - 通过后端 API 沿进针方向在标注矩阵中查找脑表面接触点
 //   - 在交点处显示可视化标记（发光小球）
 //   - 暴露 contactPoint 状态供 app.js 渲染坐标
 //
-// 依赖: three-scene.js (scene), brain-model.js (brainMesh), coords.js (变换矩阵)
+// 与方案 A（Three.js Raycaster + 代理模型）的区别：
+//   - 直接在原始 10μm 标注矩阵中查找，精度达到数据原生分辨率
+//   - 不依赖 3D 网格，无 GPU 开销
+//   - 使用 createCachedFetcher 模式，与项目其他数据获取层一致
+//
+// 依赖: three-scene.js (scene), cache.js (createCachedFetcher), coords.js
 // =============================================================================
 
 import * as THREE from 'three';
 import { scene } from './three-scene.js';
-import { brainRaycastProxy, brainMesh } from './brain-model.js';
-import { getTransformMatrices } from './coords.js';
+import { setLruCache, getLruCache } from './cache.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 接触点状态（对外暴露）
@@ -38,106 +42,154 @@ const markerMat = new THREE.MeshStandardMaterial({
     metalness: 0.1,
     emissive: 0x00ff88,
     emissiveIntensity: 0.8,
-    depthTest: false,     // 始终渲染在脑表面之上
+    depthTest: false,
     depthWrite: false,
     transparent: true,
     opacity: 0.9,
 });
 const contactMarker = new THREE.Mesh(markerGeom, markerMat);
-contactMarker.renderOrder = 200; // 高于探针 (100)，确保可见
+contactMarker.renderOrder = 200;
 contactMarker.visible = false;
 scene.add(contactMarker);
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 射线检测器（复用，避免每帧新建）
+// LRU 缓存 — 接触点查询结果
 // ═══════════════════════════════════════════════════════════════════════════
 
-const raycaster = new THREE.Raycaster();
-raycaster.far = 10; // 最大检测距离 10mm（远超探针可达范围）
+const contactCache = new Map();
+const CONTACT_CACHE_LIMIT = 50;
 
 /**
- * 收集射线检测目标的 isMesh 子节点。
- *
- * 优先使用 100μm 低精度代理模型（数千面，射线检测 <1ms），
- * 代理未就绪时回退到主模型（兼容旧行为）。
- * 每次查询时实时遍历，以便自动适配模型切换。
- *
- * @returns {THREE.Mesh[]} 射线检测目标的 mesh 子节点数组
+ * 生成接触点查询的缓存键。
+ * 精确到 0.01 mm，覆盖相邻滑块位置的查询。
  */
-function _collectBrainMeshes() {
-    const targets = [];
-    // 优先用低精度代理，回退到主模型
-    const source = brainRaycastProxy || brainMesh;
-    if (!source) return targets;
-    source.traverse(child => {
-        if (child.isMesh) targets.push(child);
-    });
-    return targets;
+function _contactKey(ap, ml, dv, pitch, rot, bl) {
+    return [
+        ap.toFixed(2), ml.toFixed(2), dv.toFixed(2),
+        pitch.toFixed(1), rot.toFixed(1), bl.toFixed(3),
+    ].join('|');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 核心检测函数
+// 状态变更回调（由 app.js 注册，数据到达后刷新 UI）
 // ═══════════════════════════════════════════════════════════════════════════
 
+let _onChangeCallback = null;
+
 /**
- * 执行探针-脑表面碰撞检测。
+ * 注册接触点状态变更回调。
+ * app.js 在初始化时调用，传入 updateContactPointDisplay 函数。
  *
- * 从探针尖端沿进针方向发射射线，查找与脑模型表面的第一个交点。
- * 为正确处理探针尖端已进入脑内的情况，临时将脑模型材质设为
- * DoubleSide（射线可击中背面的三角形）。所有子节点共享同一个
- * material 实例，改一处即全局生效。切换在同一同步块内完成，
- * 中间无 await，因此不会产生可见的闪烁。
+ * @param {Function} callback - 状态变更时调用的回调函数
+ */
+export function setContactPointChangeCallback(callback) {
+    _onChangeCallback = callback;
+}
+
+function _notifyChange() {
+    if (_onChangeCallback) _onChangeCallback();
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 核心入口
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** 保存当前请求参数，供 buildRequest 使用 */
+let _pendingRequest = null;
+
+/**
+ * 执行探针-脑表面碰撞检测（体数据直查法）。
+ *
+ * 通过 GET /get_surface_contact API 在后端标注矩阵中沿进针方向
+ * 推进采样，查找首个脑组织体素作为接触点。
+ * 内置 LRU 缓存 + AbortController 去重，与项目其他数据获取层一致。
  *
  * @param {THREE.Vector3} tipPoint - 探针尖端世界坐标 (targetPoint)
  * @param {THREE.Vector3} direction - 进针方向单位向量
- * @param {number} bl - 当前 B-L 距离 (mm)，用于 CCF 坐标反算
+ * @param {number} bl - 当前 B-L 距离 (mm)
+ * @param {number} pitch - 进针俯仰角 (度)
+ * @param {number} rot - 进针旋转角 (度)
  */
-export function updateCollisionDetection(tipPoint, direction, bl) {
-    // ── 收集当前脑模型的 mesh 子节点 ──
-    const targets = _collectBrainMeshes();
-    if (targets.length === 0) {
+export function updateCollisionDetection(tipPoint, direction, bl, pitch, rot) {
+    // 世界坐标 → Bregma 毫米坐标
+    const ap = tipPoint.x;
+    const dv = -tipPoint.y;
+    const ml = tipPoint.z;
+
+    const cacheKey = _contactKey(ap, ml, dv, pitch, rot, bl);
+
+    // ── LRU 缓存命中 ──
+    const cached = getLruCache(contactCache, cacheKey);
+    if (cached !== null) {
+        _applyContactData(cached);
+        return;
+    }
+
+    // ── 发起网络请求（createCachedFetcher 自动处理 Abort + 去重）──
+    const url = `/get_surface_contact?ap=${ap}&ml=${ml}&dv=${dv}&pitch=${pitch}&rot=${rot}&bl=${bl}`;
+
+    // 手动发起 fetch（绕过 createCachedFetcher 的 buildRequest 限制）
+    _doFetch(url, cacheKey);
+}
+
+/**
+ * 实际发起 HTTP 请求并写入 LRU 缓存。
+ */
+async function _doFetch(url, cacheKey) {
+    try {
+        // 取消前一个未完成的请求
+        if (_pendingRequest) {
+            _pendingRequest.controller.abort();
+        }
+        const controller = new AbortController();
+        _pendingRequest = { url, controller };
+
+        const resp = await fetch(url, { signal: controller.signal });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+
+        const data = await resp.json();
+
+        // 检查是否仍是最新请求
+        if (_pendingRequest && _pendingRequest.controller !== controller) return;
+
+        setLruCache(contactCache, cacheKey, data, CONTACT_CACHE_LIMIT);
+        _applyContactData(data);
+        _pendingRequest = null;
+    } catch (err) {
+        if (err.name === 'AbortError') return;
+        console.warn('接触点查询失败:', err);
+        _setNoContact();
+        _pendingRequest = null;
+    }
+}
+
+/**
+ * 将 API 返回数据应用到 contactPoint 状态和可视化标记。
+ */
+function _applyContactData(data) {
+    if (!data.has_contact) {
         _setNoContact();
         return;
     }
 
-    // ── 设置射线 ──
-    raycaster.set(tipPoint, direction.clone().normalize());
-
-    // 低精度代理模型已预置 DoubleSide 材质，直接检测即可
-    const hits = raycaster.intersectObjects(targets, false);
-
-    // ── 无交点：探针未接触脑表面 ──
-    if (hits.length === 0) {
-        _setNoContact();
-        return;
-    }
-
-    // ── 取第一个交点（距尖端最近）──
-    const hit = hits[0];
-    contactPoint.position.copy(hit.point);
-    contactPoint.distanceFromTip = hit.distance;
     contactPoint.hasContact = true;
+    contactPoint.bregma.ap = data.bregma.ap;
+    contactPoint.bregma.dv = data.bregma.dv;
+    contactPoint.bregma.ml = data.bregma.ml;
+    contactPoint.ccf.vAP = data.ccf.ap;
+    contactPoint.ccf.vDV = data.ccf.dv;
+    contactPoint.ccf.vML = data.ccf.ml;
+    contactPoint.distanceFromTip = data.distance_from_tip;
 
-    // 世界坐标 → Bregma 毫米坐标（scene X=AP, Y=-DV, Z=ML）
-    contactPoint.bregma.ap = hit.point.x;
-    contactPoint.bregma.dv = -hit.point.y;
-    contactPoint.bregma.ml = hit.point.z;
-
-    // Bregma 毫米 → CCF 体素
-    const { bregmaToCcf } = getTransformMatrices(bl);
-    const bregmaVec = new THREE.Vector3(
-        contactPoint.bregma.ap,
-        contactPoint.bregma.dv,
-        contactPoint.bregma.ml,
+    // 更新世界空间标记位置（scene X=AP, Y=-DV, Z=ML）
+    contactPoint.position.set(
+        data.bregma.ap,
+        -data.bregma.dv,
+        data.bregma.ml,
     );
-    bregmaVec.applyMatrix4(bregmaToCcf);
-    contactPoint.ccf.vAP = Math.round(bregmaVec.x);
-    contactPoint.ccf.vDV = Math.round(bregmaVec.y);
-    contactPoint.ccf.vML = Math.round(bregmaVec.z);
-
-    // ── 更新可视化标记 ──
-    contactMarker.position.copy(hit.point);
+    contactMarker.position.copy(contactPoint.position);
     contactMarker.visible = true;
+    _notifyChange();
 }
 
 /**
@@ -147,6 +199,7 @@ function _setNoContact() {
     contactPoint.hasContact = false;
     contactPoint.distanceFromTip = 0;
     contactMarker.visible = false;
+    _notifyChange();
 }
 
 /**
@@ -155,4 +208,5 @@ function _setNoContact() {
 export function hideContactMarker() {
     contactMarker.visible = false;
     contactPoint.hasContact = false;
+    _notifyChange();
 }

@@ -18,7 +18,7 @@
 
 import * as THREE from 'three';
 import { scene, camera, threeContainer, animate, resizeThreeView } from './three-scene.js';
-import { brainCenter, brainMesh, loadBrainModel, loadRaycastProxy, applyBrainScale } from './brain-model.js';
+import { brainCenter, brainMesh, loadBrainModel, applyBrainScale } from './brain-model.js';
 import { probeGroup, updateProbePose } from './probe-model.js';
 import {
     slice3dMesh, slice3dPlane, isSlice3dActive, setSlice3dPlane, refreshSlice3D,
@@ -40,7 +40,7 @@ import {
 import {
     getTransformMatrices, getProbeSliceOverlay, AP_SIZE_FULL, DV_SIZE_FULL, ML_SIZE_FULL,
 } from './coords.js';
-import { contactPoint, updateCollisionDetection, hideContactMarker } from './collision-detect.js';
+import { contactPoint, updateCollisionDetection, hideContactMarker, setContactPointChangeCallback } from './collision-detect.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 全局状态
@@ -220,9 +220,8 @@ async function updateKinematics() {
     // ── Step 5: 更新探针 3D 模型（尖端在 TargetPoint）──
     updateProbePose(targetPoint, direction);
 
-    // ── Step 5.5: 探针-脑表面碰撞检测 + 接触点坐标显示 ──
-    updateCollisionDetection(targetPoint, direction, bl);
-    updateContactPointDisplay();
+    // ── Step 5.5: 探针-脑表面碰撞检测（回调自动刷新 ContactPoint UI）──
+    updateCollisionDetection(targetPoint, direction, bl, pitch, rot);
 
     // ── Step 6: Bregma → CCF 反算（从 TargetPoint 出发）──
     const { bregmaToCcf } = getTransformMatrices(bl);
@@ -255,7 +254,6 @@ async function updateKinematics() {
         if (slice3dMesh) slice3dMesh.visible = false;
         ctx2d.clearRect(0, 0, canvas2d.width, canvas2d.height);
         hideContactMarker();
-        updateContactPointDisplay();
         return;
     }
 
@@ -457,7 +455,6 @@ btnBrain.addEventListener('click', function () {
     this.textContent = brainMesh.visible ? '模型显示' : '模型隐藏';
     this.classList.add('active');
     if (!brainMesh.visible) hideContactMarker();
-    updateContactPointDisplay();
 });
 
 // ── 3D 切片平面循环选择（关闭 → 冠状 → 矢状 → 水平）──
@@ -512,5 +509,5 @@ document.getElementById('stereoToggle').addEventListener('click', () => {
 
 autoLoadDictionary();
 loadBrainModel('10um');   // 初始脑模型精度
-loadRaycastProxy(4.1);    // 加载 100μm 低精度代理模型，用于碰撞检测
+setContactPointChangeCallback(updateContactPointDisplay);  // 注册碰撞检测回调
 animate();

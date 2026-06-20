@@ -19,7 +19,7 @@
 
 from fastapi import APIRouter, HTTPException
 from core.coord import validate_voxel_coords, AP_SIZE, DV_SIZE, ML_SIZE
-from core.probe_sampling import sample_probe_areas
+from core.probe_sampling import find_surface_contact, sample_probe_areas
 
 router = APIRouter()
 
@@ -96,5 +96,31 @@ def register_region_routes(app, annotation_volume):
             }
         """
         return sample_probe_areas(annotation_volume, ap, ml, dv, pitch, rot, bl, depth)
+
+    @router.get("/get_surface_contact")
+    def get_surface_contact(ap: float = 0, ml: float = 0, dv: float = 0,
+                            pitch: float = 90, rot: float = 0, bl: float = 4.1,
+                            depth: float = 5.0):
+        """
+        探针-脑表面接触点检测。
+
+        沿进针方向在标注矩阵中推进采样，返回首个脑组织体素的
+        Bregma 毫米坐标和 CCF 体素坐标。用于碰撞检测和入脑点标记。
+
+        查询参数:
+            ap, ml, dv: 针尖 Bregma 坐标 (mm)
+            pitch, rot: 进针角度 (度)
+            bl: B-L 距离 (mm)
+            depth: 最大搜索深度 (mm)，默认 5.0
+
+        返回:
+            {
+                "has_contact": true,
+                "bregma": {"ap": 1.234, "dv": -2.567, "ml": 0.890},
+                "ccf": {"ap": 520, "dv": 400, "ml": 570},
+                "distance_from_tip": 1.234
+            }
+        """
+        return find_surface_contact(annotation_volume, ap, ml, dv, pitch, rot, bl, depth)
 
     app.include_router(router)

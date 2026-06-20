@@ -37,6 +37,7 @@ from core.coord import (
 from core.probe_sampling import (
     PROBE_MAX_DEPTH_MM,
     PROBE_STEP_MM,
+    find_surface_contact,
     sample_probe_areas,
 )
 from core.volumes import load_atlas_volumes
@@ -67,6 +68,7 @@ __all__ = [
     # probe_sampling
     "PROBE_MAX_DEPTH_MM",
     "PROBE_STEP_MM",
+    "find_surface_contact",
     "sample_probe_areas",
     # volumes
     "load_atlas_volumes",
