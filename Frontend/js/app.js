@@ -75,10 +75,7 @@ const threePane = document.getElementById('threePane');
 const slicePane = document.getElementById('slicePane');
 const btnBrain = document.getElementById('btnBrain');
 const btnSlice3D = document.getElementById('btnSlice3D');
-const cpAPEl = document.getElementById('cpAP');
-const cpMLEl = document.getElementById('cpML');
-const cpDVEl = document.getElementById('cpDV');
-const cpVoxelEl = document.getElementById('cpVoxel');
+const contactPointInfo3dEl = document.getElementById('contactPointInfo3d');
 const SLICE_3D_STATES = [
     { plane: null, label: '关闭切片' },
     { plane: 'coronal', label: '冠状切片' },
@@ -139,32 +136,21 @@ async function autoLoadDictionary() {
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * 将 contactPoint 状态渲染到 ContactPoint 面板。
- * 有接触时显示 Bregma 毫米坐标 + CCF 体素坐标，
- * 无接触时显示 "--" 和 "无接触"。
+ * 将 contactPoint 状态渲染到右上角信息面板。
+ * 有接触时仅显示 Bregma 毫米坐标；无接触时显示 "--"。
  */
 function updateContactPointDisplay() {
-    // 防御：ContactPoint 面板元素可能被移除
-    if (!cpAPEl || !cpMLEl || !cpDVEl || !cpVoxelEl) return;
     if (contactPoint.hasContact) {
-        cpAPEl.textContent = contactPoint.bregma.ap.toFixed(3);
-        cpMLEl.textContent = contactPoint.bregma.ml.toFixed(3);
-        cpDVEl.textContent = contactPoint.bregma.dv.toFixed(3);
-        cpVoxelEl.textContent =
-            `[${contactPoint.ccf.vAP}, ${contactPoint.ccf.vDV}, ${contactPoint.ccf.vML}]`;
-        cpAPEl.style.color = '';
-        cpMLEl.style.color = '';
-        cpDVEl.style.color = '';
-        cpVoxelEl.style.color = '#00cc66'; // 绿色强调 CCF 坐标
-    } else {
-        cpAPEl.textContent = '--';
-        cpMLEl.textContent = '--';
-        cpDVEl.textContent = '--';
-        cpVoxelEl.textContent = '无接触';
-        cpAPEl.style.color = '#999';
-        cpMLEl.style.color = '#999';
-        cpDVEl.style.color = '#999';
-        cpVoxelEl.style.color = '#999';
+        const bregmaText = `AP ${contactPoint.bregma.ap.toFixed(3)}  ML ${contactPoint.bregma.ml.toFixed(3)}  DV ${contactPoint.bregma.dv.toFixed(3)}`;
+        if (contactPointInfo3dEl) {
+            contactPointInfo3dEl.textContent = `ContactPoint: ${bregmaText}`;
+        }
+    } else if (contactPointInfo3dEl) {
+        contactPointInfo3dEl.textContent = 'ContactPoint: --';
+    }
+
+    if (currentPlane === 'probe' && slicePane.classList.contains('active')) {
+        triggerDraw2D();
     }
 }
 
@@ -319,6 +305,19 @@ function getCurrentSliceRenderOptions(ap, ml, dv, bl) {
         lastPitch,
         lastRot,
     );
+    if (contactPoint.hasContact) {
+        options.contactTargetOverlay = getProbeSliceOverlay(
+            {
+                ap: contactPoint.bregma.ap,
+                ml: contactPoint.bregma.ml,
+                dv: contactPoint.bregma.dv,
+            },
+            { ap, ml, dv },
+            bl,
+            lastPitch,
+            lastRot,
+        );
+    }
     return options;
 }
 

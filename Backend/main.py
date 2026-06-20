@@ -26,6 +26,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 import uvicorn
 import socket
+import os
+import platform
+import subprocess
+import time
 
 from core import HOST, PORT, load_atlas_volumes
 from routes import register_region_routes, register_slice_routes, register_static_routes
@@ -89,12 +93,7 @@ def _bootstrap():
 # ═══════════════════════════════════════════════════════════════════════════
 
 def _ensure_port_free(host: str, port: int):
-    """
-    检查目标端口是否已被占用。
-
-    若占用则打印各平台的手动释放命令提示，不自动终止进程，
-    以避免误杀无关服务。
-    """
+    """Free the configured HTTP port before uvicorn starts."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.settimeout(1)
     port_in_use = sock.connect_ex((host, port)) == 0
@@ -103,19 +102,91 @@ def _ensure_port_free(host: str, port: int):
     if not port_in_use:
         return
 
-    print(f"\n>>> [WARN] 端口 {port} 已被占用，服务可能无法启动。")
-    print(f">>> 请手动执行以下命令后重试：")
-    print(f">>>   Windows: netstat -ano | findstr :{port}  →  taskkill /PID <PID> /F")
-    print(f">>>   Mac/Linux: lsof -ti tcp:{port} | xargs kill -9")
+    pids = _find_listening_pids(port)
+    pids.discard(os.getpid())
+    if not pids:
+        print(f"\n>>> [WARN] 端口 {port} 已被占用，但未能定位监听进程。")
+        return
+
+    print(f"\n>>> [INFO] 端口 {port} 已被占用，正在结束旧服务进程: {sorted(pids)}")
+    for pid in sorted(pids):
+        _kill_process(pid)
+
+    deadline = time.time() + 5
+    while time.time() < deadline:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as retry_sock:
+            retry_sock.settimeout(0.2)
+            if retry_sock.connect_ex((host, port)) != 0:
+                print(f">>> [INFO] 端口 {port} 已释放。")
+                return
+        time.sleep(0.2)
+
+    print(f">>> [WARN] 端口 {port} 仍未释放，uvicorn 启动时可能失败。")
 
 
-# ═══════════════════════════════════════════════════════════════════════════
-# 5. 启动入口
-# ═══════════════════════════════════════════════════════════════════════════
+def _find_listening_pids(port: int) -> set[int]:
+    if platform.system().lower().startswith("win"):
+        return _find_windows_listening_pids(port)
+    return _find_unix_listening_pids(port)
+
+
+def _find_windows_listening_pids(port: int) -> set[int]:
+    try:
+        output = subprocess.check_output(
+            ["netstat", "-ano", "-p", "tcp"],
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+        )
+    except Exception as exc:
+        print(f">>> [WARN] netstat 查询失败: {exc}")
+        return set()
+
+    pids = set()
+    suffix = f":{port}"
+    for line in output.splitlines():
+        parts = line.split()
+        if len(parts) < 5 or parts[0].upper() != "TCP":
+            continue
+        local_addr = parts[1]
+        state = parts[3].upper()
+        pid_text = parts[4]
+        if state == "LISTENING" and local_addr.endswith(suffix) and pid_text.isdigit():
+            pids.add(int(pid_text))
+    return pids
+
+
+def _find_unix_listening_pids(port: int) -> set[int]:
+    try:
+        output = subprocess.check_output(
+            ["lsof", "-ti", f"tcp:{port}", "-sTCP:LISTEN"],
+            text=True,
+            encoding="utf-8",
+            errors="ignore",
+        )
+    except Exception as exc:
+        print(f">>> [WARN] lsof 查询失败: {exc}")
+        return set()
+    return {int(line) for line in output.splitlines() if line.strip().isdigit()}
+
+
+def _kill_process(pid: int):
+    if platform.system().lower().startswith("win"):
+        cmd = ["taskkill", "/PID", str(pid), "/F"]
+    else:
+        cmd = ["kill", "-TERM", str(pid)]
+
+    try:
+        subprocess.run(cmd, check=True, capture_output=True, text=True)
+        print(f">>> [INFO] 已结束进程 PID={pid}")
+    except subprocess.CalledProcessError as exc:
+        msg = (exc.stderr or exc.stdout or str(exc)).strip()
+        print(f">>> [WARN] 结束进程 PID={pid} 失败: {msg}")
+
 
 if __name__ == "__main__":
-    _bootstrap()
     _ensure_port_free(HOST, PORT)
+    _bootstrap()
 
     try:
         uvicorn.run(app, host=HOST, port=PORT)

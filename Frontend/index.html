@@ -51,8 +51,11 @@
 
             <!-- 脑区名称 — 右上角，3D/2D 始终可见 -->
             <div id="regionInfo3d">
-                <span id="regionAcronym3d">计算中...</span>
-                <span id="regionFullName3d"></span>
+                <div class="region-name-line">
+                    <span id="regionAcronym3d">计算中...</span>
+                    <span id="regionFullName3d"></span>
+                </div>
+                <div id="contactPointInfo3d">ContactPoint: --</div>
             </div>
 
             <!-- 脑立体定位控件 — 右侧可折叠面板，3D/2D 始终可见 -->
@@ -89,15 +92,6 @@
                             <span class="tp-row">AP <span id="tpAP" class="val">0.000</span></span>
                             <span class="tp-row">ML <span id="tpML" class="val">0.000</span></span>
                             <span class="tp-row">DV <span id="tpDV" class="val">0.000</span></span>
-                        </div>
-                    </div>
-                    <div class="ctrl-section">
-                        <div class="ctrl-section-title">ContactPoint</div>
-                        <div class="ctrl-group tp-readonly">
-                            <span class="tp-row">AP <span id="cpAP" class="val">--</span></span>
-                            <span class="tp-row">ML <span id="cpML" class="val">--</span></span>
-                            <span class="tp-row">DV <span id="cpDV" class="val">--</span></span>
-                            <span class="tp-row ccf-row">CCF <span id="cpVoxel" class="val">无接触</span></span>
                         </div>
                     </div>
                 </div>

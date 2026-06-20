@@ -37,10 +37,10 @@ export const contactPoint = {
 
 const markerGeom = new THREE.SphereGeometry(0.04, 16, 16);
 const markerMat = new THREE.MeshStandardMaterial({
-    color: 0x00ff88,
+    color: 0xff2d2d,
     roughness: 0.2,
     metalness: 0.1,
-    emissive: 0x00ff88,
+    emissive: 0xff2d2d,
     emissiveIntensity: 0.8,
     depthTest: false,
     depthWrite: false,
@@ -51,6 +51,25 @@ const contactMarker = new THREE.Mesh(markerGeom, markerMat);
 contactMarker.renderOrder = 200;
 contactMarker.visible = false;
 scene.add(contactMarker);
+
+const contactLineGeom = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+]);
+const contactLineMat = new THREE.LineDashedMaterial({
+    color: 0xff2d2d,
+    dashSize: 0.08,
+    gapSize: 0.05,
+    linewidth: 1,
+    depthTest: false,
+    depthWrite: false,
+    transparent: true,
+    opacity: 0.95,
+});
+const contactLine = new THREE.Line(contactLineGeom, contactLineMat);
+contactLine.renderOrder = 199;
+contactLine.visible = false;
+scene.add(contactLine);
 
 // ═══════════════════════════════════════════════════════════════════════════
 // LRU 缓存 — 接触点查询结果
@@ -99,6 +118,12 @@ function _notifyChange() {
 /** 保存当前请求参数，供 buildRequest 使用 */
 let _pendingRequest = null;
 let _pendingTimer = 0;
+const _latestTipPoint = new THREE.Vector3();
+const _latestSearchOrigin = new THREE.Vector3();
+const _latestDirection = new THREE.Vector3();
+const _rawContactBregma = { ap: 0, dv: 0, ml: 0 };
+let _hasLatestTipPoint = false;
+let _latestCacheKey = null;
 
 /**
  * 执行探针-脑表面碰撞检测（体数据直查法）。
@@ -125,6 +150,7 @@ let _pendingTimer = 0;
 export function updateCollisionDetection(tipPoint, entryPoint, direction, bl, pitch, rot) {
     if (!tipPoint || !entryPoint || !direction ||
         ![bl, pitch, rot].every(Number.isFinite)) {
+        _latestCacheKey = null;
         _setNoContact();
         return;
     }
@@ -141,14 +167,26 @@ export function updateCollisionDetection(tipPoint, entryPoint, direction, bl, pi
     const axisML = entryPoint.z;
     const cacheKey = _contactKey(axisAP, axisML, axisDV, pitch, rot, bl);
     if (!cacheKey) {
+        _latestCacheKey = null;
         _setNoContact();
         return;
     }
 
     // ── LRU 缓存命中 ──
+    const axisChanged = cacheKey !== _latestCacheKey;
+    _latestCacheKey = cacheKey;
+    _latestTipPoint.copy(tipPoint);
+    _latestSearchOrigin.copy(searchOrigin);
+    _latestDirection.copy(direction).normalize();
+    _hasLatestTipPoint = true;
+    if (contactPoint.hasContact) {
+        _updateContactVisualsFromAxis();
+        if (axisChanged) _notifyChange();
+    }
+
     const cached = getLruCache(contactCache, cacheKey);
     if (cached !== null) {
-        _applyContactData(cached);
+        _applyContactData(cached, cacheKey);
         return;
     }
 
@@ -195,7 +233,7 @@ async function _doFetch(url, cacheKey) {
         if (_pendingRequest && _pendingRequest.controller !== controller) return;
 
         setLruCache(contactCache, cacheKey, data, CONTACT_CACHE_LIMIT);
-        _applyContactData(data);
+        _applyContactData(data, cacheKey);
         _pendingRequest = null;
     } catch (err) {
         if (err.name === 'AbortError') return;
@@ -208,7 +246,9 @@ async function _doFetch(url, cacheKey) {
 /**
  * 将 API 返回数据应用到 contactPoint 状态和可视化标记。
  */
-function _applyContactData(data) {
+function _applyContactData(data, cacheKey) {
+    if (cacheKey !== _latestCacheKey) return;
+
     // 防御：校验响应数据完整性
     if (!data.has_contact || !data.bregma || !data.ccf) {
         _setNoContact();
@@ -216,6 +256,9 @@ function _applyContactData(data) {
     }
 
     contactPoint.hasContact = true;
+    _rawContactBregma.ap = data.bregma.ap;
+    _rawContactBregma.dv = data.bregma.dv;
+    _rawContactBregma.ml = data.bregma.ml;
     contactPoint.bregma.ap = data.bregma.ap;
     contactPoint.bregma.dv = data.bregma.dv;
     contactPoint.bregma.ml = data.bregma.ml;
@@ -225,14 +268,44 @@ function _applyContactData(data) {
     contactPoint.distanceFromTip = data.distance_from_tip;
 
     // 更新世界空间标记位置（scene X=AP, Y=-DV, Z=ML）
-    contactPoint.position.set(
-        data.bregma.ap,
-        -data.bregma.dv,
-        data.bregma.ml,
+    _updateContactVisualsFromAxis();
+    _notifyChange();
+}
+
+function _updateContactVisualsFromAxis() {
+    if (!contactPoint.hasContact || !_hasLatestTipPoint) {
+        contactMarker.visible = false;
+        contactLine.visible = false;
+        return;
+    }
+
+    const rawContactPoint = new THREE.Vector3(
+        _rawContactBregma.ap,
+        -_rawContactBregma.dv,
+        _rawContactBregma.ml,
     );
+    const axisDistance = rawContactPoint.sub(_latestSearchOrigin).dot(_latestDirection);
+    contactPoint.position.copy(_latestSearchOrigin).addScaledVector(_latestDirection, axisDistance);
+    contactPoint.bregma.ap = contactPoint.position.x;
+    contactPoint.bregma.dv = -contactPoint.position.y;
+    contactPoint.bregma.ml = contactPoint.position.z;
     contactMarker.position.copy(contactPoint.position);
     contactMarker.visible = true;
-    _notifyChange();
+    _updateContactLine();
+}
+
+function _updateContactLine() {
+    if (!contactPoint.hasContact || !_hasLatestTipPoint) {
+        contactLine.visible = false;
+        return;
+    }
+
+    contactLine.geometry.setFromPoints([
+        contactPoint.position,
+        _latestTipPoint,
+    ]);
+    contactLine.computeLineDistances();
+    contactLine.visible = true;
 }
 
 /**
@@ -240,10 +313,11 @@ function _applyContactData(data) {
  */
 function _setNoContact() {
     // 避免重复触发 DOM 更新
-    if (!contactPoint.hasContact && !contactMarker.visible) return;
+    if (!contactPoint.hasContact && !contactMarker.visible && !contactLine.visible) return;
     contactPoint.hasContact = false;
     contactPoint.distanceFromTip = 0;
     contactMarker.visible = false;
+    contactLine.visible = false;
     _notifyChange();
 }
 
@@ -261,6 +335,8 @@ export function hideContactMarker() {
         _pendingRequest = null;
     }
     contactMarker.visible = false;
+    contactLine.visible = false;
     contactPoint.hasContact = false;
+    _latestCacheKey = null;
     _notifyChange();
 }

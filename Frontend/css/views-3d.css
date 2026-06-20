@@ -259,6 +259,10 @@
     border: none;
 }
 
+#regionInfo3d .region-name-line {
+    display: block;
+}
+
 #regionInfo3d #regionAcronym3d {
     font-size: 20px;
     font-weight: 800;
@@ -275,4 +279,15 @@
     content: ' — ';
     color: #fff;
     font-weight: 400;
+}
+
+#contactPointInfo3d {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.18);
+    font-size: 12px;
+    line-height: 1.35;
+    font-weight: 600;
+    color: #ff4d4d;
+    white-space: pre-line;
 }
