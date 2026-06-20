@@ -222,9 +222,9 @@ async function updateKinematics() {
     // ── Step 5: 更新探针 3D 模型（尖端在 TargetPoint）──
     updateProbePose(targetPoint, direction);
 
-    // ── Step 5.5: 探针-脑表面碰撞检测 ──
+    // ── Step 5.5: 探针-脑表面碰撞检测（沿轴线搜索）──
     try {
-        updateCollisionDetection(targetPoint, direction, bl, pitch, rot);
+        updateCollisionDetection(targetPoint, entryPoint, direction, bl, pitch, rot);
     } catch (err) {
         // 碰撞检测异常不应阻断切片数据加载和渲染
         console.warn('碰撞检测异常（不影响切片）:', err);

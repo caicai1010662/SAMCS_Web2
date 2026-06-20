@@ -100,23 +100,37 @@ let _pendingRequest = null;
 /**
  * 执行探针-脑表面碰撞检测（体数据直查法）。
  *
- * 通过 GET /get_surface_contact API 在后端标注矩阵中沿进针方向
- * 推进采样，查找首个脑组织体素作为接触点。
- * 内置 LRU 缓存 + AbortController 去重，与项目其他数据获取层一致。
+ * 沿探针模型自身的轴线方向查找脑表面接触点：
+ *   1. 以 entryPoint 作为轴线的基准参考点（定义轴线的空间位置）
+ *   2. 将搜索起点从 tipPoint 后退 5 mm，确保搜索一定从脑外开始
+ *   3. 沿进针方向推进，查找首个脑组织体素 → 即轴线与脑表面的交点
  *
- * @param {THREE.Vector3} tipPoint - 探针尖端世界坐标 (targetPoint)
+ * 这样无论探针尖端在脑内还是脑外，找到的都是轴线第一次
+ * 接触脑表面的位置——这是轴线和脑表面的几何属性。
+ *
+ * 内置 LRU 缓存 + AbortController 去重。
+ * 缓存键基于轴线的空间参数（entryPoint + pitch/rot + bl），
+ * 与 Depth 无关 —— 同一条轴线上的接触点始终相同。
+ *
+ * @param {THREE.Vector3} tipPoint - 探针尖端世界坐标，仅用于计算搜索起点
+ * @param {THREE.Vector3} entryPoint - 轴线基准点世界坐标 (ap, -dv, ml)
  * @param {THREE.Vector3} direction - 进针方向单位向量
  * @param {number} bl - 当前 B-L 距离 (mm)
  * @param {number} pitch - 进针俯仰角 (度)
  * @param {number} rot - 进针旋转角 (度)
  */
-export function updateCollisionDetection(tipPoint, direction, bl, pitch, rot) {
-    // 世界坐标 → Bregma 毫米坐标
-    const ap = tipPoint.x;
-    const dv = -tipPoint.y;
-    const ml = tipPoint.z;
+export function updateCollisionDetection(tipPoint, entryPoint, direction, bl, pitch, rot) {
+    // 搜索起点 = 从尖端沿轴线后退 5 mm（确保在脑外）
+    const searchOrigin = tipPoint.clone().addScaledVector(direction, -5);
+    const searchAP = searchOrigin.x;
+    const searchDV = -searchOrigin.y;
+    const searchML = searchOrigin.z;
 
-    const cacheKey = _contactKey(ap, ml, dv, pitch, rot, bl);
+    // 缓存键基于轴线参数（与深度无关）
+    const axisAP = entryPoint.x;
+    const axisDV = -entryPoint.y;
+    const axisML = entryPoint.z;
+    const cacheKey = _contactKey(axisAP, axisML, axisDV, pitch, rot, bl);
 
     // ── LRU 缓存命中 ──
     const cached = getLruCache(contactCache, cacheKey);
@@ -125,10 +139,9 @@ export function updateCollisionDetection(tipPoint, direction, bl, pitch, rot) {
         return;
     }
 
-    // ── 发起网络请求（createCachedFetcher 自动处理 Abort + 去重）──
-    const url = `/get_surface_contact?ap=${ap}&ml=${ml}&dv=${dv}&pitch=${pitch}&rot=${rot}&bl=${bl}`;
+    // ── 发起网络请求 ──
+    const url = `/get_surface_contact?ap=${searchAP.toFixed(4)}&ml=${searchML.toFixed(4)}&dv=${searchDV.toFixed(4)}&pitch=${pitch}&rot=${rot}&bl=${bl}&depth=10`;
 
-    // 手动发起 fetch（绕过 createCachedFetcher 的 buildRequest 限制）
     _doFetch(url, cacheKey);
 }
 

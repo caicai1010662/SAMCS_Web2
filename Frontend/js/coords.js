@@ -175,6 +175,7 @@ export function getProbeSliceAxesForDirection(bl, centerAp, centerMl, xAp, xMl) 
     return {
         xAp,
         xMl,
+        width: Math.ceil(Math.abs(xAp) * (AP_SIZE_FULL - 1) + Math.abs(xMl) * (ML_SIZE_FULL - 1)) + 1,
         xStart: Math.min(...projections),
         xEnd: Math.max(...projections),
         dvStart: bounds.dvMin,
@@ -198,7 +199,7 @@ export function projectProbeSlicePoint(point, center, bl, pitch, rot) {
     const axes = getProbeSliceAxes(bl, pitch, rot, center.ap, center.ml);
     const projectedX = (point.ap - center.ap) * axes.xAp + (point.ml - center.ml) * axes.xMl;
     return {
-        x: axisPixel(projectedX, axes.xStart, axes.xEnd, AP_SIZE_FULL),
+        x: axisPixel(projectedX, axes.xStart, axes.xEnd, axes.width),
         y: axisPixel(point.dv, axes.dvStart, axes.dvEnd, DV_SIZE_FULL),
     };
 }
@@ -233,8 +234,9 @@ export function getSliceGeometry(ap, ml, dv, bl, currentPlane, pitch = 90, rot =
             return { W: ML_SIZE_FULL, H: AP_SIZE_FULL, crossX: mlPixel, crossY: apPixel };
         case 'probe': {
             const center = { ap, ml, dv };
+            const axes = getProbeSliceAxes(bl, pitch, rot, ap, ml);
             const targetPixel = projectProbeSlicePoint(center, center, bl, pitch, rot);
-            return { W: AP_SIZE_FULL, H: DV_SIZE_FULL, crossX: targetPixel.x, crossY: targetPixel.y };
+            return { W: axes.width, H: DV_SIZE_FULL, crossX: targetPixel.x, crossY: targetPixel.y };
         }
     }
 }

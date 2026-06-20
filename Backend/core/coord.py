@@ -265,6 +265,18 @@ def _probe_horizontal_axis(pitch_deg: float, rot_deg: float):
     return ap / length, ml / length
 
 
+def _probe_slice_width(x_ap: float, x_ml: float):
+    """
+    Return the pixel width for a probe-aligned slice.
+
+    The width follows the projected AP/ML span in voxel units. This keeps
+    degenerate probe planes identical to their canonical planes:
+    vertical pitch -> coronal width (ML_SIZE), rot=0 horizontal -> sagittal
+    width (AP_SIZE).
+    """
+    return int(math.ceil(abs(x_ap) * (AP_SIZE - 1) + abs(x_ml) * (ML_SIZE - 1))) + 1
+
+
 def probe_aligned_slice_grid(ap_mm: float, ml_mm: float, dv_mm: float,
                              pitch_deg: float, rot_deg: float, bl_mm: float):
     """
@@ -285,7 +297,8 @@ def probe_aligned_slice_grid(ap_mm: float, ml_mm: float, dv_mm: float,
         [bounds["ap_max"], bounds["ml_max"]],
     ], dtype=np.float32)
     projections = (corners[:, 0] - ap_mm) * x_ap + (corners[:, 1] - ml_mm) * x_ml
-    x_axis = _axis_values(float(np.min(projections)), float(np.max(projections)), AP_SIZE)
+    width = _probe_slice_width(x_ap, x_ml)
+    x_axis = _axis_values(float(np.min(projections)), float(np.max(projections)), width)
     dv_axis = _axis_values(bounds["dv_min"], bounds["dv_max"], DV_SIZE)
 
     plane_x, plane_dv = np.meshgrid(x_axis, dv_axis)
@@ -344,7 +357,8 @@ def get_probe_aligned_slice(volume, ap: float, ml: float, dv: float,
                             pitch: float, rot: float, bl: float):
     """
     One-stop sampler for the probe-aligned 2D slice.
-    Output shape is (DV_SIZE, AP_SIZE), matching frontend W=1320, H=800.
+    Output width follows the projected AP/ML axis, matching the frontend
+    probe geometry. For pitch=90 this is identical to a coronal slice.
     """
     ccf_ap, ccf_dv, ccf_ml = probe_aligned_slice_grid(ap, ml, dv, pitch, rot, bl)
     return sample_volume_nearest(volume, ccf_ap, ccf_dv, ccf_ml)
