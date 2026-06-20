@@ -11,7 +11,7 @@
 
 import * as THREE from 'three';
 import { scene } from './three-scene.js';
-import { brainMesh } from './brain-model.js';
+import { brainRaycastProxy, brainMesh } from './brain-model.js';
 import { getTransformMatrices } from './coords.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -56,15 +56,20 @@ const raycaster = new THREE.Raycaster();
 raycaster.far = 10; // 最大检测距离 10mm（远超探针可达范围）
 
 /**
- * 收集脑模型的所有 isMesh 子节点。
- * 每次查询时实时遍历，以便自动适配模型分辨率切换。
+ * 收集射线检测目标的 isMesh 子节点。
  *
- * @returns {THREE.Mesh[]} 当前脑模型的 mesh 子节点数组
+ * 优先使用 100μm 低精度代理模型（数千面，射线检测 <1ms），
+ * 代理未就绪时回退到主模型（兼容旧行为）。
+ * 每次查询时实时遍历，以便自动适配模型切换。
+ *
+ * @returns {THREE.Mesh[]} 射线检测目标的 mesh 子节点数组
  */
 function _collectBrainMeshes() {
     const targets = [];
-    if (!brainMesh) return targets;
-    brainMesh.traverse(child => {
+    // 优先用低精度代理，回退到主模型
+    const source = brainRaycastProxy || brainMesh;
+    if (!source) return targets;
+    source.traverse(child => {
         if (child.isMesh) targets.push(child);
     });
     return targets;
@@ -98,13 +103,8 @@ export function updateCollisionDetection(tipPoint, direction, bl) {
     // ── 设置射线 ──
     raycaster.set(tipPoint, direction.clone().normalize());
 
-    // ── 临时切换 DoubleSide → 射线可击中背面三角形 ──
-    targets.forEach(m => { m.material.side = THREE.DoubleSide; });
-
+    // 低精度代理模型已预置 DoubleSide 材质，直接检测即可
     const hits = raycaster.intersectObjects(targets, false);
-
-    // ── 恢复 FrontSide ──
-    targets.forEach(m => { m.material.side = THREE.FrontSide; });
 
     // ── 无交点：探针未接触脑表面 ──
     if (hits.length === 0) {

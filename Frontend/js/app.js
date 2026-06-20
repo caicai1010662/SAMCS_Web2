@@ -18,7 +18,7 @@
 
 import * as THREE from 'three';
 import { scene, camera, threeContainer, animate, resizeThreeView } from './three-scene.js';
-import { brainCenter, brainMesh, loadBrainModel, applyBrainScale } from './brain-model.js';
+import { brainCenter, brainMesh, loadBrainModel, loadRaycastProxy, applyBrainScale } from './brain-model.js';
 import { probeGroup, updateProbePose } from './probe-model.js';
 import {
     slice3dMesh, slice3dPlane, isSlice3dActive, setSlice3dPlane, refreshSlice3D,
@@ -512,4 +512,5 @@ document.getElementById('stereoToggle').addEventListener('click', () => {
 
 autoLoadDictionary();
 loadBrainModel('10um');   // 初始脑模型精度
+loadRaycastProxy(4.1);    // 加载 100μm 低精度代理模型，用于碰撞检测
 animate();

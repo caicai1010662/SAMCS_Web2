@@ -27,6 +27,7 @@ gltfLoader.setDRACOLoader(dracoLoader);
 // ══════════════════════════════════════════════════════════
 
 export let brainMesh = null;
+export let brainRaycastProxy = null;  // 低精度代理模型，专用于射线检测
 export const brainCenter = new THREE.Vector3(0, -3.5, 0);  // 加载后自动更新
 
 // ══════════════════════════════════════════════════════════
@@ -96,8 +97,83 @@ export function loadBrainModel(resolution, onLoaded) {
  *
  * @param {number} bl - 当前 B-L 距离 (mm)，从滑块读取
  */
+// ═══════════════════════════════════════════════════════════════════════════
+// 射线检测代理模型 — 100μm 低精度，加载一次全局复用
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * 加载 100μm 低精度脑模型作为射线检测代理。
+ *
+ * 10μm 主模型有百万级三角面，逐面射线检测代价极高（每帧 >100ms）。
+ * 100μm 代理模型仅数千面，射线检测 <1ms，视觉精度无差异。
+ * 代理始终不可见，只暴露 isMesh 子节点供 collision-detect.js 使用。
+ *
+ * @param {number} bl - 初始 B-L 距离，用于同步缩放
+ */
+export function loadRaycastProxy(bl) {
+    gltfLoader.load(
+        '/models/brain_100um.glb',
+        function (gltf) {
+            if (brainRaycastProxy) {
+                // 移除旧代理
+                brainRaycastProxy.traverse(child => {
+                    if (child.isMesh) {
+                        child.geometry.dispose();
+                        child.material.dispose();
+                    }
+                });
+                scene.remove(brainRaycastProxy);
+            }
+
+            // 代理材质：DoubleSide 确保探针进入脑内后射线仍能命中
+            const proxyMat = new THREE.MeshBasicMaterial({
+                side: THREE.DoubleSide,
+                visible: false,  // 不渲染，仅用于射线检测
+            });
+
+            gltf.scene.traverse(child => {
+                if (child.isMesh) {
+                    child.material = proxyMat;
+                }
+            });
+
+            brainRaycastProxy = gltf.scene;
+            brainRaycastProxy.position.set(0, 0, 0);
+            brainRaycastProxy.renderOrder = 0;
+
+            // 同步 B-L 缩放
+            const scaleFactor = bl / STD_BL_DIST;
+            brainRaycastProxy.scale.set(scaleFactor, scaleFactor, scaleFactor);
+
+            scene.add(brainRaycastProxy);
+            console.log('射线检测代理模型已就绪 (100μm)');
+        },
+        undefined,
+        function (err) {
+            console.warn('射线检测代理模型加载失败，回退到主模型:', err);
+            brainRaycastProxy = null;
+        }
+    );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// B-L 缩放
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * 按当前 B-L 距离均匀缩放脑模型（含射线检测代理）。
+ *
+ * 脑模型顶点已在 Python 端烘焙为标准 B-L=4.1mm 下的 Bregma 毫米坐标。
+ * 前端仅需对个体差异做围绕原点的均匀缩放，无需重新计算顶点位置。
+ *
+ * @param {number} bl - 当前 B-L 距离 (mm)，从滑块读取
+ */
 export function applyBrainScale(bl) {
     if (!brainMesh) return;
     const scaleFactor = bl / STD_BL_DIST;
     brainMesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
+    // 射线检测代理同步缩放
+    if (brainRaycastProxy) {
+        brainRaycastProxy.scale.set(scaleFactor, scaleFactor, scaleFactor);
+    }
 }
