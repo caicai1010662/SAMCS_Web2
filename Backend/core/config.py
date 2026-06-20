@@ -17,11 +17,20 @@ FRONTEND_DIR = BASE_DIR / "Frontend"             # 前端静态资源
 
 # ── Allen CCF v3 体数据文件 ──
 # 两文件均为 1320×800×1140 的 10 μm 分辨率矩阵
-ANNOTATION_PATH = DATA_DIR / "annotation_volume_10um_by_index.npy"
+
+# SSD 数据目录（NVMe 高速盘，读写性能优于 HDD）
+SSD_DATA_DIR = Path("C:/SAMCS_Data")
+
+# 【当前使用】SSD 路径 — 从 NVMe 固态盘读取，切片请求延迟更低
+ANNOTATION_PATH = SSD_DATA_DIR / "annotation_volume_10um_by_index.npy"
 # ↑ 脑区标签矩阵，dtype=int16，约 2.3 GB，值 1~N 对应 structure_tree 中的脑区 ID
 
-TEMPLATE_PATH = DATA_DIR / "template_volume_10um.npy"
+TEMPLATE_PATH = SSD_DATA_DIR / "template_volume_10um.npy"
 # ↑ Nissl 染色灰度模板，dtype=uint16，约 2.3 GB，用于生成解剖背景切片
+
+# 【已废弃】HDD 原始路径 — 保留以备回退
+# ANNOTATION_PATH = DATA_DIR / "annotation_volume_10um_by_index.npy"
+# TEMPLATE_PATH = DATA_DIR / "template_volume_10um.npy"
 
 # ── 服务绑定 ──
 HOST = "127.0.0.1"   # 仅本机可访问；如需局域网访问改为 "0.0.0.0"
