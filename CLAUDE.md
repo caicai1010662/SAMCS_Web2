@@ -245,7 +245,7 @@ CCF→Bregma (模型烘焙):
 | Bregma CCF | `coords.js` BREGMA_CCF | `(520,44,570.5)` | 10μm分辨率 |
 | 探针采样深度 | `core/probe_sampling.py` PROBE_MAX_DEPTH_MM | `2.0` mm | 沿探针方向（前端默认 Depth=2.0） |
 | 探针采样步长 | `core/probe_sampling.py` PROBE_STEP_MM | `0.01` mm | 每步一个采样点 |
-| 切片缓存上限 | `cache.js` SLICE_CACHE_LIMIT | `8` | LRU淘汰 |
+| 切片缓存上限 | `cache.js` SLICE_CACHE_LIMIT | `100` | LRU淘汰 |
 | 体素缓存上限 | `cache.js` VOXEL_CACHE_LIMIT | `600` | 覆盖拖拽轨迹 |
 | 探针条带缓存 | `cache.js` PROBE_AREAS_CACHE_LIMIT | `10` | LRU淘汰 |
 | 探针轴长 | `probe-model.js` shaftLength | `2.0` mm | 蓝色圆柱 |
