@@ -1,8 +1,24 @@
 // =============================================================================
-// probe-area-strip.js - Probe brain-area strip canvas renderer
+// probe-area-strip.js — 探针脑区条带 2D Canvas 渲染器
 //
-// DOM/canvas drawing for the right-side NTE-style probe area strip.
-// Data fetching and cache logic stay in probe-areas.js.
+// 本模块负责右侧 NTE 风格探针脑区条带的纯绘图工作：
+//   - 在 Canvas 上按深度轴绘制脑区彩色分段
+//   - 绘制深度刻度线和数字标签（0.0 ~ 2.0 mm）
+//   - 在分段内居中绘制脑区缩写标签
+//   - 响应窗口缩放时自动调整 Canvas backing store 尺寸
+//
+// 数据获取与缓存逻辑位于 probe-areas.js 中，
+// 本模块仅接收已计算好的 probeAreaSegments 数据进行纯渲染。
+//
+// 输入:
+//   brainDict        — 脑区字典 { id: { acronym, rgb } }
+//   probeAreaSegments — { segments: [{depth_start, depth_end, region_id}], insertion_depth }
+//
+// 画布:
+//   DOM #probeAreaStrip Canvas，尺寸由 CSS 控制，
+//   backing store 按 devicePixelRatio 自动适配高清屏
+//
+// 依赖: 无外部 JS 模块（纯 Canvas 2D + DOM 引用）
 // =============================================================================
 
 const probeAreaStripCanvas = document.getElementById('probeAreaStrip');

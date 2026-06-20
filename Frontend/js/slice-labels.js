@@ -1,9 +1,14 @@
 // =============================================================================
-// slice-labels.js - 2D brain-region label placement
+// slice-labels.js — 2D 切片脑区标签放置
 //
-// Builds compact atlas-style acronym labels from the annotation slice. Labels are
-// computed from connected components, filtered by size and text fit, then drawn
-// with collision avoidance.
+// 从标注切片数据中生成紧凑的脑图谱风格缩写标签。
+// 标签基于连通组件算法提取，按面积和文本适配性过滤，
+// 最终使用碰撞避免算法绘制到 Canvas，避免标签互相遮挡。
+//
+// 输入: annotationData (标注数据), W/H (画布尺寸), brainDict (脑区字典), ctx
+// 输出: labels 数组 [{text, x, y, width, height, regionId, area}, ...]
+//
+// 依赖: 无外部模块依赖（纯 Canvas 2D 计算）
 // =============================================================================
 
 export const LABEL_MIN_AREA_PX = 140;
@@ -227,13 +232,19 @@ function findComponent(annotationData, W, H, startIndex, visited, stack, compone
 }
 
 /**
- * Compute atlas-style region labels for the current annotation slice.
+ * 为当前标注切片计算脑图谱风格的脑区缩写标签。
  *
- * @param {Uint8Array|Uint16Array|Uint32Array} annotationData
- * @param {number} W
- * @param {number} H
- * @param {Object} brainDict
- * @param {CanvasRenderingContext2D} ctx
+ * 算法流程：
+ *   1. 八邻域洪水填充扫描，提取每个脑区 ID 的连通组件
+ *   2. 按面积和文本适配性过滤（四档字体大小自适应）
+ *   3. 按字号权重 > 面积排序，碰撞检测去重
+ *   4. 使用 WeakMap 缓存计算结果，避免重复扫描
+ *
+ * @param {Uint8Array|Uint16Array|Uint32Array} annotationData - 标注数据（脑区 ID）
+ * @param {number} W - 画布宽度 (px)
+ * @param {number} H - 画布高度 (px)
+ * @param {Object} brainDict - 脑区字典 { id: { acronym, name, rgb } }
+ * @param {CanvasRenderingContext2D} ctx - 用于文本宽度测量的 2D 上下文
  * @returns {Array<{text:string,x:number,y:number,width:number,height:number,regionId:number,area:number}>}
  */
 export function computeSliceLabels(annotationData, W, H, brainDict, ctx) {
@@ -287,6 +298,13 @@ export function computeSliceLabels(annotationData, W, H, brainDict, ctx) {
     return labels;
 }
 
+/**
+ * 将 computeSliceLabels 计算出的标签绘制到 Canvas。
+ * 使用红色文本居中绘制，字号由标签对象的 font 属性指定。
+ *
+ * @param {CanvasRenderingContext2D} ctx - 2D 渲染上下文
+ * @param {Array} labels - computeSliceLabels 的输出数组
+ */
 export function drawSliceLabels(ctx, labels) {
     if (!ctx || !labels || labels.length === 0) return;
 

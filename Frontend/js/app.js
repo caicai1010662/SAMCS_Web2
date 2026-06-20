@@ -10,6 +10,8 @@
 //   - 启动 — 加载字典 + 脑模型 + 动画循环
 //
 // 数据获取逻辑已抽出到 data-fetch.js，
+// 探针状态读取与派生计算在 probe-state.js 中，
+// UI 文本更新在 ui-state.js 中，
 // 3D 渲染逻辑分散在 three-scene / brain-model / probe-model / slice-3d 中，
 // 2D 渲染逻辑在 slice-2d / slice-boundary 中，
 // 探针条带在 probe-areas / probe-area-strip 中。
@@ -38,9 +40,11 @@ import {
     currentSliceKey, resetSliceCoord,
 } from './data-fetch.js';
 import {
-    getTransformMatrices, getProbeSliceOverlay, AP_SIZE_FULL, DV_SIZE_FULL, ML_SIZE_FULL,
+    getProbeSliceOverlay, AP_SIZE_FULL, DV_SIZE_FULL, ML_SIZE_FULL,
 } from './coords.js';
 import { contactPoint, updateCollisionDetection, hideContactMarker, setContactPointChangeCallback } from './collision-detect.js';
+import { readProbeSliders, computeProbeState } from './probe-state.js';
+import { updateSliderValueDisplay, updateTargetPointDisplay, updateContactPointText, showProbeOutOfBounds } from './ui-state.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 全局状态
@@ -68,14 +72,11 @@ let currentPlane = 'coronal';
 const canvas2d = document.getElementById('sliceCanvas');
 const ctx2d = canvas2d.getContext('2d', { alpha: true, willReadFrequently: true });
 const sliceStatusEl = document.getElementById('sliceStatus');
-const regionAcronym3dEl = document.getElementById('regionAcronym3d');
-const regionFullName3dEl = document.getElementById('regionFullName3d');
 const workspaceEl = document.getElementById('workspace');
 const threePane = document.getElementById('threePane');
 const slicePane = document.getElementById('slicePane');
 const btnBrain = document.getElementById('btnBrain');
 const btnSlice3D = document.getElementById('btnSlice3D');
-const contactPointInfo3dEl = document.getElementById('contactPointInfo3d');
 const SLICE_3D_STATES = [
     { plane: null, label: '关闭切片' },
     { plane: 'coronal', label: '冠状切片' },
@@ -140,15 +141,12 @@ async function autoLoadDictionary() {
  * 有接触时仅显示 Bregma 毫米坐标；无接触时显示 "--"。
  */
 function updateContactPointDisplay() {
-    if (contactPoint.hasContact) {
-        const bregmaText = `AP ${contactPoint.bregma.ap.toFixed(3)}  ML ${contactPoint.bregma.ml.toFixed(3)}  DV ${contactPoint.bregma.dv.toFixed(3)}`;
-        if (contactPointInfo3dEl) {
-            contactPointInfo3dEl.textContent = `ContactPoint: ${bregmaText}`;
-        }
-    } else if (contactPointInfo3dEl) {
-        contactPointInfo3dEl.textContent = 'ContactPoint: --';
-    }
-
+    updateContactPointText(
+        contactPoint.hasContact,
+        contactPoint.bregma.ap,
+        contactPoint.bregma.dv,
+        contactPoint.bregma.ml,
+    );
     if (currentPlane === 'probe' && slicePane.classList.contains('active')) {
         triggerDraw2D();
     }
@@ -157,6 +155,51 @@ function updateContactPointDisplay() {
 // ═══════════════════════════════════════════════════════════════════════════
 // 运动学主循环 — 用户交互 → 数据 → 渲染的中央调度器
 // ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * 将 computeProbeState 的返回值记录到模块级 last* 变量，
+ * 供视图切换和 resize 时重绘使用。
+ *
+ * @param {Object} state - computeProbeState() 的返回值
+ */
+function _recordProbeState(state) {
+    const { bl, ap, ml, dv, pitch, rot, direction, tpAP, tpDV, tpML, vAP, vDV, vML } = state;
+    lastVoxelML = vML; lastVoxelDV = vDV; lastVoxelAP = vAP;
+    lastBregmaAP = tpAP; lastBregmaML = tpML; lastBregmaDV = tpDV; lastBL = bl;
+    lastEntryAP = ap; lastEntryML = ml; lastEntryDV = dv;
+    lastPitch = pitch; lastRot = rot;
+    lastProbeDirection.copy(direction);
+}
+
+/**
+ * 检查 TargetPoint 的 CCF 体素坐标是否在有效脑体积范围内。
+ *
+ * @param {number} vAP - CCF AP 体素索引
+ * @param {number} vDV - CCF DV 体素索引
+ * @param {number} vML - CCF ML 体素索引
+ * @returns {boolean} 任一轴越界返回 true
+ */
+function _isProbeOutOfBounds(vAP, vDV, vML) {
+    return vAP < 0 || vAP > AP_SIZE_FULL - 1 ||
+           vDV < 0 || vDV > DV_SIZE_FULL - 1 ||
+           vML < 0 || vML > ML_SIZE_FULL - 1;
+}
+
+/**
+ * 探针越界时的统一处理：取消请求、清理 3D/2D 显示、显示越界提示。
+ * 仅在 updateKinematics 越界分支中调用。
+ */
+function _onProbeOutOfBounds() {
+    abortActiveRequests();
+    abortProbeAreasRequest();
+    clearProbeAreas();
+    update3DProbeShaftColors();
+    drawProbeAreaStrip(brainDict);
+    showProbeOutOfBounds();
+    if (slice3dMesh) slice3dMesh.visible = false;
+    ctx2d.clearRect(0, 0, canvas2d.width, canvas2d.height);
+    hideContactMarker();
+}
 
 /**
  * 读取所有滑块值，依次执行：
@@ -172,73 +215,31 @@ function updateContactPointDisplay() {
  */
 async function updateKinematics() {
     // ── Step 1: 读取 UI 控件 ──
-    const bl = parseFloat(document.getElementById('sliderBL').value);
-    const ap = parseFloat(document.getElementById('sliderAP').value);
-    const ml = parseFloat(document.getElementById('sliderML').value);
-    const dv = parseFloat(document.getElementById('sliderDV').value);
-    const pitch = parseFloat(document.getElementById('sliderPitch').value);
-    const rot = parseFloat(document.getElementById('sliderRot').value);
-    const depth = parseFloat(document.getElementById('sliderDepth').value);
+    const sliders = readProbeSliders();
+    const { bl, ap, ml, dv, pitch, rot, depth } = sliders;
 
     // ── Step 2: 脑模型 B-L 缩放 ──
     applyBrainScale(bl);
 
-    // ── Step 3: 进针方向 ──
-    const direction = new THREE.Vector3(0, -1, 0);
-    const actualPitch = 90 - pitch;
-    direction.applyAxisAngle(
-        new THREE.Vector3(0, 0, 1), THREE.MathUtils.degToRad(actualPitch),
-    );
-    direction.applyAxisAngle(
-        new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(-rot),
-    );
-
-    // ── Step 4: TargetPoint = EntryPoint + direction × Depth ──
-    const entryPoint = new THREE.Vector3(ap, -dv, ml);
-    const targetPoint = entryPoint.clone().addScaledVector(direction, depth);
+    // ── Step 3-6: 计算探针派生状态（方向 + TargetPoint + CCF 体素）──
+    //   computeProbeState 内部调用 computeProbeDirection →
+    //   computeTargetPoint → computeTargetVoxel，数学公式与
+    //   原 updateKinematics 内联代码逐字一致
+    const state = computeProbeState(sliders);
+    const { direction, entryPoint, targetPoint, tpAP, tpDV, tpML, vAP, vDV, vML } = state;
 
     // TargetPoint Bregma 坐标（用于显示 + 后端采样）
-    const tpAP = targetPoint.x;
-    const tpDV = -targetPoint.y;   // THREE Y = -DV
-    const tpML = targetPoint.z;
-    document.getElementById('tpAP').textContent = tpAP.toFixed(3);
-    document.getElementById('tpML').textContent = tpML.toFixed(3);
-    document.getElementById('tpDV').textContent = tpDV.toFixed(3);
+    updateTargetPointDisplay(tpAP, tpDV, tpML);
 
     // ── Step 5: 更新探针 3D 模型（尖端在 TargetPoint）──
     updateProbePose(targetPoint, direction);
 
-    // ── Step 6: Bregma → CCF 反算（从 TargetPoint 出发）──
-    const { bregmaToCcf } = getTransformMatrices(bl);
-    const tipBregma = new THREE.Vector3(tpAP, tpDV, tpML);
-    const tipVoxel = tipBregma.clone().applyMatrix4(bregmaToCcf);
-    const vAP = Math.round(tipVoxel.x);
-    const vDV = Math.round(tipVoxel.y);
-    const vML = Math.round(tipVoxel.z);
-
     // 记录最近坐标（供视图切换 / resize 时重绘，使用 TargetPoint）
-    lastVoxelML = vML; lastVoxelDV = vDV; lastVoxelAP = vAP;
-    lastBregmaAP = tpAP; lastBregmaML = tpML; lastBregmaDV = tpDV; lastBL = bl;
-    lastEntryAP = ap; lastEntryML = ml; lastEntryDV = dv;
-    lastPitch = pitch; lastRot = rot;
-    lastProbeDirection.copy(direction);
+    _recordProbeState(state);
 
     // ── 越界检查 ──
-    if (vAP < 0 || vAP > AP_SIZE_FULL - 1 ||
-        vDV < 0 || vDV > DV_SIZE_FULL - 1 ||
-        vML < 0 || vML > ML_SIZE_FULL - 1) {
-        abortActiveRequests();
-        abortProbeAreasRequest();
-        clearProbeAreas();
-        update3DProbeShaftColors();
-        drawProbeAreaStrip(brainDict);
-        // 探针越界提示 — 直接用简称位显示，全称位留空
-        regionAcronym3dEl.innerText = '探针位于脑外';
-        regionAcronym3dEl.style.color = '#f44336';
-        regionFullName3dEl.innerText = '拖动滑块移回脑内';
-        if (slice3dMesh) slice3dMesh.visible = false;
-        ctx2d.clearRect(0, 0, canvas2d.width, canvas2d.height);
-        hideContactMarker();
+    if (_isProbeOutOfBounds(vAP, vDV, vML)) {
+        _onProbeOutOfBounds();
         return;
     }
 
@@ -424,11 +425,7 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
 ['sliderBL', 'sliderAP', 'sliderML', 'sliderDV', 'sliderPitch', 'sliderRot', 'sliderDepth'].forEach(id => {
     document.getElementById(id).addEventListener('input', (e) => {
         // 同步更新数值显示
-        const valId = id.replace('slider', 'val');
-        const valEl = document.getElementById(valId);
-        if (valEl) {
-            valEl.innerText = parseFloat(e.target.value).toFixed(3);
-        }
+        updateSliderValueDisplay(id, e.target.value);
         updateKinematics();
     });
 });

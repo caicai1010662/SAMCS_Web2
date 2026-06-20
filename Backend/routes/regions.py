@@ -8,7 +8,7 @@
 #                          沿虚拟电极方向采样，返回压缩后的脑区分段列表
 #
 # 关键采样参数（定义在 core/probe_sampling.py）：
-#   PROBE_MAX_DEPTH_MM = 1.0  探针方向最大采样深度
+#   PROBE_MAX_DEPTH_MM = 2.0  探针方向最大采样深度
 #   PROBE_STEP_MM      = 0.01 采样步长
 #
 # 架构说明：
@@ -71,7 +71,7 @@ def register_region_routes(app, annotation_volume):
         """
         探针轨迹脑区采样。
 
-        沿虚拟电极植入方向生成 101 个等距采样点，在标注矩阵中
+        沿虚拟电极植入方向生成 201 个等距采样点，在标注矩阵中
         查询每个点的脑区 ID，然后将连续相同脑区合并为分段。
 
         查询参数:
@@ -92,7 +92,8 @@ def register_region_routes(app, annotation_volume):
                     },
                     ...
                 ],
-                "insertion_depth": 0.05           # 针尖到脑表面的深度 (mm)
+                "insertion_depth": 0.05,          # 针尖到脑表面的深度 (mm)
+                "max_depth": 2.0                  # 本次采样的总深度 (mm)
             }
         """
         return sample_probe_areas(annotation_volume, ap, ml, dv, pitch, rot, bl, depth)

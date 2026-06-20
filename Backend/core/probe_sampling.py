@@ -5,8 +5,8 @@
 将连续相同脑区的采样点合并为分段 (segment)。
 
 采样参数：
-    PROBE_MAX_DEPTH_MM = 1.0   沿红虚线方向的采样总深度 (mm)
-    PROBE_STEP_MM      = 0.01  相邻采样点的间距 (mm)，即 101 个点覆盖 1.0 mm
+    PROBE_MAX_DEPTH_MM = 2.0   沿红虚线方向的采样总深度 (mm)
+    PROBE_STEP_MM      = 0.01  相邻采样点的间距 (mm)，即 201 个点覆盖 2.0 mm
 """
 
 import math
@@ -19,7 +19,35 @@ from core.coord import AP_SIZE, DV_SIZE, ML_SIZE, bregma_to_ccf, ccf_to_bregma
 PROBE_MAX_DEPTH_MM = 2.0  # mm
 
 # 采样步长：相邻采样点的间距，决定脑区分段的空间分辨率
-PROBE_STEP_MM = 0.01      # mm（每段最深 101 个采样点）
+PROBE_STEP_MM = 0.01      # mm（每段最深 201 个采样点）
+
+
+def _compute_probe_direction(pitch: float, rot: float):
+    """
+    根据进针角度计算探针方向向量在 Bregma 空间中的三个分量。
+
+    与前端 Three.js 的约定一致：
+        - 初始方向 (0, -1, 0)，对应 pitch=90° 时的垂直向下植入
+        - 先围绕 Z 轴旋转 (90 - pitch)，再绕 Y 轴旋转 -rot
+        - 转换回 Bregma 轴系：pitch=90 → 垂直向下沿 DV，
+          pitch=0, rot=0 → 水平沿 AP，rot 将水平分量从 AP 转向 ML
+
+    参数:
+        pitch: 进针俯仰角 (度)，90°=垂直向下，0°=水平
+        rot:   进针旋转角 (度)，0°=水平分量指向 AP
+
+    返回:
+        (dx_ap, dy_dv, dz_ml): 方向向量的 AP/DV/ML 分量
+    """
+    pitch_rad = math.radians(pitch)
+    rot_rad = math.radians(rot)
+
+    horizontal = math.cos(pitch_rad)
+    dx_ap = horizontal * math.cos(rot_rad)
+    dy_dv = math.sin(pitch_rad)
+    dz_ml = horizontal * math.sin(rot_rad)
+
+    return dx_ap, dy_dv, dz_ml
 
 
 def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
@@ -61,21 +89,8 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
                 }
             insertion_depth: float  — 从针尖到首次进入脑组织的深度 (mm)
     """
-    # ── 方向向量计算 ──
-    # pitch/rot use the same convention as the frontend probe model.
-    # Match the frontend red guide line:
-    # Three.js starts from (AP, -DV, ML) = (0, -1, 0), rotates around Z by
-    # 90 - pitch, then around Y by -rot. Converted back to Bregma axes:
-    #   pitch=90 -> vertical down along DV
-    #   pitch=0, rot=0 -> horizontal along AP
-    #   rot rotates the horizontal component from AP toward ML
-    pitch_rad = math.radians(pitch)
-    rot_rad = math.radians(rot)
-
-    horizontal = math.cos(pitch_rad)
-    dx_ap = horizontal * math.cos(rot_rad)
-    dy_dv = math.sin(pitch_rad)
-    dz_ml = horizontal * math.sin(rot_rad)
+    # ── 方向向量计算（与前端 applyAxisAngle 约定一致）──
+    dx_ap, dy_dv, dz_ml = _compute_probe_direction(pitch, rot)
 
     # ── 沿红虚线（进针方向）生成采样点 ──
     depths = np.arange(0, depth + PROBE_STEP_MM, PROBE_STEP_MM)
@@ -94,7 +109,7 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
         (ccf_ml >= 0) & (ccf_ml < ML_SIZE)
     )
     if not valid.any():
-        return {"segments": [], "insertion_depth": 0}
+        return {"segments": [], "insertion_depth": 0, "max_depth": depth}
 
     ccf_ap = ccf_ap[valid]
     ccf_dv = ccf_dv[valid]
@@ -107,7 +122,7 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
     # ── 过滤脑外组织（ID ≤ 1 为非脑组织 / 背景）──
     in_brain = region_ids > 1
     if not in_brain.any():
-        return {"segments": [], "insertion_depth": 0}
+        return {"segments": [], "insertion_depth": 0, "max_depth": depth}
 
     brain_depths = depths_valid[in_brain]
     brain_regions = region_ids[in_brain]
@@ -182,14 +197,8 @@ def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
             ccf: {ap, dv, ml} | None     — 接触点 CCF 体素坐标
             distance_from_tip: float     — 从针尖到接触点的距离 (mm)
     """
-    # ── 方向向量计算（与前端 applyAxisAngle(Y, -rot) 对齐）──
-    pitch_rad = math.radians(pitch)
-    rot_rad = math.radians(rot)
-
-    horizontal = math.cos(pitch_rad)
-    dx_ap = horizontal * math.cos(rot_rad)
-    dy_dv = math.sin(pitch_rad)
-    dz_ml = horizontal * math.sin(rot_rad)
+    # ── 方向向量计算（与前端 applyAxisAngle 约定一致）──
+    dx_ap, dy_dv, dz_ml = _compute_probe_direction(pitch, rot)
 
     # ── 沿进针方向生成采样点（0.01 mm 步长）──
     step = 0.01  # mm
@@ -224,9 +233,8 @@ def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
 
     # ── 查找第一个脑组织体素 ──
     region_ids = annotation_volume[ccf_ap, ccf_dv, ccf_ml].astype(int)
-    # Keep this threshold identical to make_3d_model.py. The rendered brain
-    # surface is extracted from annotation > 1, so label 1 must not count as
-    # surface contact or the marker floats outside the visible mesh.
+    # 阈值与 make_3d_model.py 保持一致：渲染的脑表面从 annotation > 1 提取，
+    # 因此标签 1 不能算作表面接触，否则标记点会悬浮在可见网格之外。
     in_brain = region_ids > 1
 
     if not in_brain.any():

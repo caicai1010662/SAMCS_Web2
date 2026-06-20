@@ -79,6 +79,9 @@ const contactCache = new Map();
 const CONTACT_CACHE_LIMIT = 50;
 const CONTACT_REQUEST_DELAY_MS = 120;
 
+/** ContactPoint 搜索最大深度 (mm) — 覆盖整个脑体积，确保不会遗漏脑表面接触点 */
+const CONTACT_SEARCH_DEPTH_MM = 20;
+
 /**
  * 生成接触点查询的缓存键。
  * 精确到 0.01 mm，覆盖相邻滑块位置的查询。
@@ -191,7 +194,7 @@ export function updateCollisionDetection(tipPoint, entryPoint, direction, bl, pi
     }
 
     // ── 发起网络请求 ──
-    const url = `/get_surface_contact?ap=${searchAP.toFixed(4)}&ml=${searchML.toFixed(4)}&dv=${searchDV.toFixed(4)}&pitch=${pitch}&rot=${rot}&bl=${bl}&depth=20`;
+    const url = `/get_surface_contact?ap=${searchAP.toFixed(4)}&ml=${searchML.toFixed(4)}&dv=${searchDV.toFixed(4)}&pitch=${pitch}&rot=${rot}&bl=${bl}&depth=${CONTACT_SEARCH_DEPTH_MM}`;
 
     _scheduleFetch(url, cacheKey);
 }
