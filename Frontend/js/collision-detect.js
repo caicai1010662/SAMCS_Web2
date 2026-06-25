@@ -33,15 +33,15 @@ export const contactPoint = {
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 可视化标记 — 绿色发光小球
+// 可视化标记 — 发光小球
 // ═══════════════════════════════════════════════════════════════════════════
 
 const markerGeom = new THREE.SphereGeometry(0.08, 12, 12);
 const markerMat = new THREE.MeshStandardMaterial({
-    color: 0xFF0000,
+    color: 0x0052FF,
     roughness: 0.2,
     metalness: 0.1,
-    emissive: 0xFF0000,
+    emissive: 0x0052FF,
     emissiveIntensity: 0.8,
     depthTest: false,
     depthWrite: false,
@@ -58,7 +58,7 @@ const contactLineGeom = new THREE.BufferGeometry().setFromPoints([
     new THREE.Vector3(),
 ]);
 const contactLineMat = new THREE.LineDashedMaterial({
-    color: 0xFF0000,
+    color: 0x0052FF,
     dashSize: 0.08,
     gapSize: 0.05,
     linewidth: 1,

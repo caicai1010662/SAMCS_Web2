@@ -196,8 +196,8 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
     if (renderOptions.probeOverlay) {
         const { entry, target } = renderOptions.probeOverlay;
         ctx2d.save();
-        ctx2d.strokeStyle = 'rgba(230, 0, 0, 0.95)';
-        ctx2d.fillStyle = 'rgba(230, 0, 0, 0.95)';
+        ctx2d.strokeStyle = 'rgba(0, 68, 255, 0.95)';
+        ctx2d.fillStyle = 'rgba(51, 255, 0, 0.95)';
         ctx2d.lineWidth = 4;
         ctx2d.lineCap = 'round';
         ctx2d.beginPath();
@@ -213,7 +213,7 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
     if (renderOptions.contactTargetOverlay) {
         const { entry: contact, target } = renderOptions.contactTargetOverlay;
         ctx2d.save();
-        ctx2d.strokeStyle = 'rgba(255, 45, 45, 0.95)';
+        ctx2d.strokeStyle = 'rgba(45, 97, 255, 0.95)';
         ctx2d.lineWidth = 3;
         ctx2d.lineCap = 'round';
         ctx2d.setLineDash([8, 5]);
@@ -224,7 +224,7 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
         ctx2d.restore();
     }
 
-    ctx2d.strokeStyle = 'rgb(255, 255, 255)';
+    ctx2d.strokeStyle = 'rgb(0, 89, 254)';
     ctx2d.lineWidth = 3.5;
     ctx2d.beginPath();
     ctx2d.moveTo(crossX, 0);
