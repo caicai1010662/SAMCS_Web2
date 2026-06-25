@@ -378,8 +378,8 @@ export function setRegionTree(tree) {
 // ══════ 旧代码 — 删除 ══════
 // if (currentAnnotationData) {
 //     const boundaryMask = buildBoundaryMask8(currentAnnotationData, W, H);
-//     drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [255, 255, 255], 0.35);
-//     drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [32, 32, 32], 0.25);
+//     drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 0.35);
+//     drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 0.25);
 // }
 
 // ══════ 新代码 ══════
@@ -401,8 +401,8 @@ if (currentAnnotationData) {
     } else {
         // ── 回退：均匀边界模式 ──
         const boundaryMask = buildBoundaryMask8(currentAnnotationData, W, H);
-        drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [255, 255, 255], 0.35);
-        drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [32, 32, 32], 0.25);
+        drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 0.35);
+        drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 0.25);
     }
 }
 ```
