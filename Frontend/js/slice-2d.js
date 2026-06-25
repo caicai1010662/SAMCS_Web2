@@ -228,16 +228,20 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
         ctx2d.restore();
     }
 
+    // 探针尖端十字线 — 蓝色虚线
     ctx2d.strokeStyle = 'rgb(0, 89, 254)';
     ctx2d.lineWidth = 3.5;
+    ctx2d.setLineDash([8, 5]);
     ctx2d.beginPath();
     ctx2d.moveTo(crossX, 0);
     ctx2d.lineTo(crossX, H);
     ctx2d.moveTo(0, crossY);
     ctx2d.lineTo(W, crossY);
     ctx2d.stroke();
+    ctx2d.setLineDash([]);
 
-    ctx2d.fillStyle = 'red';
+    // 探针尖端圆点 — 蓝色实心
+    ctx2d.fillStyle = 'rgb(0, 89, 254)';
     ctx2d.beginPath();
     ctx2d.arc(crossX, crossY, 5, 0, Math.PI * 2);
     ctx2d.fill();
