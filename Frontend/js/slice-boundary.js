@@ -55,7 +55,7 @@ export function buildBoundaryMask8(annotationData, W, H) {
                 if (dx === 0 && dy === 0) continue;
                 const nx = x + dx;
                 if (nx < 0 || nx >= W) continue;
-                if (annotationData[ny * W + nx] !== ri) {
+                if (ri > annotationData[ny * W + nx]) {
                     isBoundary = true;
                     break;
                 }
