@@ -374,6 +374,7 @@ function switchTo3D() {
     workspaceEl.classList.add('view-3d');
     workspaceEl.classList.remove('view-2d');
     btnBrain.disabled = false;
+    btnBrain.classList.add('active');
     btnSlice3D.disabled = false;
 
     // 恢复 3D 切片方向 + 按钮状态
@@ -414,6 +415,7 @@ function switchToSlice(plane) {
     workspaceEl.classList.remove('view-3d');
     workspaceEl.classList.add('view-2d');
     btnBrain.disabled = true;
+    btnBrain.classList.remove('active');
     btnSlice3D.disabled = true;
     btnSlice3D.classList.remove('active');
 
