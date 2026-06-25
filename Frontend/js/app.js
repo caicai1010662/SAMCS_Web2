@@ -416,9 +416,8 @@ function switchToSlice(plane) {
     btnBrain.disabled = true;
     btnSlice3D.disabled = true;
 
-    // 隐藏 3D 切片平面（保留 3D 切片按钮选中态供切回时恢复）
+    // 隐藏 3D 切片平面
     if (slice3dMesh) slice3dMesh.visible = false;
-    btnSlice3D.classList.add('active');
 
     resetSliceCoord();
     updateKinematics();
