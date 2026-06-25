@@ -230,7 +230,7 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
 
     // 探针尖端十字线 — 蓝色虚线
     ctx2d.strokeStyle = 'rgb(0, 89, 254)';
-    ctx2d.lineWidth = 3.5;
+    ctx2d.lineWidth = 2.0;
     ctx2d.setLineDash([8, 5]);
     ctx2d.beginPath();
     ctx2d.moveTo(crossX, 0);
