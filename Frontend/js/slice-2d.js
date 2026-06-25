@@ -20,18 +20,14 @@ import { computeSliceLabels, drawSliceLabels } from './slice-labels.js';
 
 export let currentSliceData = null;
 export let currentAnnotationData = null;
-export let showTemplate = true;
-export let showOverlay = false;
+export let layerMode = 'template';
 
 export let currentBaseImageData = null;
 export let currentBaseImageKey = '';
 
-export function setShowTemplate(value) {
-    showTemplate = value;
-}
-
-export function setShowOverlay(value) {
-    showOverlay = value;
+export function setLayerMode(mode) {
+    layerMode = mode === 'annotation' ? 'annotation' : 'template';
+    invalidateBaseLayer();
 }
 
 // ══════════════════════════════════════════════════════════
@@ -106,8 +102,7 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
 
     const baseImageKey = [
         currentSliceKey, W, H,
-        showTemplate ? 1 : 0,
-        showOverlay ? 1 : 0,
+        layerMode,
         0.9.toFixed(3)
     ].join('|');
 
@@ -122,7 +117,7 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
 
         // ---- Pass 1: 灰度底图 + 彩色脑区填充 ----
         for (let i = 0; i < currentSliceData.length; i++) {
-            // ── 透明度判断（独立于 showTemplate / showOverlay）──
+            // ── 透明度判断（独立于灰度/脑区着色模式）──
             const isBrain = alphaMask ? alphaMask[i] === 1 : true;
             if (!isBrain) {
                 const idx = i * 4;
@@ -135,26 +130,18 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
 
             let r = 0, g = 0, b = 0;
 
-            if (showTemplate) {
+            if (layerMode === 'template') {
                 let gray = currentSliceData[i] * 0.7;  // 🔧可调: Nissl 亮度系数
                 if (gray > 255) gray = 255;
                 r = gray; g = gray; b = gray;
-            }
-
-            if (showOverlay && currentAnnotationData) {
+            } else if (layerMode === 'annotation' && currentAnnotationData) {
                 const regionIndex = currentAnnotationData[i];
                 if (regionIndex > 1) {
                     const info = brainDict[regionIndex];
                     if (info && info.rgb) {
-                        if (showTemplate) {
-                            r = r * (1 - 0.9) + info.rgb[0] * 0.9;  // 🔧可调: 覆盖层透明度
-                            g = g * (1 - 0.9) + info.rgb[1] * 0.9;
-                            b = b * (1 - 0.9) + info.rgb[2] * 0.9;
-                        } else {
-                            r = info.rgb[0] * 0.9;
-                            g = info.rgb[1] * 0.9;
-                            b = info.rgb[2] * 0.9;
-                        }
+                        r = info.rgb[0] * 0.9;  // 🔧可调: 脑区着色亮度系数
+                        g = info.rgb[1] * 0.9;
+                        b = info.rgb[2] * 0.9;
                     }
                 }
             }

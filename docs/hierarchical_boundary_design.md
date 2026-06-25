@@ -415,8 +415,7 @@ if (currentAnnotationData) {
 ```javascript
 const baseImageKey = [
     currentSliceKey, W, H,
-    showTemplate ? 1 : 0,
-    showOverlay ? 1 : 0,
+    layerMode,
     0.9.toFixed(3),
     _regionTree ? 'hier' : 'flat'  // NEW: 层级模式标记
 ].join('|');

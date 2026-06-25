@@ -26,8 +26,8 @@ import {
     slice3dMesh, slice3dPlane, isSlice3dActive, setSlice3dPlane, refreshSlice3D,
 } from './slice-3d.js';
 import {
-    currentSliceData, currentAnnotationData, showTemplate, showOverlay,
-    currentBaseImageData, invalidateBaseLayer, setShowTemplate, setShowOverlay,
+    currentSliceData,
+    currentBaseImageData, invalidateBaseLayer, setLayerMode,
     draw2DFromCurrentCoords, drawSliceForPlane,
 } from './slice-2d.js';
 import {
@@ -430,12 +430,11 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
     });
 });
 
-// ── 图层切换（右下角单按钮三态循环：灰度模板 → 脑区着色 → 关闭）──
+// ── 图层切换（右下角单按钮二态循环：灰度模板 ↔ 脑区着色）──
 const btnLayer = document.getElementById('btnLayer');
 const LAYER_STATES = [
-    { label: '灰度模板', template: true,  overlay: false },
-    { label: '脑区着色', template: false, overlay: true  },
-    { label: '隐藏图层', template: false, overlay: false },
+    { label: '灰度模板', mode: 'template' },
+    { label: '脑区着色', mode: 'annotation' },
 ];
 let layerStateIdx = 0;  // 初始: 灰度模板
 
@@ -445,8 +444,7 @@ btnLayer.addEventListener('click', function () {
     this.textContent = st.label;
     // 始终蓝底强调
     this.classList.add('active');
-    setShowTemplate(st.template);
-    setShowOverlay(st.overlay);
+    setLayerMode(st.mode);
     triggerDraw2D();
 });
 
