@@ -27,9 +27,10 @@ import {
 } from './slice-3d.js';
 import {
     currentSliceData,
-    currentBaseImageData, invalidateBaseLayer, setLayerMode,
+    currentBaseImageData, invalidateBaseLayer, setLayerMode, setRegionTree,
     draw2DFromCurrentCoords, drawSliceForPlane,
 } from './slice-2d.js';
+import { buildRegionTree } from './region-tree.js';
 import {
     probeAreaSegments, fetchProbeAreas,
     update3DProbeShaftColors, drawProbeAreaStrip,
@@ -122,6 +123,9 @@ async function autoLoadDictionary() {
                     brainDict[index] = row;
                 });
                 console.log('Brain dictionary loaded:', Object.keys(brainDict).length, 'records');
+                const regionTree = buildRegionTree(brainDict);
+                setRegionTree(regionTree);
+                console.log('Region tree built:', regionTree.parentMap.size, 'nodes');
                 invalidateBaseLayer();
                 updateKinematics();
             },

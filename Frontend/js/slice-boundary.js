@@ -69,6 +69,83 @@ export function buildBoundaryMask8(annotationData, W, H) {
 }
 
 /**
+ * 层级化边界检测：按 Allen CCF 本体树 LCA 深度将脑区边界分层。
+ *
+ * 返回的 mask 可重叠；绘制端应先画 medium/coarse，再画 surface，
+ * 让大脑表面轮廓获得最高视觉优先级，同时避免吞掉内部边界。
+ *
+ * @param {Uint8Array|Uint16Array|Uint32Array} annotationData - 标注数据（脑区行索引）
+ * @param {number} W - 图像宽度 (px)
+ * @param {number} H - 图像高度 (px)
+ * @param {{getLCA: (a:number, b:number) => number}} regionTree - buildRegionTree 返回值
+ * @returns {{surface: Uint8Array, coarse: Uint8Array, medium: Uint8Array}}
+ */
+export function buildHierarchicalBoundaryMasks(annotationData, W, H, regionTree) {
+    const COARSE_LCA_MAX = 2;
+    const MEDIUM_LCA_MAX = 5;
+
+    const total = annotationData.length;
+    const surface = new Uint8Array(total);
+    const coarse = new Uint8Array(total);
+    const medium = new Uint8Array(total);
+
+    for (let i = 0; i < total; i++) {
+        const ri = annotationData[i];
+        if (ri <= 1) continue;
+
+        const x = i % W;
+        const y = (i / W) | 0;
+
+        let hasUnknownBoundary = false;
+        let minLcaDepth = Infinity;
+
+        for (let dy = -1; dy <= 1; dy++) {
+            const ny = y + dy;
+            if (ny < 0 || ny >= H) {
+                surface[i] = 1;
+                continue;
+            }
+
+            for (let dx = -1; dx <= 1; dx++) {
+                if (dx === 0 && dy === 0) continue;
+                const nx = x + dx;
+                if (nx < 0 || nx >= W) {
+                    surface[i] = 1;
+                    continue;
+                }
+
+                const rj = annotationData[ny * W + nx];
+                if (rj === ri) continue;
+
+                if (rj <= 1) {
+                    surface[i] = 1;
+                    continue;
+                }
+
+                // 与旧算法一致：只标记一个方向，避免相邻两侧同时变粗。
+                if (ri <= rj) continue;
+
+                const lcaDepth = regionTree.getLCA(ri, rj);
+                if (lcaDepth >= 0) {
+                    if (lcaDepth < minLcaDepth) minLcaDepth = lcaDepth;
+                } else {
+                    hasUnknownBoundary = true;
+                }
+            }
+        }
+
+        if (minLcaDepth <= COARSE_LCA_MAX) {
+            coarse[i] = 1;
+        } else if (minLcaDepth <= MEDIUM_LCA_MAX || hasUnknownBoundary) {
+            // 未知脑区关系保守画成中等边界，避免层级数据缺口导致漏线。
+            medium[i] = 1;
+        }
+    }
+
+    return { surface, coarse, medium };
+}
+
+/**
  * 在边界像素周围绘制膨胀轮廓（圆形结构元素）。
  *
  * 对于每个边界像素，以其为中心、radius 为半径绘制圆形区域，

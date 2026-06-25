@@ -352,7 +352,6 @@ import {
     buildBoundaryMask8, drawDilatedBoundary, buildAlphaMask,
     buildHierarchicalBoundaryMasks
 } from './slice-boundary.js';
-import { getRegionTree } from './region-tree.js';  // 见下文
 ```
 
 ### 5.2 模块级 regionTree 存取
@@ -391,12 +390,12 @@ if (currentAnnotationData) {
             currentAnnotationData, W, H, _regionTree
         );
 
-        // 🔧可调: 大脑表面 — 最粗最亮
-        drawDilatedBoundary(imgData, surface, W, H, 2, [255, 255, 255], 0.5);
-        // 🔧可调: 跨大区边界 (coarse) — 中等白线
-        drawDilatedBoundary(imgData, coarse,  W, H, 1, [200, 200, 200], 0.35);
-        // 🔧可调: 跨亚区边界 (medium) — 淡灰细线
-        drawDilatedBoundary(imgData, medium,  W, H, 1, [120, 120, 120], 0.2);
+        // 🔧可调: 跨亚区边界 (medium) — 低透明度黑线
+        drawDilatedBoundary(imgData, medium,  W, H, 1, [0, 0, 0], 0.2);
+        // 🔧可调: 跨大区边界 (coarse) — 中透明度黑线
+        drawDilatedBoundary(imgData, coarse,  W, H, 1, [0, 0, 0], 0.35);
+        // 🔧可调: 大脑表面 — 最粗最高透明度黑线
+        drawDilatedBoundary(imgData, surface, W, H, 2, [0, 0, 0], 0.5);
         // fine 层级 (LCA depth ≥ 6)：不绘线
 
     } else {
@@ -503,9 +502,9 @@ complete: function (results) {
 
 | 层级 | radius | color | alpha | 视觉 |
 |------|--------|-------|-------|------|
-| `surface` | 2 | `[255,255,255]` | 0.5 | 大脑外轮廓 — 清晰白线 |
-| `coarse` | 1 | `[200,200,200]` | 0.35 | 跨大区 — 中灰线 |
-| `medium` | 1 | `[120,120,120]` | 0.2 | 跨亚区 — 淡灰线 |
+| `surface` | 2 | `[0,0,0]` | 0.5 | 大脑外轮廓 — 最明显黑线 |
+| `coarse` | 1 | `[0,0,0]` | 0.35 | 跨大区 — 中等黑线 |
+| `medium` | 1 | `[0,0,0]` | 0.2 | 跨亚区 — 较淡黑线 |
 | `fine` | — | — | — | 不绘制 |
 
 ### 7.3 论文可自行调节的 knob
@@ -594,6 +593,7 @@ complete: function (results) {
 - [ ] surface（邻背景）优先级最高
 - [ ] coarse / medium 按 LCA 阈值分级
 - [ ] fine（LCA depth ≥ 6）不写入 mask
+- [ ] 未知 LCA 关系回退为 medium，避免漏画边界
 - [ ] 保留原 `buildBoundaryMask8`、`drawDilatedBoundary`、`buildAlphaMask` 不动
 - [ ] 可选：新增 `buildSurfaceMask()` 轻量级函数（论文对比用）
 - [ ] `node --check Frontend/js/slice-boundary.js` 通过
@@ -601,7 +601,6 @@ complete: function (results) {
 ### Phase 3：修改 slice-2d.js
 
 - [ ] import 新增 `buildHierarchicalBoundaryMasks`
-- [ ] import 新增 `getRegionTree`（或使用模块变量方式）
 - [ ] 添加 `_regionTree` 模块变量 + `setRegionTree()` 导出函数
 - [ ] Pass 2 替换为 `if (_regionTree)` 双分支
 - [ ] `baseImageKey` 加入 `_regionTree ? 'hier' : 'flat'`
@@ -620,7 +619,7 @@ complete: function (results) {
 - [ ] `python Backend/main.py` 启动后端
 - [ ] 浏览器打开 `http://127.0.0.1:8000`
 - [ ] 切换 冠状/矢状/水平 三个切面，确认均有渲染
-- [ ] 打开脑区着色，确认：大脑外轮廓白线清晰、大区间中灰线、小区间淡灰或无线
+- [ ] 打开脑区着色，确认：所有脑区轮廓为黑色，并通过线宽/透明度区分层级
 - [ ] 关闭 `_regionTree`（设为 null），确认回退到均匀边界
 - [ ] 乱码扫描 `rg "鈥|灏|鑴|锛|涓" --glob "*.js"` 零命中
 - [ ] `git diff --check` 无 whitespace 问题
@@ -649,9 +648,9 @@ complete: function (results) {
 |----------|-----------|-----------|
 | 全图 | 均匀边界 | 层级化边界 |
 | 皮层区放大 | 所有线一样粗 | 同父分区无线，跨区细线 |
-| 脑表面 | 灰线 | 白线 |
-| 皮层 vs 丘脑 | 细灰线 | 中白线 |
-| 皮层 vs 小脑 | 细灰线 | 粗白线 |
+| 脑表面 | 灰线 | 粗黑线 |
+| 皮层 vs 丘脑 | 细灰线 | 中等黑线 |
+| 皮层 vs 小脑 | 细灰线 | 更明显黑线 |
 
 ### 10.3 论文中的参数解释
 
@@ -722,7 +721,7 @@ app.js: loadBrainDictionary()
        → drawSliceForPlane()
             → draw2DCanvas()
                  → buildAlphaMask()
-                 → Pass 1: Nissl + overlay
+                 → Pass 1: 灰度模板或脑区着色
                  → Pass 2: buildHierarchicalBoundaryMasks() ← NEW
                        → drawDilatedBoundary(surface)
                        → drawDilatedBoundary(coarse)

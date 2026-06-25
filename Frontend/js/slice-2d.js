@@ -3,7 +3,7 @@
 //
 // 绘制内容 (按图层顺序):
 //   1. 灰度底图 (Nissl 模板)
-//   2. 彩色脑区填充 + 轮廓描边 (八邻域边界检测 + 双层抗锯齿叠加)
+//   2. 彩色脑区填充 + 层级化轮廓描边 (Allen CCF 本体树 LCA 分级)
 //   3. 白色十字线定位 + 红色圆点探针标记
 //
 // 🔧可调: Nissl亮度系数(0.5) / 覆盖层透明度(0.9) / 轮廓颜色/半径
@@ -11,7 +11,10 @@
 
 import { getSliceGeometry } from './coords.js';
 import { getLruCache, setLruCache, SLICE_CACHE_LIMIT } from './cache.js';
-import { buildBoundaryMask8, drawDilatedBoundary, buildAlphaMask } from './slice-boundary.js';
+import {
+    buildBoundaryMask8, drawDilatedBoundary, buildAlphaMask,
+    buildHierarchicalBoundaryMasks,
+} from './slice-boundary.js';
 import { computeSliceLabels, drawSliceLabels } from './slice-labels.js';
 
 // ══════════════════════════════════════════════════════════
@@ -25,8 +28,15 @@ export let layerMode = 'template';
 export let currentBaseImageData = null;
 export let currentBaseImageKey = '';
 
+let regionTree = null;
+
 export function setLayerMode(mode) {
     layerMode = mode === 'annotation' ? 'annotation' : 'template';
+    invalidateBaseLayer();
+}
+
+export function setRegionTree(tree) {
+    regionTree = tree || null;
     invalidateBaseLayer();
 }
 
@@ -103,7 +113,8 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
     const baseImageKey = [
         currentSliceKey, W, H,
         layerMode,
-        0.9.toFixed(3)
+        0.9.toFixed(3),
+        regionTree ? 'hier' : 'flat'
     ].join('|');
 
     if (!currentBaseImageData || currentBaseImageKey !== baseImageKey) {
@@ -153,13 +164,23 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
             imgData.data[idx + 3] = 255;
         }
 
-        // ---- Pass 2: 轮廓描边 (八邻域边界 + 双层叠加) ----
+        // ---- Pass 2: 轮廓描边 (层级化优先，旧算法回退) ----
         if (currentAnnotationData) {
-            const boundaryMask = buildBoundaryMask8(currentAnnotationData, W, H);
-            // 🔧可调: 轮廓外层 (白, alpha 0.5)
-            drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [255, 255, 255], 0.35);
-            // 🔧可调: 轮廓内层 (深灰, alpha 0.25)
-            drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [32, 32, 32], 0.25);
+            if (regionTree) {
+                const { surface, coarse, medium } = buildHierarchicalBoundaryMasks(
+                    currentAnnotationData, W, H, regionTree,
+                );
+
+                // 由弱到强绘制：内部中边界 → 跨大区边界 → 大脑表面。
+                drawDilatedBoundary(imgData, medium, W, H, 1, [0, 0, 0], 0.2);
+                drawDilatedBoundary(imgData, coarse, W, H, 1, [0, 0, 0], 0.35);
+                drawDilatedBoundary(imgData, surface, W, H, 2, [0, 0, 0], 0.5);
+            } else {
+                const boundaryMask = buildBoundaryMask8(currentAnnotationData, W, H);
+                // 🔧可调: 回退模式黑色双层轮廓
+                drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 0.35);
+                drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 0.25);
+            }
         }
 
         ctx2d.putImageData(imgData, 0, 0);
