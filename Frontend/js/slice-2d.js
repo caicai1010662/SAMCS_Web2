@@ -136,7 +136,7 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
             let r = 0, g = 0, b = 0;
 
             if (showTemplate) {
-                let gray = currentSliceData[i] * 0.5;  // 🔧可调: Nissl 亮度系数
+                let gray = currentSliceData[i] * 0.7;  // 🔧可调: Nissl 亮度系数
                 if (gray > 255) gray = 255;
                 r = gray; g = gray; b = gray;
             }
@@ -170,9 +170,9 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
         if (currentAnnotationData) {
             const boundaryMask = buildBoundaryMask8(currentAnnotationData, W, H);
             // 🔧可调: 轮廓外层 (白, alpha 0.5)
-            drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [255, 255, 255], 0.5);
-            // 🔧可调: 轮廓内层 (深灰, alpha 0.6)
-            drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [32, 32, 32], 0.6);
+            drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [255, 255, 255], 0.35);
+            // 🔧可调: 轮廓内层 (深灰, alpha 0.25)
+            drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [32, 32, 32], 0.25);
         }
 
         ctx2d.putImageData(imgData, 0, 0);
