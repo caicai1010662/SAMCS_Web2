@@ -415,6 +415,7 @@ function switchToSlice(plane) {
     workspaceEl.classList.add('view-2d');
     btnBrain.disabled = true;
     btnSlice3D.disabled = true;
+    btnSlice3D.classList.remove('active');
 
     // 隐藏 3D 切片平面
     if (slice3dMesh) slice3dMesh.visible = false;
