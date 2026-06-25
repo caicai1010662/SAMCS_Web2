@@ -113,14 +113,30 @@ Frontend/
     views-2d.css             2D 视图布局
   js/
     app.js                   应用编排与 UI 事件绑定
+    probe-state.js           探针滑块读取与派生状态计算（纯函数）
+    ui-state.js              UI 文本显示更新（纯 DOM 操作）
     coords.js                前端 Bregma/CCF 坐标变换
     brain-model.js           GLB 脑模型加载与缩放
     probe-model.js           3D 探针模型
     collision-detect.js      ContactPoint 前端模块
     slice-2d.js              2D Canvas 渲染
     slice-3d.js              3D 切片平面渲染
+    slice-labels.js          2D 切片脑区缩写标签
+    slice-boundary.js        切片脑边界检测与透明蒙版
+    probe-area-strip.js      探针脑区条带 Canvas 渲染
+    probe-areas.js           探针脑区数据缓存请求
+    three-scene.js           Three.js 场景初始化
     data-fetch.js            数据请求与缓存编排
     cache.js                 LRU 缓存工具
+
+docs/                        项目文档
+  architecture.md            项目架构与模块职责
+  coordinate_system.md       坐标体系与变换公式
+  api.md                     全部 API 端点文档
+  data_preparation.md        数据来源与加载模式
+  maintenance_audit.md       项目审计报告
+  regression_baseline.md     回归验证基准
+  validation_checklist.md    手动验收清单（55+ 项）
 ```
 
 大体数据位置：
@@ -147,7 +163,7 @@ C:\SAMCS_Data\
 修改坐标数学时，必须同步检查后端和前端：
 
 - 后端：`Backend/core/coord.py`、`Backend/core/probe_sampling.py`
-- 前端：`Frontend/js/coords.js`、`Frontend/js/app.js`、`Frontend/js/collision-detect.js`
+- 前端：`Frontend/js/coords.js`、`Frontend/js/probe-state.js`、`Frontend/js/app.js`、`Frontend/js/collision-detect.js`
 
 至少测试一个 `Pitch = 90` 的位姿，因为此时电极切片应接近冠状切片。
 
