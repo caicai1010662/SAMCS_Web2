@@ -167,11 +167,12 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
         // ---- Pass 2: 轮廓描边 (层级化优先，旧算法回退) ----
         if (currentAnnotationData) {
             if (regionTree) {
-                const { surface, coarse, medium } = buildHierarchicalBoundaryMasks(
+                const { surface, coarse, medium, fine } = buildHierarchicalBoundaryMasks(
                     currentAnnotationData, W, H, regionTree,
                 );
 
-                // 由弱到强绘制：内部中边界 → 跨大区边界 → 大脑表面。
+                // 由弱到强绘制：内部细边界 → 中边界 → 跨大区边界 → 大脑表面。
+                drawBoundaryPixels(imgData, fine, [0, 0, 0], 1);
                 drawBoundaryPixels(imgData, medium, [0, 0, 0], 1);
                 drawDilatedBoundary(imgData, coarse, W, H, 1, [0, 0, 0], 1);
                 drawDilatedBoundary(imgData, surface, W, H, 2, [0, 0, 0], 1);

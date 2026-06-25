@@ -78,7 +78,7 @@ export function buildBoundaryMask8(annotationData, W, H) {
  * @param {number} W - 图像宽度 (px)
  * @param {number} H - 图像高度 (px)
  * @param {{getLCA: (a:number, b:number) => number}} regionTree - buildRegionTree 返回值
- * @returns {{surface: Uint8Array, coarse: Uint8Array, medium: Uint8Array}}
+ * @returns {{surface: Uint8Array, coarse: Uint8Array, medium: Uint8Array, fine: Uint8Array}}
  */
 export function buildHierarchicalBoundaryMasks(annotationData, W, H, regionTree) {
     const COARSE_LCA_MAX = 2;
@@ -88,6 +88,7 @@ export function buildHierarchicalBoundaryMasks(annotationData, W, H, regionTree)
     const surface = new Uint8Array(total);
     const coarse = new Uint8Array(total);
     const medium = new Uint8Array(total);
+    const fine = new Uint8Array(total);
 
     for (let i = 0; i < total; i++) {
         const ri = annotationData[i];
@@ -139,10 +140,12 @@ export function buildHierarchicalBoundaryMasks(annotationData, W, H, regionTree)
         } else if (minLcaDepth <= MEDIUM_LCA_MAX || hasUnknownBoundary) {
             // 未知脑区关系保守画成中等边界，避免层级数据缺口导致漏线。
             medium[i] = 1;
+        } else if (minLcaDepth < Infinity) {
+            fine[i] = 1;
         }
     }
 
-    return { surface, coarse, medium };
+    return { surface, coarse, medium, fine };
 }
 
 /**

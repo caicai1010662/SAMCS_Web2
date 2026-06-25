@@ -60,7 +60,7 @@ depth=2       Cerebellum                            ← 完全不同 → 最粗�
                      ▼ setRegionTree(tree)
               ┌──────────────────────┐
               │  slice-boundary.js   │  buildHierarchicalBoundaryMasks()
-              │  + buildSurfaceMask  │  → { surface, coarse, medium }
+              │  + buildSurfaceMask  │  → { surface, coarse, medium, fine }
               │  (保留旧函数不动)     │
               └──────┬───────────────┘
                      │
@@ -212,7 +212,7 @@ export function buildRegionTree(brainDict) {
  * 分级阈值（基于 Allen CCF v3 树深度 0~12）：
  *   LCA depth ≤ COARSE_LCA_MAX  → coarse（不同脑部大区）
  *   LCA depth ≤ MEDIUM_LCA_MAX → medium（同大区不同亚区）
- *   LCA depth >  MEDIUM_LCA_MAX → fine（同亚区不同小核团，不画边线）
+ *   LCA depth >  MEDIUM_LCA_MAX → fine（同亚区不同小核团，单像素边线）
  *
  * @param {Uint8Array|Uint16Array|Uint32Array} annotationData - 标注数据
  * @param {number} W - 图像宽度 (px)
@@ -224,12 +224,13 @@ export function buildHierarchicalBoundaryMasks(annotationData, W, H, regionTree)
     // 分级阈值 — 论文核心参数
     const COARSE_LCA_MAX = 2;    // LCA depth ≤ 2 → 粗边界
     const MEDIUM_LCA_MAX = 5;    // LCA depth 3~5 → 中边界
-                                  // LCA depth ≥ 6 → 细边界（不绘线）
+                                  // LCA depth ≥ 6 → 细边界（单像素绘制）
 
     const total = annotationData.length;
     const surface = new Uint8Array(total);
     const coarse  = new Uint8Array(total);
     const medium  = new Uint8Array(total);
+    const fine    = new Uint8Array(total);
 
     for (let i = 0; i < total; i++) {
         const ri = annotationData[i];
@@ -269,18 +270,19 @@ export function buildHierarchicalBoundaryMasks(annotationData, W, H, regionTree)
             }
         }
 
-        // ── 按优先级分级：surface > coarse > medium > fine(不画) ──
+        // ── 按优先级分级：surface > coarse > medium > fine ──
         if (isSurface) {
             surface[i] = 1;
         } else if (minLcaDepth <= COARSE_LCA_MAX) {
             coarse[i] = 1;
         } else if (minLcaDepth <= MEDIUM_LCA_MAX) {
             medium[i] = 1;
+        } else if (minLcaDepth < Infinity) {
+            fine[i] = 1;
         }
-        // else: fine → 不写入任何 mask → 无边界线
     }
 
-    return { surface, coarse, medium };
+    return { surface, coarse, medium, fine };
 }
 ```
 
@@ -385,17 +387,18 @@ export function setRegionTree(tree) {
 if (currentAnnotationData) {
     if (_regionTree) {
         // ── 层级化三层轮廓描边 ──
-        const { surface, coarse, medium } = buildHierarchicalBoundaryMasks(
+        const { surface, coarse, medium, fine } = buildHierarchicalBoundaryMasks(
             currentAnnotationData, W, H, _regionTree
         );
 
+        // 🔧可调: 小脑区细边界 (fine) — 原始单像素黑线
+        drawBoundaryPixels(imgData, fine, [0, 0, 0], 1);
         // 🔧可调: 跨亚区边界 (medium) — 原始单像素黑线
         drawBoundaryPixels(imgData, medium, [0, 0, 0], 1);
         // 🔧可调: 跨大区边界 (coarse) — radius=1 黑线
         drawDilatedBoundary(imgData, coarse,  W, H, 1, [0, 0, 0], 1);
         // 🔧可调: 大脑表面 — radius=2 黑线
         drawDilatedBoundary(imgData, surface, W, H, 2, [0, 0, 0], 1);
-        // fine 层级 (LCA depth ≥ 6)：不绘线
 
     } else {
         // ── 回退：均匀边界模式 ──
@@ -503,14 +506,14 @@ complete: function (results) {
 | `surface` | radius=2 | `[0,0,0]` | 1 | 大脑外轮廓 — 最粗黑线 |
 | `coarse` | radius=1 | `[0,0,0]` | 1 | 跨大区 — 中等黑线 |
 | `medium` | 原始边界像素 | `[0,0,0]` | 1 | 跨亚区 — 单像素黑线 |
-| `fine` | — | — | — | 不绘制 |
+| `fine` | 原始边界像素 | `[0,0,0]` | 1 | 小脑区 — 单像素黑线 |
 
 ### 7.3 论文可自行调节的 knob
 
 所有参数集中在一处，方便调参实验和论文截图对比：
 
 - `COARSE_LCA_MAX`：增大 → 更多粗线，减小 → 更少粗线
-- `MEDIUM_LCA_MAX`：增大 → 更多中线，减小 → 更多 fine（无线）
+- `MEDIUM_LCA_MAX`：增大 → 更多中线，减小 → 更多 fine（单像素细线）
 - 每层的绘制方式 / `radius`：独立控制视觉权重；颜色统一为不透明黑色
 
 ---
@@ -547,7 +550,7 @@ complete: function (results) {
 │        │                                                          │
 │        ├─ Pass 2:                                                 │
 │        │    if _regionTree:                                       │
-│        │      {surface, coarse, medium} =                         │
+│        │      {surface, coarse, medium, fine} =                   │
 │        │        buildHierarchicalBoundaryMasks(annData, W, H, tree)│
 │        │         │                                                │
 │        │         │ 对每个像素:                                     │
@@ -556,6 +559,7 @@ complete: function (results) {
 │        │         │     if 邻不同脑区 + ri>rj → getLCA(ri, rj)     │
 │        │         │        → 按阈值分 coarse/medium/fine           │
 │        │         │                                                │
+│        │      drawBoundaryPixels(fine)                            │
 │        │      drawBoundaryPixels(medium)                          │
 │        │      drawDilatedBoundary(coarse,  radius=1, ...)         │
 │        │      drawDilatedBoundary(surface, radius=2, ...)         │
@@ -590,7 +594,7 @@ complete: function (results) {
 - [ ] 采用有向单侧检测（`ri > rj`），与 `buildBoundaryMask8` 一致
 - [ ] surface（邻背景）优先级最高
 - [ ] coarse / medium 按 LCA 阈值分级
-- [ ] fine（LCA depth ≥ 6）不写入 mask
+- [ ] fine（LCA depth ≥ 6）写入 fine mask，并绘制为单像素黑线
 - [ ] 未知 LCA 关系回退为 medium，避免漏画边界
 - [ ] 保留原 `buildBoundaryMask8`、`drawDilatedBoundary`、`buildAlphaMask` 不动
 - [ ] 可选：新增 `buildSurfaceMask()` 轻量级函数（论文对比用）
@@ -721,6 +725,7 @@ app.js: loadBrainDictionary()
                  → buildAlphaMask()
                  → Pass 1: 灰度模板或脑区着色
                  → Pass 2: buildHierarchicalBoundaryMasks() ← NEW
+                       → drawBoundaryPixels(fine)
                        → drawBoundaryPixels(medium)
                        → drawDilatedBoundary(coarse)
                        → drawDilatedBoundary(surface)
