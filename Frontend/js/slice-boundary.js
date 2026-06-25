@@ -146,6 +146,22 @@ export function buildHierarchicalBoundaryMasks(annotationData, W, H, regionTree)
 }
 
 /**
+ * 直接绘制边界 mask 的原始像素，不做膨胀。
+ *
+ * 用于最细层级边界，保证与 radius=1/2 的膨胀轮廓有清晰粗细差异。
+ *
+ * @param {ImageData} imgData - 目标图像数据（原地修改）
+ * @param {Uint8Array} boundaryMask - 边界掩码
+ * @param {[number,number,number]} rgb - 轮廓颜色 (0~255)
+ * @param {number} alpha - 轮廓透明度 (0~1)
+ */
+export function drawBoundaryPixels(imgData, boundaryMask, rgb, alpha) {
+    for (let i = 0; i < boundaryMask.length; i++) {
+        if (boundaryMask[i]) blendPixel(imgData, i, rgb, alpha);
+    }
+}
+
+/**
  * 在边界像素周围绘制膨胀轮廓（圆形结构元素）。
  *
  * 对于每个边界像素，以其为中心、radius 为半径绘制圆形区域，

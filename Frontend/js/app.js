@@ -79,17 +79,28 @@ const slicePane = document.getElementById('slicePane');
 const btnBrain = document.getElementById('btnBrain');
 const btnSlice3D = document.getElementById('btnSlice3D');
 const SLICE_3D_STATES = [
-    { plane: null, label: '关闭切片' },
-    { plane: 'coronal', label: '冠状切片' },
-    { plane: 'sagittal', label: '矢状切片' },
-    { plane: 'horizontal', label: '水平切片' },
-    { plane: 'probe', label: '电极切片' },
+    { plane: 'coronal', label: '3D冠状' },
+    { plane: 'sagittal', label: '3D矢状' },
+    { plane: 'horizontal', label: '3D水平' },
+    { plane: 'probe', label: '3D探针' },
 ];
 
-function syncSlice3DButton() {
-    const state = SLICE_3D_STATES.find(item => item.plane === slice3dPlane) || SLICE_3D_STATES[0];
+function getCurrentSlice3DStateIndex() {
+    const index = SLICE_3D_STATES.findIndex(item => item.plane === slice3dPlane);
+    return index >= 0 ? index : 0;
+}
+
+function syncSlice3DButton(state = SLICE_3D_STATES[getCurrentSlice3DStateIndex()]) {
     btnSlice3D.textContent = state.label;
-    btnSlice3D.classList.toggle('active', !!state.plane);
+    btnSlice3D.classList.add('active');
+}
+
+function selectSlice3DState(state) {
+    setSlice3dPlane(state.plane);
+    currentPlane = state.plane;
+    syncSlice3DButton(state);
+    resetSliceCoord();
+    updateKinematics();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -365,10 +376,8 @@ function switchTo3D() {
     btnBrain.disabled = false;
     btnSlice3D.disabled = false;
 
-    // 如果 3D 切片平面激活，恢复切面方向 + 按钮状态
-    if (slice3dPlane) {
-        currentPlane = slice3dPlane;
-    }
+    // 恢复 3D 切片方向 + 按钮状态
+    currentPlane = SLICE_3D_STATES[getCurrentSlice3DStateIndex()].plane;
     syncSlice3DButton();
 
     // 3D 切片平面可见性
@@ -407,9 +416,9 @@ function switchToSlice(plane) {
     btnBrain.disabled = true;
     btnSlice3D.disabled = true;
 
-    // 隐藏 3D 切片平面 + 清除按钮视觉（保留 slice3dPlane 状态供切回时恢复）
+    // 隐藏 3D 切片平面（保留 3D 切片按钮选中态供切回时恢复）
     if (slice3dMesh) slice3dMesh.visible = false;
-    btnSlice3D.classList.remove('active');
+    btnSlice3D.classList.add('active');
 
     resetSliceCoord();
     updateKinematics();
@@ -463,23 +472,13 @@ btnBrain.addEventListener('click', function () {
     this.classList.add('active');
 });
 
-// ── 3D 切片平面循环选择（关闭 → 冠状 → 矢状 → 水平）──
+// ── 3D 切片平面循环选择（冠状 → 矢状 → 水平 → 探针）──
 btnSlice3D.addEventListener('click', () => {
     if (slicePane.classList.contains('active')) return;
 
-    const currentIndex = SLICE_3D_STATES.findIndex(item => item.plane === slice3dPlane);
+    const currentIndex = getCurrentSlice3DStateIndex();
     const nextState = SLICE_3D_STATES[(currentIndex + 1) % SLICE_3D_STATES.length];
-    setSlice3dPlane(nextState.plane);
-    syncSlice3DButton();
-
-    if (!nextState.plane) {
-        if (slice3dMesh) slice3dMesh.visible = false;
-        return;
-    }
-
-    currentPlane = nextState.plane;
-    resetSliceCoord();
-    updateKinematics();
+    selectSlice3DState(nextState);
 });
 
 // ── 窗口缩放 ──

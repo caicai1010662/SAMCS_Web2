@@ -47,11 +47,11 @@ slice3dMesh.visible = false;
 slice3dMesh.name = 'slice3d';
 scene.add(slice3dMesh);
 
-/** 当前 3D 切片平面类型，null=关闭 */
-export let slice3dPlane = null;
+/** 当前 3D 切片平面类型 */
+export let slice3dPlane = 'coronal';
 
 /** 便捷访问：3D 切片是否激活 */
-export function isSlice3dActive() { return slice3dPlane !== null; }
+export function isSlice3dActive() { return !!slice3dPlane; }
 
 export function setSlice3dPlane(plane) {
     slice3dPlane = plane;

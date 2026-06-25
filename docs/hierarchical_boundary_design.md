@@ -378,8 +378,7 @@ export function setRegionTree(tree) {
 // ══════ 旧代码 — 删除 ══════
 // if (currentAnnotationData) {
 //     const boundaryMask = buildBoundaryMask8(currentAnnotationData, W, H);
-//     drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 0.35);
-//     drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 0.25);
+//     drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 1);
 // }
 
 // ══════ 新代码 ══════
@@ -390,19 +389,18 @@ if (currentAnnotationData) {
             currentAnnotationData, W, H, _regionTree
         );
 
-        // 🔧可调: 跨亚区边界 (medium) — 低透明度黑线
-        drawDilatedBoundary(imgData, medium,  W, H, 1, [0, 0, 0], 0.2);
-        // 🔧可调: 跨大区边界 (coarse) — 中透明度黑线
-        drawDilatedBoundary(imgData, coarse,  W, H, 1, [0, 0, 0], 0.35);
-        // 🔧可调: 大脑表面 — 最粗最高透明度黑线
-        drawDilatedBoundary(imgData, surface, W, H, 2, [0, 0, 0], 0.5);
+        // 🔧可调: 跨亚区边界 (medium) — 原始单像素黑线
+        drawBoundaryPixels(imgData, medium, [0, 0, 0], 1);
+        // 🔧可调: 跨大区边界 (coarse) — radius=1 黑线
+        drawDilatedBoundary(imgData, coarse,  W, H, 1, [0, 0, 0], 1);
+        // 🔧可调: 大脑表面 — radius=2 黑线
+        drawDilatedBoundary(imgData, surface, W, H, 2, [0, 0, 0], 1);
         // fine 层级 (LCA depth ≥ 6)：不绘线
 
     } else {
         // ── 回退：均匀边界模式 ──
         const boundaryMask = buildBoundaryMask8(currentAnnotationData, W, H);
-        drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 0.35);
-        drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 0.25);
+        drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 1);
     }
 }
 ```
@@ -500,11 +498,11 @@ complete: function (results) {
 
 ### 7.2 三层描边参数
 
-| 层级 | radius | color | alpha | 视觉 |
+| 层级 | 绘制方式 | color | alpha | 视觉 |
 |------|--------|-------|-------|------|
-| `surface` | 2 | `[0,0,0]` | 0.5 | 大脑外轮廓 — 最明显黑线 |
-| `coarse` | 1 | `[0,0,0]` | 0.35 | 跨大区 — 中等黑线 |
-| `medium` | 1 | `[0,0,0]` | 0.2 | 跨亚区 — 较淡黑线 |
+| `surface` | radius=2 | `[0,0,0]` | 1 | 大脑外轮廓 — 最粗黑线 |
+| `coarse` | radius=1 | `[0,0,0]` | 1 | 跨大区 — 中等黑线 |
+| `medium` | 原始边界像素 | `[0,0,0]` | 1 | 跨亚区 — 单像素黑线 |
 | `fine` | — | — | — | 不绘制 |
 
 ### 7.3 论文可自行调节的 knob
@@ -513,7 +511,7 @@ complete: function (results) {
 
 - `COARSE_LCA_MAX`：增大 → 更多粗线，减小 → 更少粗线
 - `MEDIUM_LCA_MAX`：增大 → 更多中线，减小 → 更多 fine（无线）
-- 每层的 `radius` / `color` / `alpha`：独立控制视觉权重
+- 每层的绘制方式 / `radius`：独立控制视觉权重；颜色统一为不透明黑色
 
 ---
 
@@ -558,9 +556,9 @@ complete: function (results) {
 │        │         │     if 邻不同脑区 + ri>rj → getLCA(ri, rj)     │
 │        │         │        → 按阈值分 coarse/medium/fine           │
 │        │         │                                                │
-│        │      drawDilatedBoundary(surface, radius=2, ...)         │
+│        │      drawBoundaryPixels(medium)                          │
 │        │      drawDilatedBoundary(coarse,  radius=1, ...)         │
-│        │      drawDilatedBoundary(medium,  radius=1, ...)         │
+│        │      drawDilatedBoundary(surface, radius=2, ...)         │
 │        │                                                          │
 │        │    else:                                                 │
 │        │      旧均匀边界（回退）                                   │
@@ -619,7 +617,7 @@ complete: function (results) {
 - [ ] `python Backend/main.py` 启动后端
 - [ ] 浏览器打开 `http://127.0.0.1:8000`
 - [ ] 切换 冠状/矢状/水平 三个切面，确认均有渲染
-- [ ] 打开脑区着色，确认：所有脑区轮廓为黑色，并通过线宽/透明度区分层级
+- [ ] 打开脑区着色，确认：所有脑区轮廓为不透明黑色，并仅通过线宽区分层级
 - [ ] 关闭 `_regionTree`（设为 null），确认回退到均匀边界
 - [ ] 乱码扫描 `rg "鈥|灏|鑴|锛|涓" --glob "*.js"` 零命中
 - [ ] `git diff --check` 无 whitespace 问题
@@ -663,7 +661,7 @@ complete: function (results) {
 ### 10.4 论文中的局限性与未来工作
 
 - LCA 深度阈值基于 Allen CCF v3 的经验设定，对其他图谱可能需要重新校准
-- 边界颜色/线宽/透明度参数通过视觉评估确定，未做定量心理学实验
+- 边界线宽参数通过视觉评估确定，未做定量心理学实验
 - 未来可扩展为基于 ontology 层级编号（`st_level`）的自适应阈值
 
 ---
@@ -723,8 +721,8 @@ app.js: loadBrainDictionary()
                  → buildAlphaMask()
                  → Pass 1: 灰度模板或脑区着色
                  → Pass 2: buildHierarchicalBoundaryMasks() ← NEW
-                       → drawDilatedBoundary(surface)
+                       → drawBoundaryPixels(medium)
                        → drawDilatedBoundary(coarse)
-                       → drawDilatedBoundary(medium)
+                       → drawDilatedBoundary(surface)
                  → Pass 3: labels + crosshair + probe
 ```

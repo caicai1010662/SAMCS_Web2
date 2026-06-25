@@ -13,7 +13,7 @@ import { getSliceGeometry } from './coords.js';
 import { getLruCache, setLruCache, SLICE_CACHE_LIMIT } from './cache.js';
 import {
     buildBoundaryMask8, drawDilatedBoundary, buildAlphaMask,
-    buildHierarchicalBoundaryMasks,
+    buildHierarchicalBoundaryMasks, drawBoundaryPixels,
 } from './slice-boundary.js';
 import { computeSliceLabels, drawSliceLabels } from './slice-labels.js';
 
@@ -172,14 +172,13 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
                 );
 
                 // 由弱到强绘制：内部中边界 → 跨大区边界 → 大脑表面。
-                drawDilatedBoundary(imgData, medium, W, H, 1, [0, 0, 0], 0.2);
-                drawDilatedBoundary(imgData, coarse, W, H, 1, [0, 0, 0], 0.35);
-                drawDilatedBoundary(imgData, surface, W, H, 2, [0, 0, 0], 0.5);
+                drawBoundaryPixels(imgData, medium, [0, 0, 0], 1);
+                drawDilatedBoundary(imgData, coarse, W, H, 1, [0, 0, 0], 1);
+                drawDilatedBoundary(imgData, surface, W, H, 2, [0, 0, 0], 1);
             } else {
                 const boundaryMask = buildBoundaryMask8(currentAnnotationData, W, H);
                 // 🔧可调: 回退模式黑色双层轮廓
-                drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 0.35);
-                drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 0.25);
+                drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 1);
             }
         }
 
