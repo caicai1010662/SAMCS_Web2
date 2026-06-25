@@ -103,8 +103,9 @@ app.js (orchestrator — 事件绑定 + 运动学主循环)
   ├── collision-detect.js   ContactPoint 前端 (请求 + 3D 标记 + 红虚线)
   ├── probe-areas.js        探针脑区条带获取
   │     └── probe-area-strip.js  条带 Canvas 渲染
+  ├── region-tree.js        Allen CCF 本体树查询 (parent/depth/LCA 缓存)
   ├── slice-2d.js           2D 切片 Canvas 渲染
-  │     ├── slice-boundary.js    边界检测 + 轮廓 + 透明度蒙版
+  │     ├── slice-boundary.js    层级化边界检测 + 膨胀轮廓 + 透明度蒙版
   │     └── slice-labels.js      脑区标签放置 (连通组件 + 碰撞避免)
   ├── slice-3d.js           3D 切片平面 (Canvas → Texture → Plane Mesh)
   ├── brain-model.js        GLB 脑模型加载 (Draco) + B-L 缩放
@@ -181,19 +182,20 @@ Backend/ (10 个 Python 文件)
   routes/slices.py      203 行 — 切片路由
   routes/regions.py     127 行 — 脑区路由
 
-Frontend/ (15 个 JS + 8 个 CSS + 1 个 HTML)
+Frontend/ (17 个 JS + 8 个 CSS + 1 个 HTML)
   index.html           135 行 — 页面骨架
   css/*.css              8 个 — 样式（tokens → base → layout → controls → views → probe）
-  js/app.js            ~495 行 — 编排入口
-  js/probe-state.js     171 行 — 探针状态计算
-  js/ui-state.js        121 行 — UI 文本更新
+  js/app.js            ~518 行 — 编排入口
+  js/probe-state.js     170 行 — 探针状态计算
+  js/ui-state.js        110 行 — UI 文本更新
   js/coords.js          243 行 — 坐标变换
   js/data-fetch.js      292 行 — 数据获取
   js/cache.js           175 行 — 缓存基础设施
-  js/collision-detect.js 348 行 — ContactPoint 前端
-  js/slice-2d.js        258 行 — 2D 切片渲染
+  js/region-tree.js      82 行 — Allen CCF 本体树查询
+  js/collision-detect.js 346 行 — ContactPoint 前端
+  js/slice-2d.js        272 行 — 2D 切片渲染
   js/slice-3d.js        153 行 — 3D 切片平面
-  js/slice-boundary.js  176 行 — 边界检测
+  js/slice-boundary.js  268 行 — 层级化边界检测+轮廓
   js/slice-labels.js    325 行 — 脑区标签
   js/brain-model.js     104 行 — 脑模型加载
   js/probe-model.js     116 行 — 探针 3D 模型
