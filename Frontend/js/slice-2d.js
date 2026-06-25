@@ -197,13 +197,17 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
         const { entry, target } = renderOptions.probeOverlay;
         ctx2d.save();
         ctx2d.strokeStyle = 'rgba(0, 68, 255, 0.95)';
-        ctx2d.fillStyle = 'rgba(51, 255, 0, 0.95)';
+        ctx2d.fillStyle = 'rgba(0, 68, 255, 0.95)';
         ctx2d.lineWidth = 4;
         ctx2d.lineCap = 'round';
+        ctx2d.setLineDash([8, 5]);
+        // 电极入点 → TargetPoint 蓝虚线
         ctx2d.beginPath();
         ctx2d.moveTo(entry.x, entry.y);
         ctx2d.lineTo(target.x, target.y);
         ctx2d.stroke();
+        // 电极入点蓝色实心圆
+        ctx2d.setLineDash([]);
         ctx2d.beginPath();
         ctx2d.arc(entry.x, entry.y, 4, 0, Math.PI * 2);
         ctx2d.fill();
