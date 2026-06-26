@@ -46,7 +46,7 @@
 #stereoToggle {
     flex-shrink: 0;
     width: 20px;
-    height: 25%;
+    height: 10%;
     align-self: center;
     display: flex;
     align-items: center;
