@@ -193,8 +193,6 @@ function drawProbeModelOverlay(ctx, overlay) {
         fillOverlayPoint(ctx, overlay.contact, 3.5, blue);
     }
 
-    // TargetPoint 蓝点（探针尖端）
-    fillOverlayPoint(ctx, overlay.target, 4.0, blue);
 }
 
 /**
