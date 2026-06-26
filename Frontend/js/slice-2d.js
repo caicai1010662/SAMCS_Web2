@@ -11,9 +11,9 @@
 
 import { getSliceGeometry } from './coords.js';
 import { getLruCache, setLruCache, SLICE_CACHE_LIMIT } from './cache.js';
-import { buildBoundaryMask8, buildAlphaMask } from './slice-boundary.js';
+import { buildAlphaMask } from './slice-boundary.js';
 import { computeSliceLabels } from './slice-labels.js';
-import { sliceToScreenPoint } from './slice-viewport.js';
+import { getSliceViewportState, sliceToScreenPoint } from './slice-viewport.js';
 
 // ══════════════════════════════════════════════════════════
 // 状态
@@ -28,8 +28,8 @@ export let currentBaseImageKey = '';
 
 let regionTree = null;
 let currentOverlayState = null;
-let currentBoundaryMaskKey = '';
-let currentBoundaryMasks = null;
+let currentBoundarySegmentKey = '';
+let currentBoundarySegments = null;
 
 export function setLayerMode(mode) {
     layerMode = mode === 'annotation' ? 'annotation' : 'template';
@@ -48,8 +48,8 @@ export function setRegionTree(tree) {
 export function invalidateBaseLayer() {
     currentBaseImageKey = '';
     currentBaseImageData = null;
-    currentBoundaryMaskKey = '';
-    currentBoundaryMasks = null;
+    currentBoundarySegmentKey = '';
+    currentBoundarySegments = null;
 }
 
 export function useSliceData(cacheKey, sliceEntry, setState) {
@@ -85,12 +85,12 @@ function transformDisplayPoint(x, y, W, H, displayTransform) {
     return { x, y };
 }
 
-function transformDisplayRectPixel(x, y, W, H, displayTransform) {
+function transformDisplayCoord(x, y, W, H, displayTransform) {
     if (displayTransform === 'flipX') {
-        return { x: W - 1 - x, y };
+        return { x: W - x, y };
     }
     if (displayTransform === 'rotateCW') {
-        return { x: H - 1 - y, y: x };
+        return { x: H - y, y: x };
     }
     return { x, y };
 }
@@ -121,46 +121,76 @@ function ensureOverlayCanvas(overlayCanvas) {
     return { cssW, cssH, dpr };
 }
 
-function getBoundaryMasksForOverlay(annotationData, W, H, sliceKey) {
+function shouldDrawBoundary(a, b) {
+    return a !== b && (a > 1 || b > 1);
+}
+
+function getBoundarySegmentsForOverlay(annotationData, W, H, sliceKey) {
     if (!annotationData) return null;
     const key = [
         sliceKey || 'slice',
         W, H,
-        'uniform-screen-boundary-v1',
+        'uniform-screen-segments-v1',
     ].join('|');
-    if (currentBoundaryMasks && currentBoundaryMaskKey === key) return currentBoundaryMasks;
+    if (currentBoundarySegments && currentBoundarySegmentKey === key) return currentBoundarySegments;
 
-    currentBoundaryMaskKey = key;
-    currentBoundaryMasks = { uniform: buildBoundaryMask8(annotationData, W, H) };
-    return currentBoundaryMasks;
+    const segments = [];
+    for (let y = 0; y < H; y++) {
+        const rowOffset = y * W;
+        for (let x = 0; x < W; x++) {
+            const index = rowOffset + x;
+            const regionId = annotationData[index];
+            if (regionId <= 1) continue;
+
+            if (x === 0) segments.push(x, y, x, y + 1);
+            else if (annotationData[index - 1] <= 1) segments.push(x, y, x, y + 1);
+            if (y === 0) segments.push(x, y, x + 1, y);
+            else if (annotationData[index - W] <= 1) segments.push(x, y, x + 1, y);
+            if (x === W - 1) {
+                segments.push(x + 1, y, x + 1, y + 1);
+            } else if (shouldDrawBoundary(regionId, annotationData[index + 1])) {
+                segments.push(x + 1, y, x + 1, y + 1);
+            }
+            if (y === H - 1) {
+                segments.push(x, y + 1, x + 1, y + 1);
+            } else if (shouldDrawBoundary(regionId, annotationData[index + W])) {
+                segments.push(x, y + 1, x + 1, y + 1);
+            }
+        }
+    }
+
+    currentBoundarySegmentKey = key;
+    currentBoundarySegments = new Float32Array(segments);
+    return currentBoundarySegments;
 }
 
-function drawBoundaryMaskScreenPixels(ctx, mask, W, H, displayTransform) {
-    if (!mask) return;
-    const lineWidth = BOUNDARY_SCREEN_WIDTH_PX;
-    const half = lineWidth / 2;
-    for (let index = 0; index < mask.length; index++) {
-        if (!mask[index]) continue;
-        const rawX = index % W;
-        const rawY = (index / W) | 0;
-        const displayPoint = transformDisplayRectPixel(rawX, rawY, W, H, displayTransform);
-        const screenPoint = sliceToScreenPoint(displayPoint.x, displayPoint.y);
-        const x = Math.round(screenPoint.x) - half;
-        const y = Math.round(screenPoint.y) - half;
-        ctx.fillRect(x, y, lineWidth, lineWidth);
+function drawBoundarySegments(ctx, segments, W, H, displayTransform) {
+    if (!segments || segments.length === 0) return;
+    ctx.save();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = BOUNDARY_SCREEN_WIDTH_PX;
+    ctx.lineCap = 'square';
+    ctx.lineJoin = 'miter';
+    ctx.beginPath();
+    for (let i = 0; i < segments.length; i += 4) {
+        const p1 = transformDisplayCoord(segments[i], segments[i + 1], W, H, displayTransform);
+        const p2 = transformDisplayCoord(segments[i + 2], segments[i + 3], W, H, displayTransform);
+        const s1 = sliceToScreenPoint(p1.x, p1.y);
+        const s2 = sliceToScreenPoint(p2.x, p2.y);
+        ctx.moveTo(s1.x, s1.y);
+        ctx.lineTo(s2.x, s2.y);
     }
+    ctx.stroke();
+    ctx.restore();
 }
 
 function drawBoundaryOverlay(ctx, overlayState) {
     if (layerMode !== 'annotation' || !overlayState.annotationData) return;
     const { W, H, displayTransform } = overlayState;
-    const masks = getBoundaryMasksForOverlay(overlayState.annotationData, W, H, overlayState.currentSliceKey);
-    if (!masks) return;
-
-    ctx.save();
-    ctx.fillStyle = '#000000';
-    drawBoundaryMaskScreenPixels(ctx, masks.uniform, W, H, displayTransform);
-    ctx.restore();
+    const segments = getBoundarySegmentsForOverlay(
+        overlayState.annotationData, W, H, overlayState.currentSliceKey,
+    );
+    drawBoundarySegments(ctx, segments, W, H, displayTransform);
 }
 
 function putImageDataForDisplay(ctx, imgData, displayTransform) {
@@ -420,10 +450,15 @@ function drawScreenLabels(ctx, overlayState, measureCtx) {
     const focusX = Math.round(clamp(crossX, 0, W - 1));
     const focusY = Math.round(clamp(crossY, 0, H - 1));
     const focusRegionId = annotationData[focusY * W + focusX] || -1;
+    const viewport = getSliceViewportState();
+    const displayScale = Math.max(0.1, viewport.scale);
+    const minArea = Math.round(clamp(900 / (displayScale * displayScale), 80, 900));
+    const maxCount = Math.round(clamp(56 * displayScale, 56, 180));
     const labels = computeSliceLabels(annotationData, W, H, brainDict, measureCtx, {
         focusRegionId,
-        minArea: 900,
-        maxCount: 56,
+        minArea,
+        maxCount,
+        displayScale,
     });
 
     ctx.save();

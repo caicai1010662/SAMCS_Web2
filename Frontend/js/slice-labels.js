@@ -122,6 +122,9 @@ function makeLabelCandidate(component, componentPixels, W, H, brainDict, ctx, op
     const isFocus = component.regionId === options.focusRegionId;
     const minArea = isFocus ? FOCUS_LABEL_MIN_AREA_PX : options.minArea;
     if (component.area < minArea) return null;
+    const displayScale = Number.isFinite(options.displayScale) && options.displayScale > 0
+        ? options.displayScale
+        : 1;
 
     const bboxWidth = component.maxX - component.minX + 1;
     const bboxHeight = component.maxY - component.minY + 1;
@@ -133,15 +136,18 @@ function makeLabelCandidate(component, componentPixels, W, H, brainDict, ctx, op
         ctx.font = getTierFont(tier);
         const textWidth = Math.ceil(ctx.measureText(text).width);
         const lineHeight = tier.size + LABEL_MIN_HEIGHT_EXTRA_PX;
+        const textWidthAtlas = textWidth / displayScale;
+        const lineHeightAtlas = lineHeight / displayScale;
+        const paddingAtlas = tier.padding / displayScale;
 
-        if (textWidth + LABEL_MIN_WIDTH_EXTRA_PX > bboxWidth) continue;
-        if (lineHeight > bboxHeight) continue;
+        if (textWidthAtlas + LABEL_MIN_WIDTH_EXTRA_PX / displayScale > bboxWidth) continue;
+        if (lineHeightAtlas > bboxHeight) continue;
 
         chosen = {
             tier,
             font: getTierFont(tier),
-            width: textWidth + tier.padding * 2,
-            height: lineHeight,
+            width: textWidthAtlas + paddingAtlas * 2,
+            height: lineHeightAtlas,
         };
         break;
     }
@@ -265,14 +271,18 @@ export function computeSliceLabels(annotationData, W, H, brainDict, ctx, options
         focusRegionId: Number.isInteger(options.focusRegionId) ? options.focusRegionId : -1,
         minArea: Number.isFinite(options.minArea) ? options.minArea : LABEL_MIN_AREA_PX,
         maxCount: Number.isFinite(options.maxCount) ? options.maxCount : LABEL_MAX_COUNT,
+        displayScale: Number.isFinite(options.displayScale) && options.displayScale > 0
+            ? options.displayScale
+            : 1,
     };
     const cacheKey = [
         `${W}x${H}`,
-        'sparse-acronym-v1',
+        'sparse-acronym-v2',
         getBrainDictVersion(brainDict),
         `focus=${labelOptions.focusRegionId}`,
         `min=${labelOptions.minArea}`,
         `max=${labelOptions.maxCount}`,
+        `scale=${labelOptions.displayScale.toFixed(3)}`,
     ].join('|');
     const cached = getCachedLabels(annotationData, cacheKey);
     if (cached) return cached;
