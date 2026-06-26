@@ -116,7 +116,7 @@ function strokeOverlayLine(ctx, from, to, style) {
     ctx.save();
     ctx.strokeStyle = style.color;
     ctx.lineWidth = style.width;
-    ctx.lineCap = 'round';
+    ctx.lineCap = style.lineCap || 'round';
     ctx.lineJoin = 'round';
     ctx.setLineDash(style.dash || []);
     ctx.beginPath();
@@ -169,10 +169,11 @@ function drawProbeModelOverlay(ctx, overlay) {
     const blue = 'rgba(0, 82, 255, 1.0)';      // 探针杆 + ContactPoint，匹配 3D 0x0052FF
     const red = 'rgba(255, 51, 51, 0.95)';      // 引导虚线红，匹配 3D guideLine
 
-    // 探针杆 — 蓝色实线
+    // 探针杆 — 蓝色实线，平头矩形端点
     strokeOverlayLine(ctx, overlay.shaftTail, overlay.target, {
         color: blue,
         width: 6,
+        lineCap: 'butt',
     });
 
     // 引导虚线 — 红色，针尖沿进针方向向前
