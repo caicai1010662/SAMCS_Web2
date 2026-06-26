@@ -53,7 +53,6 @@
     justify-content: center;
     background: var(--bg-glass-88);
     border: 1px solid var(--border-light);
-    border-right: none;
     border-radius: var(--radius-sm) 0 0 var(--radius-sm);
     cursor: pointer;
     font-size: 12px;
@@ -79,8 +78,8 @@
     background: var(--bg-glass-88);
     padding: 6px 10px;
     border: 1px solid var(--border-light);
-    border-left: none;
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    margin-left: -1px;  /* 消除与箭头右边框的双线重叠 */
     box-shadow: var(--shadow-panel);
     width: 300px;
     overflow-y: auto;
