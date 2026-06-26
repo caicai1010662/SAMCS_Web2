@@ -190,7 +190,7 @@ function drawProbeModelOverlay(ctx, overlay) {
             dash: [5, 5],
         });
         // ContactPoint 蓝点，匹配 3D contactMarker
-        fillOverlayPoint(ctx, overlay.contact, 3.5, blue);
+        fillOverlayPoint(ctx, overlay.contact, 8, blue);
     }
 
 }
