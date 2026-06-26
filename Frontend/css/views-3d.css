@@ -256,11 +256,12 @@
     pointer-events: none;
     text-align: right;
     white-space: nowrap;
-    /* 深色底，无阴影 */
-    background: rgba(10, 10, 10, 0.88);
-    padding: 6px 22px;
+    /* 亮色底，匹配 VS Code Light+ 主题 */
+    background: rgba(255, 255, 255, 0.92);
+    padding: 6px 12px;
     border-radius: var(--radius-sm);
-    border: none;
+    border: 1px solid var(--border-light);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
 #regionInfo3d .region-name-line {
@@ -270,25 +271,25 @@
 #regionInfo3d #regionAcronym3d {
     font-size: 20px;
     font-weight: 800;
-    color: #fff;
+    color: var(--text-main);
 }
 
 #regionInfo3d #regionFullName3d {
-    font-size: 16px;
-    font-weight: 700;
-    color: #fff;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text-muted);
 }
 
 #regionInfo3d #regionAcronym3d::after {
     content: ' — ';
-    color: #fff;
+    color: var(--text-muted);
     font-weight: 400;
 }
 
 #contactPointInfo3d {
     margin-top: 4px;
     padding-top: 4px;
-    border-top: 1px solid rgba(255, 255, 255, 0.18);
+    border-top: 1px solid var(--border-light);
     font-size: 12px;
     line-height: 1.35;
     font-weight: 600;
