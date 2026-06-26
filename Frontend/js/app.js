@@ -46,6 +46,7 @@ import {
 import { contactPoint, updateCollisionDetection, hideContactMarker, setContactPointChangeCallback } from './collision-detect.js';
 import { readProbeSliders, computeProbeState } from './probe-state.js';
 import { updateSliderValueDisplay, updateTargetPointDisplay, updateContactPointText, showProbeOutOfBounds } from './ui-state.js';
+import { initSliceViewport, resetSliceViewport, syncSliceViewport } from './slice-viewport.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 全局状态
@@ -75,6 +76,7 @@ let currentPlane = 'coronal';
 
 const canvas2d = document.getElementById('sliceCanvas');
 const ctx2d = canvas2d.getContext('2d', { alpha: true, willReadFrequently: true });
+const canvasWrapper = document.getElementById('canvas-wrapper');
 const sliceStatusEl = document.getElementById('sliceStatus');
 const workspaceEl = document.getElementById('workspace');
 const threePane = document.getElementById('threePane');
@@ -298,6 +300,7 @@ async function updateKinematics() {
         ),
         renderOptions,
     );
+    syncSliceViewport();
 
     // ── Step 11: 查询体素脑区名称 ──
     updateRegionInfo(vAP, vDV, vML, brainDict);
@@ -435,6 +438,7 @@ function switchToSlice(plane) {
     document.querySelectorAll('#sliceViewBtns button')
         .forEach(b => b.classList.toggle('active', b.dataset.plane === plane));
     currentPlane = plane;
+    resetSliceViewport();
 
     // 切换面板
     threePane.classList.remove('active');
@@ -514,6 +518,7 @@ btnSlice3D.addEventListener('click', () => {
 window.addEventListener('resize', () => {
     resizeThreeView();
     updateProbeAreaStripSize(brainDict);
+    syncSliceViewport();
     // 2D 切片也始终重绘（即使隐藏也不浪费——下次切到 2D 时已就绪）
     draw2DFromCurrentCoords(
         lastVoxelAP, lastVoxelML, lastVoxelDV,
@@ -548,5 +553,6 @@ document.getElementById('probeStripToggle').addEventListener('click', () => {
 
 autoLoadDictionary();
 loadBrainModel('50um');   // 初始脑模型精度
+initSliceViewport(canvasWrapper, canvas2d);
 setContactPointChangeCallback(updateContactPointDisplay);  // 注册碰撞检测回调
 animate();

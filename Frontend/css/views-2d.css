@@ -30,6 +30,7 @@
     padding: 8px;
     overflow: hidden;
     background: transparent;
+    touch-action: none;
 }
 
 #sliceCanvas {
@@ -38,6 +39,9 @@
     object-fit: contain;
     image-rendering: auto;
     background: transparent;
+    transform-origin: 0 0;
+    will-change: transform;
+    user-select: none;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
