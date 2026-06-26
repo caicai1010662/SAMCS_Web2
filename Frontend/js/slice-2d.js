@@ -11,11 +11,9 @@
 
 import { getSliceGeometry } from './coords.js';
 import { getLruCache, setLruCache, SLICE_CACHE_LIMIT } from './cache.js';
-import {
-    buildBoundaryMask8, buildAlphaMask, buildHierarchicalBoundaryMasks,
-} from './slice-boundary.js';
+import { buildBoundaryMask8, buildAlphaMask } from './slice-boundary.js';
 import { computeSliceLabels } from './slice-labels.js';
-import { getSliceViewportState, sliceToScreenPoint } from './slice-viewport.js';
+import { sliceToScreenPoint } from './slice-viewport.js';
 
 // ══════════════════════════════════════════════════════════
 // 状态
@@ -70,6 +68,7 @@ let pendingDrawFrame = 0;
 let pendingDrawArgs = null;
 const displayCanvas = document.createElement('canvas');
 const displayCtx = displayCanvas.getContext('2d');
+const BOUNDARY_SCREEN_WIDTH_PX = 1;
 
 function getDisplayGeometry(W, H, displayTransform) {
     if (displayTransform === 'rotateCW') return { W: H, H: W };
@@ -127,26 +126,28 @@ function getBoundaryMasksForOverlay(annotationData, W, H, sliceKey) {
     const key = [
         sliceKey || 'slice',
         W, H,
-        regionTree ? 'hier' : 'flat',
+        'uniform-screen-boundary-v1',
     ].join('|');
     if (currentBoundaryMasks && currentBoundaryMaskKey === key) return currentBoundaryMasks;
 
     currentBoundaryMaskKey = key;
-    currentBoundaryMasks = regionTree
-        ? buildHierarchicalBoundaryMasks(annotationData, W, H, regionTree)
-        : { fallback: buildBoundaryMask8(annotationData, W, H) };
+    currentBoundaryMasks = { uniform: buildBoundaryMask8(annotationData, W, H) };
     return currentBoundaryMasks;
 }
 
-function drawBoundaryMaskRects(ctx, mask, W, H, displayTransform, radius = 0) {
+function drawBoundaryMaskScreenPixels(ctx, mask, W, H, displayTransform) {
     if (!mask) return;
-    const size = Math.max(1, radius * 2 + 1);
+    const lineWidth = BOUNDARY_SCREEN_WIDTH_PX;
+    const half = lineWidth / 2;
     for (let index = 0; index < mask.length; index++) {
         if (!mask[index]) continue;
         const rawX = index % W;
         const rawY = (index / W) | 0;
-        const point = transformDisplayRectPixel(rawX, rawY, W, H, displayTransform);
-        ctx.fillRect(point.x - radius, point.y - radius, size, size);
+        const displayPoint = transformDisplayRectPixel(rawX, rawY, W, H, displayTransform);
+        const screenPoint = sliceToScreenPoint(displayPoint.x, displayPoint.y);
+        const x = Math.round(screenPoint.x) - half;
+        const y = Math.round(screenPoint.y) - half;
+        ctx.fillRect(x, y, lineWidth, lineWidth);
     }
 }
 
@@ -158,14 +159,7 @@ function drawBoundaryOverlay(ctx, overlayState) {
 
     ctx.save();
     ctx.fillStyle = '#000000';
-    if (masks.fallback) {
-        drawBoundaryMaskRects(ctx, masks.fallback, W, H, displayTransform, 1);
-    } else {
-        drawBoundaryMaskRects(ctx, masks.fine, W, H, displayTransform, 0);
-        drawBoundaryMaskRects(ctx, masks.medium, W, H, displayTransform, 0);
-        drawBoundaryMaskRects(ctx, masks.coarse, W, H, displayTransform, 1);
-        drawBoundaryMaskRects(ctx, masks.surface, W, H, displayTransform, 2);
-    }
+    drawBoundaryMaskScreenPixels(ctx, masks.uniform, W, H, displayTransform);
     ctx.restore();
 }
 
@@ -455,19 +449,9 @@ export function redrawSliceOverlay(overlayCtx, overlayCanvas, measureCtx = null)
     overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
     if (!currentOverlayState) return;
 
-    const viewport = getSliceViewportState();
     overlayCtx.imageSmoothingEnabled = false;
-    overlayCtx.setTransform(
-        dpr * viewport.scale,
-        0,
-        0,
-        dpr * viewport.scale,
-        dpr * viewport.viewportX,
-        dpr * viewport.viewportY,
-    );
-    drawBoundaryOverlay(overlayCtx, currentOverlayState);
-
     overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawBoundaryOverlay(overlayCtx, currentOverlayState);
     const isProbePlane = currentOverlayState.renderOptions.currentPlane === 'probe';
     if (!isProbePlane) {
         drawScreenCrosshair(overlayCtx, currentOverlayState.displayCross, currentOverlayState);
