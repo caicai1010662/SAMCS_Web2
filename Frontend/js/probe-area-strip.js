@@ -88,15 +88,6 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
         }
     });
 
-    // ══ 顶部蓝线（插入点标记，与探针同色）══
-    const yTop = padTop;
-    ctx.strokeStyle = '#2266cc';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(stripX, yTop);
-    ctx.lineTo(stripX + stripW, yTop);
-    ctx.stroke();
-
     // ══ 深度刻度：竖线在右贴条带，tick 向左伸出 ══
     const tickX = stripX - 5;   // 竖线与条带之间留空
     const tickLen = 7;          // 刻度线向左伸出长度
