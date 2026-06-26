@@ -377,9 +377,13 @@ function switchTo3D() {
     btnBrain.classList.add('active');
     btnSlice3D.disabled = false;
 
-    // 恢复 3D 切片方向 + 按钮状态
-    currentPlane = SLICE_3D_STATES[getCurrentSlice3DStateIndex()].plane;
-    syncSlice3DButton();
+    // 将 3D 切片平面同步为当前 2D 切面（toggle 回 3D 时保持一致）
+    setSlice3dPlane(currentPlane);
+    const state = SLICE_3D_STATES.find(s => s.plane === currentPlane);
+    if (state) {
+        currentPlane = state.plane;
+        syncSlice3DButton(state);
+    }
 
     // 3D 切片平面可见性
     if (slice3dMesh) slice3dMesh.visible = isSlice3dActive() && !!currentSliceData;
@@ -395,7 +399,10 @@ function switchTo3D() {
  * 切换到指定切面的 2D 切片大图。
  * 若当前已在该切面，则返回 3D 视图（toggle 行为）。
  *
- * @param {string} plane - 'coronal' | 'sagittal' | 'horizontal'
+ * Bregma 对齐切面：coronal / sagittal / horizontal。
+ * 探针切面 (probe)：依赖当前 pitch/rot 位姿，无有效位姿时可能无意义。
+ *
+ * @param {string} plane - 'coronal' | 'sagittal' | 'horizontal' | 'probe'
  */
 function switchToSlice(plane) {
     // 已在 2D 且同一平面 → 回到 3D
