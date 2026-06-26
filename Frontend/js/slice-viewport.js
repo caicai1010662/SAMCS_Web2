@@ -5,14 +5,17 @@
 // underlying canvas pixels or slice coordinate logic.
 // =============================================================================
 
-const MIN_SCALE = 1;
-const MAX_SCALE = 6;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 6;
 const WHEEL_ZOOM_SPEED = 0.0016;
 const PAN_MARGIN_PX = 80;
 
 let wrapperEl = null;
 let canvasEl = null;
-let scale = 1;
+let zoom = 1;
+let fitScale = 1;
+let baseX = 0;
+let baseY = 0;
 let offsetX = 0;
 let offsetY = 0;
 let isDragging = false;
@@ -25,22 +28,42 @@ function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
 }
 
+function computeFit() {
+    if (!wrapperEl || !canvasEl) return;
+    const wrapperRect = wrapperEl.getBoundingClientRect();
+    const canvasW = canvasEl.width || canvasEl.clientWidth || 1;
+    const canvasH = canvasEl.height || canvasEl.clientHeight || 1;
+    const availableW = Math.max(1, wrapperRect.width - 16);
+    const availableH = Math.max(1, wrapperRect.height - 16);
+
+    fitScale = Math.min(1, availableW / canvasW, availableH / canvasH);
+    baseX = (wrapperRect.width - canvasW * fitScale) / 2;
+    baseY = (wrapperRect.height - canvasH * fitScale) / 2;
+
+    canvasEl.style.width = `${canvasW}px`;
+    canvasEl.style.height = `${canvasH}px`;
+}
+
 function applyViewportTransform() {
     if (!canvasEl) return;
-    canvasEl.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
-    canvasEl.style.cursor = scale > 1 ? (isDragging ? 'grabbing' : 'grab') : 'zoom-in';
+    const scale = fitScale * zoom;
+    canvasEl.style.transform = `translate(${baseX + offsetX}px, ${baseY + offsetY}px) scale(${scale})`;
+    canvasEl.style.cursor = zoom > 1 ? (isDragging ? 'grabbing' : 'grab') : 'zoom-in';
 }
 
 function constrainPan() {
     if (!wrapperEl || !canvasEl) return;
-    if (scale <= MIN_SCALE) {
+    if (zoom <= MIN_ZOOM) {
         offsetX = 0;
         offsetY = 0;
         return;
     }
 
-    const extraW = Math.max(0, canvasEl.clientWidth * scale - canvasEl.clientWidth);
-    const extraH = Math.max(0, canvasEl.clientHeight * scale - canvasEl.clientHeight);
+    const scaledW = canvasEl.width * fitScale * zoom;
+    const scaledH = canvasEl.height * fitScale * zoom;
+    const wrapperRect = wrapperEl.getBoundingClientRect();
+    const extraW = Math.max(0, scaledW - wrapperRect.width);
+    const extraH = Math.max(0, scaledH - wrapperRect.height);
     const limitX = extraW + PAN_MARGIN_PX;
     const limitY = extraH + PAN_MARGIN_PX;
     offsetX = clamp(offsetX, -limitX, limitX);
@@ -49,19 +72,22 @@ function constrainPan() {
 
 function setScaleAtPointer(nextScale, clientX, clientY) {
     if (!wrapperEl || !canvasEl) return;
-    const prevScale = scale;
-    nextScale = clamp(nextScale, MIN_SCALE, MAX_SCALE);
-    if (Math.abs(nextScale - prevScale) < 0.0001) return;
+    computeFit();
+    const prevZoom = zoom;
+    const prevScale = fitScale * prevZoom;
+    nextScale = clamp(nextScale, MIN_ZOOM, MAX_ZOOM);
+    if (Math.abs(nextScale - prevZoom) < 0.0001) return;
 
     const wrapperRect = wrapperEl.getBoundingClientRect();
-    const localX = clientX - wrapperRect.left - canvasEl.offsetLeft;
-    const localY = clientY - wrapperRect.top - canvasEl.offsetTop;
-    const contentX = (localX - offsetX) / prevScale;
-    const contentY = (localY - offsetY) / prevScale;
+    const localX = clientX - wrapperRect.left;
+    const localY = clientY - wrapperRect.top;
+    const contentX = (localX - baseX - offsetX) / prevScale;
+    const contentY = (localY - baseY - offsetY) / prevScale;
 
-    scale = nextScale;
-    offsetX = localX - contentX * scale;
-    offsetY = localY - contentY * scale;
+    zoom = nextScale;
+    const newScale = fitScale * zoom;
+    offsetX = localX - baseX - contentX * newScale;
+    offsetY = localY - baseY - contentY * newScale;
     constrainPan();
     applyViewportTransform();
 }
@@ -70,11 +96,11 @@ function handleWheel(event) {
     if (!wrapperEl || !canvasEl) return;
     event.preventDefault();
     const zoomFactor = Math.exp(-event.deltaY * WHEEL_ZOOM_SPEED);
-    setScaleAtPointer(scale * zoomFactor, event.clientX, event.clientY);
+    setScaleAtPointer(zoom * zoomFactor, event.clientX, event.clientY);
 }
 
 function handlePointerDown(event) {
-    if (event.button !== 0 || scale <= MIN_SCALE) return;
+    if (event.button !== 0 || zoom <= MIN_ZOOM) return;
     event.preventDefault();
     isDragging = true;
     dragStartX = event.clientX;
@@ -108,14 +134,16 @@ function finishDrag(event) {
 }
 
 export function resetSliceViewport() {
-    scale = 1;
+    zoom = 1;
     offsetX = 0;
     offsetY = 0;
     isDragging = false;
+    computeFit();
     applyViewportTransform();
 }
 
 export function syncSliceViewport() {
+    computeFit();
     constrainPan();
     applyViewportTransform();
 }

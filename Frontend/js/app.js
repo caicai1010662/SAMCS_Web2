@@ -252,6 +252,7 @@ async function updateKinematics() {
 
     // TargetPoint Bregma 坐标（用于显示 + 后端采样）
     updateTargetPointDisplay(tpAP, tpDV, tpML);
+    updateRegionInfo(vAP, vDV, vML, brainDict);
 
     // ── Step 5: 更新探针 3D 模型（尖端在 TargetPoint）──
     updateProbePose(targetPoint, direction);
@@ -302,8 +303,7 @@ async function updateKinematics() {
     );
     syncSliceViewport();
 
-    // ── Step 11: 查询体素脑区名称 ──
-    updateRegionInfo(vAP, vDV, vML, brainDict);
+    // ── Step 11: 脑区名称查询已在 TargetPoint 计算后立即触发 ──
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
