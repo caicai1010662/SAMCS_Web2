@@ -81,6 +81,10 @@ function transformDisplayPoint(x, y, W, H, displayTransform) {
     return { x, y };
 }
 
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+}
+
 function putImageDataForDisplay(ctx, imgData, displayTransform) {
     if (displayTransform === 'none') {
         ctx.putImageData(imgData, 0, 0);
@@ -329,9 +333,16 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
         if (onBaseImageReady) onBaseImageReady(currentBaseImageData, baseImageKey);
     }
 
-    // ---- 探针十字线 + 红点标记 ----
-    if (currentAnnotationData && brainDict && Object.keys(brainDict).length > 0) {
-        const labels = computeSliceLabels(currentAnnotationData, W, H, brainDict, ctx2d);
+    // ---- 脑区缩写标签（仅脑区着色模式）----
+    if (layerMode === 'annotation' && currentAnnotationData && brainDict && Object.keys(brainDict).length > 0) {
+        const focusX = Math.round(clamp(crossX, 0, W - 1));
+        const focusY = Math.round(clamp(crossY, 0, H - 1));
+        const focusRegionId = currentAnnotationData[focusY * W + focusX] || -1;
+        const labels = computeSliceLabels(currentAnnotationData, W, H, brainDict, ctx2d, {
+            focusRegionId,
+            minArea: 900,
+            maxCount: 56,
+        });
         drawSliceLabels(ctx2d, labels, { displayTransform, width: W, height: H });
     }
 

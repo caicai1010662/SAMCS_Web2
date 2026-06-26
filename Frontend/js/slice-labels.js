@@ -11,21 +11,21 @@
 // 依赖: 无外部模块依赖（纯 Canvas 2D 计算）
 // =============================================================================
 
-export const LABEL_MIN_AREA_PX = 140;
+export const LABEL_MIN_AREA_PX = 900;
 export const LABEL_FONT = '14px Arial, Helvetica, sans-serif';
-export const LABEL_MAX_COUNT = 260;
+export const LABEL_MAX_COUNT = 56;
 export const LABEL_PADDING_PX = 4;
 
 const LABEL_FONT_FAMILY = 'Arial, Helvetica, sans-serif';
 const LABEL_FONT_TIERS = [
-    { size: 14, minArea: 700, padding: 5 },
-    { size: 12, minArea: 360, padding: 4 },
-    { size: 10, minArea: 220, padding: 3 },
-    { size: 9, minArea: LABEL_MIN_AREA_PX, padding: 2 },
+    { size: 14, minArea: 3200, padding: 5 },
+    { size: 12, minArea: 1800, padding: 4 },
+    { size: 10, minArea: LABEL_MIN_AREA_PX, padding: 3 },
 ];
+const FOCUS_LABEL_MIN_AREA_PX = 80;
 const LABEL_MIN_WIDTH_EXTRA_PX = 4;
 const LABEL_MIN_HEIGHT_EXTRA_PX = 3;
-const LABEL_COLLISION_GAP_PX = 1;
+const LABEL_COLLISION_GAP_PX = 6;
 
 const labelCache = new WeakMap();
 
@@ -109,17 +109,26 @@ function chooseAnchorForLabel(component, componentPixels, W, H, width, height) {
     };
 }
 
-function makeLabelCandidate(component, componentPixels, W, H, brainDict, ctx) {
+function getRegionDepth(info) {
+    const depth = Number(info && info.depth);
+    return Number.isFinite(depth) ? depth : 99;
+}
+
+function makeLabelCandidate(component, componentPixels, W, H, brainDict, ctx, options) {
     const info = brainDict[component.regionId];
     const text = info && info.acronym ? info.acronym.trim() : '';
     if (!text) return null;
+
+    const isFocus = component.regionId === options.focusRegionId;
+    const minArea = isFocus ? FOCUS_LABEL_MIN_AREA_PX : options.minArea;
+    if (component.area < minArea) return null;
 
     const bboxWidth = component.maxX - component.minX + 1;
     const bboxHeight = component.maxY - component.minY + 1;
 
     let chosen = null;
     for (const tier of LABEL_FONT_TIERS) {
-        if (component.area < tier.minArea) continue;
+        if (!isFocus && component.area < tier.minArea) continue;
 
         ctx.font = getTierFont(tier);
         const textWidth = Math.ceil(ctx.measureText(text).width);
@@ -156,6 +165,8 @@ function makeLabelCandidate(component, componentPixels, W, H, brainDict, ctx) {
         fontSize: chosen.tier.size,
         regionId: component.regionId,
         area: component.area,
+        depth: getRegionDepth(info),
+        isFocus,
     };
 }
 
@@ -247,10 +258,22 @@ function findComponent(annotationData, W, H, startIndex, visited, stack, compone
  * @param {CanvasRenderingContext2D} ctx - 用于文本宽度测量的 2D 上下文
  * @returns {Array<{text:string,x:number,y:number,width:number,height:number,regionId:number,area:number}>}
  */
-export function computeSliceLabels(annotationData, W, H, brainDict, ctx) {
+export function computeSliceLabels(annotationData, W, H, brainDict, ctx, options = {}) {
     if (!annotationData || !brainDict || !ctx) return [];
 
-    const cacheKey = `${W}x${H}|white-anchor-v3|${getBrainDictVersion(brainDict)}`;
+    const labelOptions = {
+        focusRegionId: Number.isInteger(options.focusRegionId) ? options.focusRegionId : -1,
+        minArea: Number.isFinite(options.minArea) ? options.minArea : LABEL_MIN_AREA_PX,
+        maxCount: Number.isFinite(options.maxCount) ? options.maxCount : LABEL_MAX_COUNT,
+    };
+    const cacheKey = [
+        `${W}x${H}`,
+        'sparse-acronym-v1',
+        getBrainDictVersion(brainDict),
+        `focus=${labelOptions.focusRegionId}`,
+        `min=${labelOptions.minArea}`,
+        `max=${labelOptions.maxCount}`,
+    ].join('|');
     const cached = getCachedLabels(annotationData, cacheKey);
     if (cached) return cached;
 
@@ -271,16 +294,23 @@ export function computeSliceLabels(annotationData, W, H, brainDict, ctx) {
         }
 
         const component = findComponent(annotationData, W, H, index, visited, stack, componentPixels);
-        if (component.area < LABEL_MIN_AREA_PX) continue;
+        if (
+            component.area < labelOptions.minArea &&
+            component.regionId !== labelOptions.focusRegionId
+        ) continue;
 
-        const candidate = makeLabelCandidate(component, componentPixels, W, H, brainDict, ctx);
+        const candidate = makeLabelCandidate(
+            component, componentPixels, W, H, brainDict, ctx, labelOptions,
+        );
         if (candidate) candidates.push(candidate);
     }
 
     ctx.restore();
 
     candidates.sort((a, b) => {
+        if (a.isFocus !== b.isFocus) return a.isFocus ? -1 : 1;
         if (b.fontSize !== a.fontSize) return b.fontSize - a.fontSize;
+        if (a.depth !== b.depth) return a.depth - b.depth;
         return b.area - a.area;
     });
 
@@ -291,7 +321,7 @@ export function computeSliceLabels(annotationData, W, H, brainDict, ctx) {
         if (labels.some(label => boxesOverlap(candidate, label))) continue;
 
         labels.push(candidate);
-        if (labels.length >= LABEL_MAX_COUNT) break;
+        if (labels.length >= labelOptions.maxCount) break;
     }
 
     setCachedLabels(annotationData, cacheKey, labels);
@@ -300,7 +330,7 @@ export function computeSliceLabels(annotationData, W, H, brainDict, ctx) {
 
 /**
  * 将 computeSliceLabels 计算出的标签绘制到 Canvas。
- * 使用红色文本居中绘制，字号由标签对象的 font 属性指定。
+ * 使用纯黑色缩写居中绘制，字号由标签对象的 font 属性指定。
  *
  * @param {CanvasRenderingContext2D} ctx - 2D 渲染上下文
  * @param {Array} labels - computeSliceLabels 的输出数组
@@ -312,10 +342,10 @@ export function drawSliceLabels(ctx, labels, options = {}) {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ff0000';
 
     for (const label of labels) {
         ctx.font = label.font || LABEL_FONT;
+        ctx.fillStyle = '#000000';
         const rawX = label.textX ?? label.x + label.width / 2;
         const rawY = label.textY ?? label.y + label.height / 2;
         let x = rawX;
