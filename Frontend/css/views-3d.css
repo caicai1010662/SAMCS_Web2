@@ -277,12 +277,12 @@
 #regionInfo3d #regionFullName3d {
     font-size: 13px;
     font-weight: 400;
-    color: var(--text-muted);
+    color: var(--text-main);
 }
 
 #regionInfo3d #regionAcronym3d::after {
     content: ' — ';
-    color: var(--text-muted);
+    color: var(--text-main);
     font-weight: 400;
 }
 
