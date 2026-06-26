@@ -308,7 +308,7 @@ export function computeSliceLabels(annotationData, W, H, brainDict, ctx) {
 export function drawSliceLabels(ctx, labels, options = {}) {
     if (!ctx || !labels || labels.length === 0) return;
 
-    const { flipX = false, width = 0 } = options;
+    const { displayTransform = 'none', width = 0, height = 0 } = options;
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -317,8 +317,15 @@ export function drawSliceLabels(ctx, labels, options = {}) {
     for (const label of labels) {
         ctx.font = label.font || LABEL_FONT;
         const rawX = label.textX ?? label.x + label.width / 2;
-        const x = flipX ? width - 1 - rawX : rawX;
-        const y = label.textY ?? label.y + label.height / 2;
+        const rawY = label.textY ?? label.y + label.height / 2;
+        let x = rawX;
+        let y = rawY;
+        if (displayTransform === 'flipX') {
+            x = width - 1 - rawX;
+        } else if (displayTransform === 'rotateCW') {
+            x = height - 1 - rawY;
+            y = rawX;
+        }
         ctx.fillText(label.text, x, y);
     }
 

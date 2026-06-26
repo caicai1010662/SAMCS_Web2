@@ -204,13 +204,6 @@ export function projectProbeSlicePoint(point, center, bl, pitch, rot) {
     };
 }
 
-export function getProbeSliceOverlay(entry, target, bl, pitch, rot) {
-    return {
-        entry: projectProbeSlicePoint(entry, target, bl, pitch, rot),
-        target: projectProbeSlicePoint(target, target, bl, pitch, rot),
-    };
-}
-
 /**
  * 计算切片的几何参数: 宽度、高度、十字线位置。
  */

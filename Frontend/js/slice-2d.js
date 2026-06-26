@@ -66,8 +66,23 @@ let pendingDrawArgs = null;
 const displayCanvas = document.createElement('canvas');
 const displayCtx = displayCanvas.getContext('2d');
 
-function putImageDataForDisplay(ctx, imgData, flipX) {
-    if (!flipX) {
+function getDisplayGeometry(W, H, displayTransform) {
+    if (displayTransform === 'rotateCW') return { W: H, H: W };
+    return { W, H };
+}
+
+function transformDisplayPoint(x, y, W, H, displayTransform) {
+    if (displayTransform === 'flipX') {
+        return { x: W - 1 - x, y };
+    }
+    if (displayTransform === 'rotateCW') {
+        return { x: H - 1 - y, y: x };
+    }
+    return { x, y };
+}
+
+function putImageDataForDisplay(ctx, imgData, displayTransform) {
+    if (displayTransform === 'none') {
         ctx.putImageData(imgData, 0, 0);
         return;
     }
@@ -78,12 +93,86 @@ function putImageDataForDisplay(ctx, imgData, flipX) {
     }
     displayCtx.putImageData(imgData, 0, 0);
     ctx.save();
-    ctx.clearRect(0, 0, imgData.width, imgData.height);
+    const display = getDisplayGeometry(imgData.width, imgData.height, displayTransform);
+    ctx.clearRect(0, 0, display.W, display.H);
     ctx.globalCompositeOperation = 'copy';
-    ctx.translate(imgData.width, 0);
-    ctx.scale(-1, 1);
+    if (displayTransform === 'flipX') {
+        ctx.translate(imgData.width, 0);
+        ctx.scale(-1, 1);
+    } else if (displayTransform === 'rotateCW') {
+        ctx.translate(imgData.height, 0);
+        ctx.rotate(Math.PI / 2);
+    }
     ctx.drawImage(displayCanvas, 0, 0);
     ctx.restore();
+}
+
+function hasPoint(point) {
+    return point && Number.isFinite(point.x) && Number.isFinite(point.y);
+}
+
+function strokeOverlayLine(ctx, from, to, style) {
+    if (!hasPoint(from) || !hasPoint(to)) return;
+    ctx.save();
+    ctx.strokeStyle = style.color;
+    ctx.lineWidth = style.width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.setLineDash(style.dash || []);
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+    ctx.restore();
+}
+
+function fillOverlayPoint(ctx, point, radius, fill, stroke = null) {
+    if (!hasPoint(point)) return;
+    ctx.save();
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    if (stroke) {
+        ctx.strokeStyle = stroke.color;
+        ctx.lineWidth = stroke.width;
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function drawProbeModelOverlay(ctx, overlay) {
+    if (!overlay) return;
+    const blue = 'rgba(0, 82, 255, 0.96)';
+    const blueSoft = 'rgba(0, 82, 255, 0.72)';
+    const red = 'rgba(255, 51, 51, 0.95)';
+
+    strokeOverlayLine(ctx, overlay.target, overlay.guideEnd, {
+        color: red,
+        width: 2.5,
+        dash: [5, 7],
+    });
+    if (overlay.contact) {
+        strokeOverlayLine(ctx, overlay.contact, overlay.target, {
+            color: blue,
+            width: 3,
+            dash: [8, 5],
+        });
+    }
+    strokeOverlayLine(ctx, overlay.shaftTail, overlay.target, {
+        color: blue,
+        width: 6,
+    });
+
+    fillOverlayPoint(ctx, overlay.entry, 3, blueSoft);
+    fillOverlayPoint(ctx, overlay.contact, 5, blue, {
+        color: 'rgba(255, 255, 255, 0.95)',
+        width: 2,
+    });
+    fillOverlayPoint(ctx, overlay.target, 5, blue, {
+        color: 'rgba(255, 255, 255, 0.95)',
+        width: 2,
+    });
 }
 
 /**
@@ -131,8 +220,8 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
     if (!currentSliceData) return;
 
     sliceStatusEl.innerText = '';
-    const flipX = !!renderOptions.flipX;
-    const displayCrossX = flipX ? W - 1 - crossX : crossX;
+    const displayTransform = renderOptions.displayTransform || 'none';
+    const displayCross = transformDisplayPoint(crossX, crossY, W, H, displayTransform);
 
     const baseImageKey = [
         currentSliceKey, W, H,
@@ -207,7 +296,7 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
             }
         }
 
-        putImageDataForDisplay(ctx2d, imgData, flipX);
+        putImageDataForDisplay(ctx2d, imgData, displayTransform);
 
         // 通知 3D 切片模块
         if (onBaseImageReady) onBaseImageReady(imgData, baseImageKey);
@@ -215,49 +304,14 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
         currentBaseImageData = imgData;
         currentBaseImageKey = baseImageKey;
     } else {
-        putImageDataForDisplay(ctx2d, currentBaseImageData, flipX);
+        putImageDataForDisplay(ctx2d, currentBaseImageData, displayTransform);
         if (onBaseImageReady) onBaseImageReady(currentBaseImageData, baseImageKey);
     }
 
     // ---- 探针十字线 + 红点标记 ----
     if (currentAnnotationData && brainDict && Object.keys(brainDict).length > 0) {
         const labels = computeSliceLabels(currentAnnotationData, W, H, brainDict, ctx2d);
-        drawSliceLabels(ctx2d, labels, { flipX, width: W });
-    }
-
-    if (renderOptions.probeOverlay) {
-        const { entry, target } = renderOptions.probeOverlay;
-        ctx2d.save();
-        ctx2d.strokeStyle = 'rgba(0, 68, 255, 0.95)';
-        ctx2d.fillStyle = 'rgba(0, 68, 255, 0.95)';
-        ctx2d.lineWidth = 4;
-        ctx2d.lineCap = 'round';
-        ctx2d.setLineDash([8, 5]);
-        // 电极入点 → TargetPoint 蓝虚线
-        ctx2d.beginPath();
-        ctx2d.moveTo(entry.x, entry.y);
-        ctx2d.lineTo(target.x, target.y);
-        ctx2d.stroke();
-        // 电极入点蓝色实心圆
-        ctx2d.setLineDash([]);
-        ctx2d.beginPath();
-        ctx2d.arc(entry.x, entry.y, 4, 0, Math.PI * 2);
-        ctx2d.fill();
-        ctx2d.restore();
-    }
-
-    if (renderOptions.contactTargetOverlay) {
-        const { entry: contact, target } = renderOptions.contactTargetOverlay;
-        ctx2d.save();
-        ctx2d.strokeStyle = 'rgba(45, 97, 255, 0.95)';
-        ctx2d.lineWidth = 3;
-        ctx2d.lineCap = 'round';
-        ctx2d.setLineDash([8, 5]);
-        ctx2d.beginPath();
-        ctx2d.moveTo(contact.x, contact.y);
-        ctx2d.lineTo(target.x, target.y);
-        ctx2d.stroke();
-        ctx2d.restore();
+        drawSliceLabels(ctx2d, labels, { displayTransform, width: W, height: H });
     }
 
     // 探针尖端十字线 — 蓝色虚线
@@ -265,18 +319,21 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
     ctx2d.lineWidth = 2.0;
     ctx2d.setLineDash([8, 5]);
     ctx2d.beginPath();
-    ctx2d.moveTo(displayCrossX, 0);
-    ctx2d.lineTo(displayCrossX, H);
-    ctx2d.moveTo(0, crossY);
-    ctx2d.lineTo(W, crossY);
+    const displayGeom = getDisplayGeometry(W, H, displayTransform);
+    ctx2d.moveTo(displayCross.x, 0);
+    ctx2d.lineTo(displayCross.x, displayGeom.H);
+    ctx2d.moveTo(0, displayCross.y);
+    ctx2d.lineTo(displayGeom.W, displayCross.y);
     ctx2d.stroke();
     ctx2d.setLineDash([]);
 
     // 探针尖端圆点 — 蓝色实心
     ctx2d.fillStyle = 'rgb(0, 89, 254)';
     ctx2d.beginPath();
-    ctx2d.arc(displayCrossX, crossY, 5, 0, Math.PI * 2);
+    ctx2d.arc(displayCross.x, displayCross.y, 5, 0, Math.PI * 2);
     ctx2d.fill();
+
+    drawProbeModelOverlay(ctx2d, renderOptions.probeModelOverlay);
 }
 
 /**
@@ -288,13 +345,17 @@ export function drawSliceForPlane(ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
     if (!currentSliceData) return;
 
     const { pitch = 90, rot = 0 } = renderOptions;
+    const displayTransform = currentPlane === 'sagittal'
+        ? 'flipX'
+        : (currentPlane === 'horizontal' ? 'rotateCW' : 'none');
     const viewOptions = {
         ...renderOptions,
-        flipX: currentPlane === 'sagittal',
+        displayTransform,
     };
     const { W, H, crossX, crossY } = getSliceGeometry(ap, ml, dv, bl, currentPlane, pitch, rot);
-    if (canvas2d.width !== W) canvas2d.width = W;
-    if (canvas2d.height !== H) canvas2d.height = H;
+    const displayGeom = getDisplayGeometry(W, H, displayTransform);
+    if (canvas2d.width !== displayGeom.W) canvas2d.width = displayGeom.W;
+    if (canvas2d.height !== displayGeom.H) canvas2d.height = displayGeom.H;
 
     draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
                  currentSliceKey, brainDict, onBaseImageReady, viewOptions);

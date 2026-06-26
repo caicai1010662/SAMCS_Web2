@@ -41,7 +41,7 @@ import {
     currentSliceKey, resetSliceCoord,
 } from './data-fetch.js';
 import {
-    getProbeSliceOverlay, AP_SIZE_FULL, DV_SIZE_FULL, ML_SIZE_FULL,
+    projectProbeSlicePoint, AP_SIZE_FULL, DV_SIZE_FULL, ML_SIZE_FULL,
 } from './coords.js';
 import { contactPoint, updateCollisionDetection, hideContactMarker, setContactPointChangeCallback } from './collision-detect.js';
 import { readProbeSliders, computeProbeState } from './probe-state.js';
@@ -62,6 +62,9 @@ let lastBregmaAP = 0, lastBregmaML = 0, lastBregmaDV = 0, lastBL = 4.1;
 let lastEntryAP = 0, lastEntryML = 0, lastEntryDV = 0;
 let lastPitch = 90, lastRot = 0;
 let lastProbeDirection = new THREE.Vector3(0, -1, 0);
+
+const PROBE_MODEL_LENGTH_MM = 2.0;
+const PROBE_GUIDE_LENGTH_MM = 2.0;
 
 /** 当前切面类型 ('coronal' | 'sagittal' | 'horizontal' | 'probe') */
 let currentPlane = 'coronal';
@@ -314,27 +317,42 @@ function getCurrentSliceRenderOptions(ap, ml, dv, bl) {
     };
     if (currentPlane !== 'probe') return options;
 
-    options.probeOverlay = getProbeSliceOverlay(
-        { ap: lastEntryAP, ml: lastEntryML, dv: lastEntryDV },
-        { ap, ml, dv },
-        bl,
-        lastPitch,
-        lastRot,
-    );
-    if (contactPoint.hasContact) {
-        options.contactTargetOverlay = getProbeSliceOverlay(
-            {
-                ap: contactPoint.bregma.ap,
-                ml: contactPoint.bregma.ml,
-                dv: contactPoint.bregma.dv,
-            },
-            { ap, ml, dv },
-            bl,
-            lastPitch,
-            lastRot,
-        );
-    }
+    options.probeModelOverlay = buildProbeModelOverlay(ap, ml, dv, bl);
     return options;
+}
+
+function vectorToBregmaPoint(point) {
+    return {
+        ap: point.x,
+        ml: point.z,
+        dv: -point.y,
+    };
+}
+
+function buildProbeModelOverlay(ap, ml, dv, bl) {
+    const target = { ap, ml, dv };
+    const direction = lastProbeDirection.clone();
+    if (direction.lengthSq() < 1e-12) return null;
+    direction.normalize();
+
+    const targetWorld = new THREE.Vector3(ap, -dv, ml);
+    const shaftTail = targetWorld.clone().addScaledVector(direction, -PROBE_MODEL_LENGTH_MM);
+    const guideEnd = targetWorld.clone().addScaledVector(direction, PROBE_GUIDE_LENGTH_MM);
+    const entry = { ap: lastEntryAP, ml: lastEntryML, dv: lastEntryDV };
+    const contact = contactPoint.hasContact ? {
+        ap: contactPoint.bregma.ap,
+        ml: contactPoint.bregma.ml,
+        dv: contactPoint.bregma.dv,
+    } : null;
+    const project = (point) => projectProbeSlicePoint(point, target, bl, lastPitch, lastRot);
+
+    return {
+        shaftTail: project(vectorToBregmaPoint(shaftTail)),
+        target: project(target),
+        guideEnd: project(vectorToBregmaPoint(guideEnd)),
+        entry: project(entry),
+        contact: contact ? project(contact) : null,
+    };
 }
 
 function triggerDraw2D() {
