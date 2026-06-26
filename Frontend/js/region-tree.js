@@ -8,7 +8,8 @@
 /**
  * 从脑区字典构建本体树查询结构。
  *
- * @param {Object} brainDict - { rowIndex: { id, parent_structure_id, depth, ... } }
+ * @param {Object} brainDict - { labelIndex: { id, parent_structure_id, depth, ... } }
+ *   labelIndex is the 1-based structure_tree row number stored in annotation_volume_10um_by_index.npy.
  * @returns {{
  *   parentMap: Map<number, number|null>,
  *   depthMap: Map<number, number>,

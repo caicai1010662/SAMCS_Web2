@@ -8,7 +8,7 @@
 
 | 文件 | 路径 | 大小 | 格式 | 说明 |
 |------|------|------|------|------|
-| 标注矩阵 | `C:/SAMCS_Data/annotation_volume_10um_by_index.npy` | ~2.3 GB | NumPy .npy, int16 | Allen CCF v3 脑区标签，值 1~N 对应脑区 ID |
+| 标注矩阵 | `C:/SAMCS_Data/annotation_volume_10um_by_index.npy` | ~2.3 GB | NumPy .npy, int16 | Allen CCF v3 脑区标签，值为 1-based 的 `structure_tree_safe_2017.csv` 行号 |
 | 模板矩阵 | `C:/SAMCS_Data/template_volume_10um.npy` | ~2.3 GB | NumPy .npy, uint16 | Nissl 染色灰度模板，用于生成解剖背景切片 |
 
 两个文件维度均为 `(1320, 800, 1140)`，10 μm 各向同性分辨率。
@@ -19,7 +19,7 @@
 |------|------|------|------|
 | 脑模型 | `Data/brain_10um.glb` | ~12.3 MB | 最高精度 3D 脑表面模型（Draco 压缩） |
 | 脑模型 | `Data/brain_20um.glb` ~ `brain_100um.glb` | 0.1~3.4 MB | 多级 LOD（前端可切换精度） |
-| 脑区字典 | `Data/structure_tree_safe_2017.csv` | 221 KB | Allen CCF v3 脑区 ID→名称映射 |
+| 脑区字典 | `Data/structure_tree_safe_2017.csv` | 221 KB | Allen CCF v3 脑区行号、ID、缩写、名称和颜色映射 |
 | 网站图标 | `Data/BlackCatSheriff.ico` | 4 KB | favicon |
 
 ### 1.3 参考文件（非必需）

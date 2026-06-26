@@ -134,7 +134,9 @@ async function autoLoadDictionary() {
                             parseInt(row.color_hex_triplet.substring(4, 6), 16) || 0,
                         ];
                     }
-                    brainDict[index] = row;
+                    // annotation_volume_10um_by_index.npy uses 1-based
+                    // structure_tree row numbers, matching the MATLAB atlas tools.
+                    brainDict[index + 1] = row;
                 });
                 console.log('Brain dictionary loaded:', Object.keys(brainDict).length, 'records');
                 const regionTree = buildRegionTree(brainDict);

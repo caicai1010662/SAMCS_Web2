@@ -30,7 +30,7 @@ slice-2d.js: draw2DCanvas()
 
 ### 1.3 CSV 数据字段
 
-`structure_tree_safe_2017.csv` 列名（PapaParse 解析后存入 `brainDict[rowIndex]`）：
+`structure_tree_safe_2017.csv` 列名（PapaParse 解析后存入 `brainDict[labelIndex]`，其中 `labelIndex = CSV 行号 + 1`）：
 
 ```
 id, atlas_id, name, acronym, st_level, ontology_id, hemisphere_id,
@@ -40,11 +40,11 @@ structure_id_path, color_hex_triplet, ...
 
 前端 `app.js` 额外添加：`row.rgb = [R, G, B]`（从 `color_hex_triplet` 解析）。
 
-**关键发现：`brainDict[regionId].depth` 已可用**，即该脑区在 Allen CCF 本体树中的深度（0=root）。标签系统可以直接使用此字段实现层级区分，无需额外数据加载。
+**关键发现：`brainDict[regionId].depth` 已可用**，即该脑区在 Allen CCF 本体树中的深度（0=root）。这里的 `regionId` 是 by-index 标注体中的 1-based 行号，不是 Allen 结构 ID。标签系统可以直接使用此字段实现层级区分，无需额外数据加载。
 
 `region-tree.js` 暴露的查询接口：
-- `depthMap: Map<rowIndex, depth>` — 每个脑区的层级深度
-- `parentMap: Map<rowIndex, parentRowIndex>` — 父节点映射
+- `depthMap: Map<labelIndex, depth>` — 每个脑区的层级深度
+- `parentMap: Map<labelIndex, parentLabelIndex>` — 父节点映射
 - `getLCA(a, b): number` — 两个脑区的最近公共祖先深度
 
 ### 1.4 当前算法流程

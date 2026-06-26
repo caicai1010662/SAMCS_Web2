@@ -91,7 +91,7 @@ Frontend/js/region-tree.js
  * 从 brainDict 构建脑区本体树查询结构。
  *
  * @param {Object} brainDict — { rowIndex: { parent_structure_id, depth, id, ... } }
- *   其中 rowIndex 是 CSV 行号 (0-based)，与 annotation 体数据中的值一致。
+ *   其中 rowIndex 是 CSV 行号 + 1 的 1-based 标签值，与 annotation 体数据中的值一致。
  *   parent_structure_id 是 Allen CCF 结构 ID (字符串或数字)。
  *   depth 是树深度 (字符串或数字)。
  *   id 是 Allen CCF 结构 ID。
@@ -675,7 +675,7 @@ complete: function (results) {
 ### annotation 体数据
 
 - 文件：`annotation_volume_10um_by_index.npy`
-- 值域：行索引（0-based），对应 `brainDict` 的 key
+- 值域：行索引（1-based），对应 `brainDict` 的 key
 - 特殊值：0 = 脑外，1 = 纤维束/脑室（视为非脑组织）
 - 切片形状：冠状 (ML×DV)、矢状 (AP×DV)、水平 (AP×ML)
 
