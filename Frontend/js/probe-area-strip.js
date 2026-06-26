@@ -61,6 +61,7 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     const usableH = height - padTop - padBottom;
     // 固定显示 0→2mm，与红虚线长度一致
     const maxDepth = 2.0;
+    const minSeparatorSegmentH = 2;
 
     // ══ 画脑区色块 ══
     segs.forEach(seg => {
@@ -76,8 +77,8 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
         ctx.fillStyle = fillStyle;
         ctx.fillRect(stripX, y0, stripW, Math.max(1, y1 - y0));
 
-        // 段间分隔线
-        if (seg.depth_start > 0.001) {
+        // 段间分隔线：极短分段不画白线，避免高频采样抖动形成细密条纹。
+        if (seg.depth_start > 0.001 && (y1 - y0) >= minSeparatorSegmentH) {
             ctx.strokeStyle = 'rgba(255,255,255,0.9)';
             ctx.lineWidth = 1;
             ctx.beginPath();

@@ -305,9 +305,10 @@ export function computeSliceLabels(annotationData, W, H, brainDict, ctx) {
  * @param {CanvasRenderingContext2D} ctx - 2D 渲染上下文
  * @param {Array} labels - computeSliceLabels 的输出数组
  */
-export function drawSliceLabels(ctx, labels) {
+export function drawSliceLabels(ctx, labels, options = {}) {
     if (!ctx || !labels || labels.length === 0) return;
 
+    const { flipX = false, width = 0 } = options;
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -315,7 +316,8 @@ export function drawSliceLabels(ctx, labels) {
 
     for (const label of labels) {
         ctx.font = label.font || LABEL_FONT;
-        const x = label.textX ?? label.x + label.width / 2;
+        const rawX = label.textX ?? label.x + label.width / 2;
+        const x = flipX ? width - 1 - rawX : rawX;
         const y = label.textY ?? label.y + label.height / 2;
         ctx.fillText(label.text, x, y);
     }

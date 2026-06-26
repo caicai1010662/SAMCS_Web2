@@ -63,6 +63,28 @@ export function useSliceData(cacheKey, sliceEntry, setState) {
 
 let pendingDrawFrame = 0;
 let pendingDrawArgs = null;
+const displayCanvas = document.createElement('canvas');
+const displayCtx = displayCanvas.getContext('2d');
+
+function putImageDataForDisplay(ctx, imgData, flipX) {
+    if (!flipX) {
+        ctx.putImageData(imgData, 0, 0);
+        return;
+    }
+
+    if (displayCanvas.width !== imgData.width || displayCanvas.height !== imgData.height) {
+        displayCanvas.width = imgData.width;
+        displayCanvas.height = imgData.height;
+    }
+    displayCtx.putImageData(imgData, 0, 0);
+    ctx.save();
+    ctx.clearRect(0, 0, imgData.width, imgData.height);
+    ctx.globalCompositeOperation = 'copy';
+    ctx.translate(imgData.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(displayCanvas, 0, 0);
+    ctx.restore();
+}
 
 /**
  * 请求在下一帧重绘 2D 切片 (requestAnimationFrame 去抖)。
@@ -109,6 +131,8 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
     if (!currentSliceData) return;
 
     sliceStatusEl.innerText = '';
+    const flipX = !!renderOptions.flipX;
+    const displayCrossX = flipX ? W - 1 - crossX : crossX;
 
     const baseImageKey = [
         currentSliceKey, W, H,
@@ -183,7 +207,7 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
             }
         }
 
-        ctx2d.putImageData(imgData, 0, 0);
+        putImageDataForDisplay(ctx2d, imgData, flipX);
 
         // 通知 3D 切片模块
         if (onBaseImageReady) onBaseImageReady(imgData, baseImageKey);
@@ -191,14 +215,14 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
         currentBaseImageData = imgData;
         currentBaseImageKey = baseImageKey;
     } else {
-        ctx2d.putImageData(currentBaseImageData, 0, 0);
+        putImageDataForDisplay(ctx2d, currentBaseImageData, flipX);
         if (onBaseImageReady) onBaseImageReady(currentBaseImageData, baseImageKey);
     }
 
     // ---- 探针十字线 + 红点标记 ----
     if (currentAnnotationData && brainDict && Object.keys(brainDict).length > 0) {
         const labels = computeSliceLabels(currentAnnotationData, W, H, brainDict, ctx2d);
-        drawSliceLabels(ctx2d, labels);
+        drawSliceLabels(ctx2d, labels, { flipX, width: W });
     }
 
     if (renderOptions.probeOverlay) {
@@ -241,8 +265,8 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
     ctx2d.lineWidth = 2.0;
     ctx2d.setLineDash([8, 5]);
     ctx2d.beginPath();
-    ctx2d.moveTo(crossX, 0);
-    ctx2d.lineTo(crossX, H);
+    ctx2d.moveTo(displayCrossX, 0);
+    ctx2d.lineTo(displayCrossX, H);
     ctx2d.moveTo(0, crossY);
     ctx2d.lineTo(W, crossY);
     ctx2d.stroke();
@@ -251,7 +275,7 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
     // 探针尖端圆点 — 蓝色实心
     ctx2d.fillStyle = 'rgb(0, 89, 254)';
     ctx2d.beginPath();
-    ctx2d.arc(crossX, crossY, 5, 0, Math.PI * 2);
+    ctx2d.arc(displayCrossX, crossY, 5, 0, Math.PI * 2);
     ctx2d.fill();
 }
 
@@ -264,10 +288,14 @@ export function drawSliceForPlane(ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
     if (!currentSliceData) return;
 
     const { pitch = 90, rot = 0 } = renderOptions;
+    const viewOptions = {
+        ...renderOptions,
+        flipX: currentPlane === 'sagittal',
+    };
     const { W, H, crossX, crossY } = getSliceGeometry(ap, ml, dv, bl, currentPlane, pitch, rot);
     if (canvas2d.width !== W) canvas2d.width = W;
     if (canvas2d.height !== H) canvas2d.height = H;
 
     draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
-                 currentSliceKey, brainDict, onBaseImageReady, renderOptions);
+                 currentSliceKey, brainDict, onBaseImageReady, viewOptions);
 }
