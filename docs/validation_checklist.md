@@ -77,13 +77,13 @@
 ## 6. 电极切片
 
 - [ ] 6.1 点击"电极切片"按钮 → 2D 电极切片大图显示
-- [ ] 6.2 电极切片显示蓝色探针模型（shaftTail → TargetPoint）+ TargetPoint 蓝点
-- [ ] 6.3 电极切片显示 ContactPoint 蓝点，以及 ContactPoint → TargetPoint 蓝色虚线（虚线样式 `[8,5]`）
+- [ ] 6.2 电极切片显示蓝色探针杆（实线，shaftTail → TargetPoint）
+- [ ] 6.3 电极切片显示 ContactPoint 蓝点 + ContactPoint → TargetPoint 蓝色虚线
 - [ ] 6.4 切换 Pitch/Rot 后电极切片宽度变化
 - [ ] 6.5 `Pitch=90` 时电极切片与冠状切片视觉接近
-- [ ] 6.6 电极切片显示 TargetPoint 沿进针方向继续延伸的红色虚线
-- [ ] 6.7 电极切片十字线为局部蓝色虚线，并带白色底描边以提升灰度模板上的可读性
-- [ ] 6.8 电极切片中蓝色探针模型比 ContactPoint 关系虚线更粗、更实，二者视觉层级可区分
+- [ ] 6.6 电极切片显示红色引导虚线（TargetPoint 沿进针方向向前延伸）
+- [ ] 6.7 电极切片不显示十字线
+- [ ] 6.8 电极切片探针覆盖层视觉简约：蓝杆实线 + ContactPoint 蓝虚线 + 红色引导虚线，与 3D 探针风格一致
 
 ## 7. ContactPoint 显示
 

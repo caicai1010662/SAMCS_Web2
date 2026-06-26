@@ -4,7 +4,7 @@
 // 绘制内容 (按图层顺序):
 //   1. 灰度底图 (Nissl 模板)
 //   2. 彩色脑区填充 + 层级化轮廓描边 (Allen CCF 本体树 LCA 分级)
-//   3. 白色十字线定位 + 红色圆点探针标记
+//   3. 蓝色十字线定位 + 探针覆盖层（蓝色杆+ContactPoint，红色引导虚线）
 //
 // 🔧可调: Nissl亮度系数(0.5) / 覆盖层透明度(0.9) / 轮廓颜色/半径
 // =============================================================================
@@ -148,73 +148,53 @@ function drawPositionMarker(ctx, point, radius = 5) {
     });
 }
 
-function drawCrosshair(ctx, point, displayGeom, isProbePlane) {
+function drawCrosshair(ctx, point, displayGeom) {
     if (!hasPoint(point)) return;
-    const halfLength = isProbePlane
-        ? Math.min(260, Math.max(120, Math.min(displayGeom.W, displayGeom.H) * 0.22))
-        : Infinity;
-    const x0 = Number.isFinite(halfLength) ? Math.max(0, point.x - halfLength) : 0;
-    const x1 = Number.isFinite(halfLength) ? Math.min(displayGeom.W, point.x + halfLength) : displayGeom.W;
-    const y0 = Number.isFinite(halfLength) ? Math.max(0, point.y - halfLength) : 0;
-    const y1 = Number.isFinite(halfLength) ? Math.min(displayGeom.H, point.y + halfLength) : displayGeom.H;
-
-    const stroke = (color, width) => {
-        ctx.save();
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width;
-        ctx.lineCap = 'round';
-        ctx.setLineDash([8, 5]);
-        ctx.beginPath();
-        ctx.moveTo(point.x, y0);
-        ctx.lineTo(point.x, y1);
-        ctx.moveTo(x0, point.y);
-        ctx.lineTo(x1, point.y);
-        ctx.stroke();
-        ctx.restore();
-    };
-
-    if (isProbePlane) stroke('rgba(255, 255, 255, 0.92)', 4.5);
-    stroke('rgba(0, 89, 254, 0.92)', isProbePlane ? 2.2 : 2.0);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0, 89, 254, 0.92)';
+    ctx.lineWidth = 2.0;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([8, 5]);
+    ctx.beginPath();
+    ctx.moveTo(point.x, 0);
+    ctx.lineTo(point.x, displayGeom.H);
+    ctx.moveTo(0, point.y);
+    ctx.lineTo(displayGeom.W, point.y);
+    ctx.stroke();
+    ctx.restore();
 }
 
 function drawProbeModelOverlay(ctx, overlay) {
     if (!overlay) return;
-    const probeBlue = 'rgba(0, 82, 255, 1.0)';
-    const relationBlue = 'rgba(0, 82, 255, 0.62)';
-    const blueSoft = 'rgba(0, 82, 255, 0.62)';
-    const shaftOutline = 'rgba(0, 24, 96, 0.72)';
-    const red = 'rgba(255, 51, 51, 0.95)';
+    const blue = 'rgba(0, 82, 255, 1.0)';      // 探针杆 + ContactPoint，匹配 3D 0x0052FF
+    const red = 'rgba(255, 51, 51, 0.95)';      // 引导虚线红，匹配 3D guideLine
 
-    strokeOverlayLine(ctx, overlay.target, overlay.guideEnd, {
-        color: red,
-        width: 2.2,
-        dash: [4, 7],
-    });
-    if (overlay.contact) {
-        strokeOverlayLine(ctx, overlay.contact, overlay.target, {
-            color: relationBlue,
-            width: 2.2,
-            dash: [6, 6],
-        });
-    }
+    // 探针杆 — 蓝色实线
     strokeOverlayLine(ctx, overlay.shaftTail, overlay.target, {
-        color: shaftOutline,
-        width: 9,
-    });
-    strokeOverlayLine(ctx, overlay.shaftTail, overlay.target, {
-        color: probeBlue,
+        color: blue,
         width: 6,
     });
 
-    fillOverlayPoint(ctx, overlay.entry, 3, blueSoft);
-    fillOverlayPoint(ctx, overlay.contact, 5, probeBlue, {
-        color: 'rgba(255, 255, 255, 0.95)',
-        width: 2.5,
+    // 引导虚线 — 红色，针尖沿进针方向向前
+    strokeOverlayLine(ctx, overlay.target, overlay.guideEnd, {
+        color: red,
+        width: 2.0,
+        dash: [4, 6],
     });
-    fillOverlayPoint(ctx, overlay.target, 5.5, probeBlue, {
-        color: 'rgba(255, 255, 255, 0.95)',
-        width: 2.5,
-    });
+
+    if (overlay.contact) {
+        // ContactPoint → TargetPoint 蓝色虚线，匹配 3D contactLine
+        strokeOverlayLine(ctx, overlay.contact, overlay.target, {
+            color: blue,
+            width: 2.0,
+            dash: [5, 5],
+        });
+        // ContactPoint 蓝点，匹配 3D contactMarker
+        fillOverlayPoint(ctx, overlay.contact, 3.5, blue);
+    }
+
+    // TargetPoint 蓝点（探针尖端）
+    fillOverlayPoint(ctx, overlay.target, 4.0, blue);
 }
 
 /**
@@ -358,8 +338,10 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
 
     const displayGeom = getDisplayGeometry(W, H, displayTransform);
     const isProbePlane = renderOptions.currentPlane === 'probe';
-    drawCrosshair(ctx2d, displayCross, displayGeom, isProbePlane);
-    drawPositionMarker(ctx2d, displayCross, isProbePlane ? 5.5 : 5);
+    if (!isProbePlane) {
+        drawCrosshair(ctx2d, displayCross, displayGeom);
+        drawPositionMarker(ctx2d, displayCross, 5);
+    }
 
     drawProbeModelOverlay(ctx2d, renderOptions.probeModelOverlay);
 }
