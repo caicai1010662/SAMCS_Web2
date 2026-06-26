@@ -141,37 +141,79 @@ function fillOverlayPoint(ctx, point, radius, fill, stroke = null) {
     ctx.restore();
 }
 
+function drawPositionMarker(ctx, point, radius = 5) {
+    fillOverlayPoint(ctx, point, radius, 'rgb(0, 89, 254)', {
+        color: 'rgba(255, 255, 255, 0.98)',
+        width: 2.5,
+    });
+}
+
+function drawCrosshair(ctx, point, displayGeom, isProbePlane) {
+    if (!hasPoint(point)) return;
+    const halfLength = isProbePlane
+        ? Math.min(260, Math.max(120, Math.min(displayGeom.W, displayGeom.H) * 0.22))
+        : Infinity;
+    const x0 = Number.isFinite(halfLength) ? Math.max(0, point.x - halfLength) : 0;
+    const x1 = Number.isFinite(halfLength) ? Math.min(displayGeom.W, point.x + halfLength) : displayGeom.W;
+    const y0 = Number.isFinite(halfLength) ? Math.max(0, point.y - halfLength) : 0;
+    const y1 = Number.isFinite(halfLength) ? Math.min(displayGeom.H, point.y + halfLength) : displayGeom.H;
+
+    const stroke = (color, width) => {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.lineCap = 'round';
+        ctx.setLineDash([8, 5]);
+        ctx.beginPath();
+        ctx.moveTo(point.x, y0);
+        ctx.lineTo(point.x, y1);
+        ctx.moveTo(x0, point.y);
+        ctx.lineTo(x1, point.y);
+        ctx.stroke();
+        ctx.restore();
+    };
+
+    if (isProbePlane) stroke('rgba(255, 255, 255, 0.92)', 4.5);
+    stroke('rgba(0, 89, 254, 0.92)', isProbePlane ? 2.2 : 2.0);
+}
+
 function drawProbeModelOverlay(ctx, overlay) {
     if (!overlay) return;
-    const blue = 'rgba(0, 82, 255, 0.96)';
-    const blueSoft = 'rgba(0, 82, 255, 0.72)';
+    const probeBlue = 'rgba(0, 82, 255, 1.0)';
+    const relationBlue = 'rgba(0, 82, 255, 0.62)';
+    const blueSoft = 'rgba(0, 82, 255, 0.62)';
+    const shaftOutline = 'rgba(0, 24, 96, 0.72)';
     const red = 'rgba(255, 51, 51, 0.95)';
 
     strokeOverlayLine(ctx, overlay.target, overlay.guideEnd, {
         color: red,
-        width: 2.5,
-        dash: [5, 7],
+        width: 2.2,
+        dash: [4, 7],
     });
     if (overlay.contact) {
         strokeOverlayLine(ctx, overlay.contact, overlay.target, {
-            color: blue,
-            width: 3,
-            dash: [8, 5],
+            color: relationBlue,
+            width: 2.2,
+            dash: [6, 6],
         });
     }
     strokeOverlayLine(ctx, overlay.shaftTail, overlay.target, {
-        color: blue,
+        color: shaftOutline,
+        width: 9,
+    });
+    strokeOverlayLine(ctx, overlay.shaftTail, overlay.target, {
+        color: probeBlue,
         width: 6,
     });
 
     fillOverlayPoint(ctx, overlay.entry, 3, blueSoft);
-    fillOverlayPoint(ctx, overlay.contact, 5, blue, {
+    fillOverlayPoint(ctx, overlay.contact, 5, probeBlue, {
         color: 'rgba(255, 255, 255, 0.95)',
-        width: 2,
+        width: 2.5,
     });
-    fillOverlayPoint(ctx, overlay.target, 5, blue, {
+    fillOverlayPoint(ctx, overlay.target, 5.5, probeBlue, {
         color: 'rgba(255, 255, 255, 0.95)',
-        width: 2,
+        width: 2.5,
     });
 }
 
@@ -314,24 +356,10 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
         drawSliceLabels(ctx2d, labels, { displayTransform, width: W, height: H });
     }
 
-    // 探针尖端十字线 — 蓝色虚线
-    ctx2d.strokeStyle = 'rgb(0, 89, 254)';
-    ctx2d.lineWidth = 2.0;
-    ctx2d.setLineDash([8, 5]);
-    ctx2d.beginPath();
     const displayGeom = getDisplayGeometry(W, H, displayTransform);
-    ctx2d.moveTo(displayCross.x, 0);
-    ctx2d.lineTo(displayCross.x, displayGeom.H);
-    ctx2d.moveTo(0, displayCross.y);
-    ctx2d.lineTo(displayGeom.W, displayCross.y);
-    ctx2d.stroke();
-    ctx2d.setLineDash([]);
-
-    // 探针尖端圆点 — 蓝色实心
-    ctx2d.fillStyle = 'rgb(0, 89, 254)';
-    ctx2d.beginPath();
-    ctx2d.arc(displayCross.x, displayCross.y, 5, 0, Math.PI * 2);
-    ctx2d.fill();
+    const isProbePlane = renderOptions.currentPlane === 'probe';
+    drawCrosshair(ctx2d, displayCross, displayGeom, isProbePlane);
+    drawPositionMarker(ctx2d, displayCross, isProbePlane ? 5.5 : 5);
 
     drawProbeModelOverlay(ctx2d, renderOptions.probeModelOverlay);
 }
@@ -351,6 +379,7 @@ export function drawSliceForPlane(ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
     const viewOptions = {
         ...renderOptions,
         displayTransform,
+        currentPlane,
     };
     const { W, H, crossX, crossY } = getSliceGeometry(ap, ml, dv, bl, currentPlane, pitch, rot);
     const displayGeom = getDisplayGeometry(W, H, displayTransform);
