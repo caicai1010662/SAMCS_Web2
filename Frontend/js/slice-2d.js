@@ -30,6 +30,8 @@ let regionTree = null;
 let currentOverlayState = null;
 let currentBoundarySegmentKey = '';
 let currentBoundarySegments = null;
+let currentSlice3DImageData = null;
+let currentSlice3DImageKey = '';
 
 export function setLayerMode(mode) {
     layerMode = mode === 'annotation' ? 'annotation' : 'template';
@@ -50,6 +52,8 @@ export function invalidateBaseLayer() {
     currentBaseImageData = null;
     currentBoundarySegmentKey = '';
     currentBoundarySegments = null;
+    currentSlice3DImageKey = '';
+    currentSlice3DImageData = null;
 }
 
 export function useSliceData(cacheKey, sliceEntry, setState) {
@@ -184,13 +188,54 @@ function drawBoundarySegments(ctx, segments, W, H, displayTransform) {
     ctx.restore();
 }
 
+function drawBoundarySegmentsRaw(ctx, segments) {
+    if (!segments || segments.length === 0) return;
+    ctx.save();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 1;
+    ctx.lineCap = 'square';
+    ctx.lineJoin = 'miter';
+    ctx.beginPath();
+    for (let i = 0; i < segments.length; i += 4) {
+        ctx.moveTo(segments[i], segments[i + 1]);
+        ctx.lineTo(segments[i + 2], segments[i + 3]);
+    }
+    ctx.stroke();
+    ctx.restore();
+}
+
 function drawBoundaryOverlay(ctx, overlayState) {
-    if (layerMode !== 'annotation' || !overlayState.annotationData) return;
+    if (!overlayState.annotationData) return;
     const { W, H, displayTransform } = overlayState;
     const segments = getBoundarySegmentsForOverlay(
         overlayState.annotationData, W, H, overlayState.currentSliceKey,
     );
     drawBoundarySegments(ctx, segments, W, H, displayTransform);
+}
+
+function getSlice3DImageData(baseImageData, W, H, currentSliceKey) {
+    if (!baseImageData || !currentAnnotationData) return baseImageData;
+    const key = [
+        currentSliceKey || 'slice',
+        W, H,
+        currentBaseImageKey,
+        '3d-boundary-v1',
+    ].join('|');
+    if (currentSlice3DImageData && currentSlice3DImageKey === key) return currentSlice3DImageData;
+
+    if (displayCanvas.width !== W || displayCanvas.height !== H) {
+        displayCanvas.width = W;
+        displayCanvas.height = H;
+    }
+    displayCtx.setTransform(1, 0, 0, 1, 0, 0);
+    displayCtx.clearRect(0, 0, W, H);
+    displayCtx.putImageData(baseImageData, 0, 0);
+    const segments = getBoundarySegmentsForOverlay(currentAnnotationData, W, H, currentSliceKey);
+    drawBoundarySegmentsRaw(displayCtx, segments);
+
+    currentSlice3DImageData = displayCtx.getImageData(0, 0, W, H);
+    currentSlice3DImageKey = key;
+    return currentSlice3DImageData;
 }
 
 function putImageDataForDisplay(ctx, imgData, displayTransform) {
@@ -315,13 +360,17 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
             imgData.data[idx + 3] = 255;
         }
 
-        putImageDataForDisplay(ctx2d, imgData, displayTransform);
-        if (onBaseImageReady) onBaseImageReady(imgData, baseImageKey);
         currentBaseImageData = imgData;
         currentBaseImageKey = baseImageKey;
+        putImageDataForDisplay(ctx2d, imgData, displayTransform);
+        if (onBaseImageReady) {
+            onBaseImageReady(getSlice3DImageData(imgData, W, H, currentSliceKey), baseImageKey);
+        }
     } else {
         putImageDataForDisplay(ctx2d, currentBaseImageData, displayTransform);
-        if (onBaseImageReady) onBaseImageReady(currentBaseImageData, baseImageKey);
+        if (onBaseImageReady) {
+            onBaseImageReady(getSlice3DImageData(currentBaseImageData, W, H, currentSliceKey), baseImageKey);
+        }
     }
 
     currentOverlayState = {
