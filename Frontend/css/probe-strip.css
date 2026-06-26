@@ -21,8 +21,8 @@
     min-height: 200px;
     z-index: 5;                      /* 低于其他控件 */
     pointer-events: none;
-    background: rgba(255, 255, 255, 0.82);
-    border: 1px solid rgba(0, 0, 0, 0.10);
+    background: var(--bg-glass-82);
+    border: 1px solid var(--border-glass);
     border-radius: var(--radius-sm);
     box-sizing: border-box;
     box-shadow: none;                /* NTE 风格：无阴影 */

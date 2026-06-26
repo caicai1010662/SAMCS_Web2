@@ -19,21 +19,38 @@
     --bg-active:      #e4e6f1;   /* 列表项选中 */
     --bg-toolbar:     #f0f0f0;   /* 工具栏底色 */
 
+    /* ── 毛玻璃面板 ──
+       半透明白底覆盖在 3D/Canvas 视口之上 */
+    --bg-glass-82:    rgba(255, 255, 255, 0.82);
+    --bg-glass-88:    rgba(255, 255, 255, 0.88);
+    --bg-glass-92:    rgba(255, 255, 255, 0.92);
+
     /* ── 边框 ── */
     --border-main:    #e0e0e0;   /* 主边框（stage、sidebar） */
     --border-light:   #ececec;   /* 轻边框（卡片、分隔线） */
     --border-input:   #cecece;   /* 输入框边框 */
+    --border-glass:   rgba(0, 0, 0, 0.10);  /* 毛玻璃面板边框 */
 
     /* ── 文字 ── */
     --text-main:      #1f1f1f;   /* 正文 */
     --text-muted:     #616161;   /* 辅助说明 */
     --text-subtle:    #999999;   /* 占位 / 禁用 */
+    --text-on-accent: #ffffff;   /* 蓝底按钮上的白字 */
 
     /* ── 强调色 ── */
     --accent-blue:        #007acc;   /* 主强调色（滑块、选中按钮） */
     --accent-blue-hover:  #106ebe;   /* 蓝色悬停加深 */
     --accent-green:       #388a34;   /* 成功/开启状态 */
     --accent-red:         #a1260d;   /* 危险/关闭状态 */
+    --accent-contact:     #0052FF;   /* ContactPoint 标记蓝 */
+
+    /* ── 滑块 ── */
+    --slider-track:   #c4c4c4;   /* 滑块轨道 */
+
+    /* ── 阴影 ── */
+    --shadow-button:  0 1px 2px rgba(0, 0, 0, 0.06);  /* 浮动按钮 */
+    --shadow-thumb:   0 1px 2px rgba(0, 0, 0, 0.18);  /* 滑块手柄 */
+    --shadow-panel:   0 1px 3px rgba(0, 0, 0, 0.08);  /* 控制面板 */
 
     /* ── 圆角 ── */
     --radius-sm:      2px;   /* 卡片、按钮 */

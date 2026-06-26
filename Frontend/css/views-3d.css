@@ -49,7 +49,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(255, 255, 255, 0.88);
+    background: var(--bg-glass-88);
     border: 1px solid var(--border-light);
     border-right: none;
     border-radius: var(--radius-sm) 0 0 var(--radius-sm);
@@ -74,12 +74,12 @@
     flex-direction: column;
     gap: 2px;
     pointer-events: auto;
-    background: rgba(255, 255, 255, 0.88);
+    background: var(--bg-glass-88);
     padding: 6px 10px;
     border: 1px solid var(--border-light);
     border-left: none;
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--shadow-panel);
     width: 300px;
     overflow-y: auto;
 }
@@ -146,7 +146,7 @@
 .ccf-row {
     font-size: 12px;
     font-weight: normal;
-    color: #999;
+    color: var(--text-subtle);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -169,15 +169,15 @@
     font-size: 11px;
     white-space: nowrap;
     /* 每个按钮有独立的半透底 */
-    background: rgba(255, 255, 255, 0.82);
+    background: var(--bg-glass-82);
     border: 1px solid var(--border-light);
     border-radius: var(--radius-sm);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    box-shadow: var(--shadow-button);
 }
 
 #sliceViewBtns button.active {
     background: var(--accent-blue);
-    color: #fff;
+    color: var(--text-on-accent);
     border-color: var(--accent-blue);
 }
 
@@ -200,10 +200,10 @@
     font-size: 11px;
     white-space: nowrap;
     /* 与切片按钮相同的独立白底样式 */
-    background: rgba(255, 255, 255, 0.82);
+    background: var(--bg-glass-82);
     border: 1px solid var(--border-light);
     border-radius: var(--radius-sm);
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    box-shadow: var(--shadow-button);
     cursor: pointer;
     transition: all var(--transition-fast);
     font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
@@ -218,7 +218,7 @@
 
 #overlayToggles button.active {
     background: var(--accent-blue);
-    color: #fff;
+    color: var(--text-on-accent);
     border-color: var(--accent-blue);
     font-weight: 600;
 }
@@ -229,14 +229,14 @@
 }
 
 #overlayToggles button:disabled:hover {
-    background: rgba(255, 255, 255, 0.82);
+    background: var(--bg-glass-82);
     color: var(--text-muted);
     border-color: var(--border-light);
 }
 
 #overlayToggles button.active:disabled:hover {
     background: var(--accent-blue);
-    color: #fff;
+    color: var(--text-on-accent);
     border-color: var(--accent-blue);
 }
 
@@ -257,11 +257,11 @@
     text-align: right;
     white-space: nowrap;
     /* 亮色底，匹配 VS Code Light+ 主题 */
-    background: rgba(255, 255, 255, 0.92);
+    background: var(--bg-glass-92);
     padding: 6px 12px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--border-light);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--shadow-panel);
 }
 
 #regionInfo3d .region-name-line {
@@ -293,6 +293,6 @@
     font-size: 12px;
     line-height: 1.35;
     font-weight: 600;
-    color: #0052FF;
+    color: var(--accent-contact);
     white-space: pre-line;
 }

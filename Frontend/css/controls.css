@@ -101,7 +101,7 @@ input[type="range"] {
 input[type="range"]::-webkit-slider-runnable-track {
     width: 100%;
     height: 2px;
-    background: #c4c4c4;
+    background: var(--slider-track);
     border-radius: 1px;
 }
 
@@ -112,8 +112,8 @@ input[type="range"]::-webkit-slider-thumb {
     width: 12px;
     border-radius: 50%;
     background: var(--accent-blue);
-    border: 1.5px solid #fff;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+    border: 1.5px solid var(--bg-card);
+    box-shadow: var(--shadow-thumb);
     margin-top: -5px;
     transition: transform var(--transition-fast);
 }
@@ -127,7 +127,7 @@ input[type="range"]:active::-webkit-slider-thumb {
 /* ── Firefox 轨道 ── */
 input[type="range"]::-moz-range-track {
     height: 2px;
-    background: #c4c4c4;
+    background: var(--slider-track);
     border-radius: 1px;
     border: none;
 }
@@ -138,8 +138,8 @@ input[type="range"]::-moz-range-thumb {
     width: 12px;
     border-radius: 50%;
     background: var(--accent-blue);
-    border: 1.5px solid #fff;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+    border: 1.5px solid var(--bg-card);
+    box-shadow: var(--shadow-thumb);
     cursor: pointer;
 }
 
@@ -174,7 +174,7 @@ input[type="range"]::-moz-range-thumb {
 
 .btn-segmented.active {
     background: var(--accent-blue);
-    color: #fff;
+    color: var(--text-on-accent);
     border-color: var(--accent-blue);
     font-weight: 600;
 }
@@ -186,7 +186,7 @@ input[type="range"]::-moz-range-thumb {
 
 .btn-segmented.active:disabled:hover {
     background: var(--accent-blue);
-    color: #fff;
+    color: var(--text-on-accent);
     border-color: var(--accent-blue);
 }
 
