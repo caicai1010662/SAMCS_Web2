@@ -97,8 +97,11 @@
                 </div>
             </div>
 
-            <!-- 探针脑区条带 — 模型左侧，3D/2D 始终可见 -->
-            <canvas id="probeAreaStrip" width="64" height="300"></canvas>
+            <!-- 探针脑区条带 — 模型左侧，可折叠，3D/2D 始终可见 -->
+            <div id="probeStripPanel" class="open">
+                <canvas id="probeAreaStrip" width="64" height="300"></canvas>
+                <div id="probeStripToggle">▶</div>
+            </div>
 
             <!-- ══════════════════════════════════════════════════════════ -->
             <!-- 3D 面板：Three.js WebGL 渲染 -->

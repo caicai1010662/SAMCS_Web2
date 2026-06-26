@@ -1,10 +1,10 @@
 /* ==========================================================================
-   probe-strip.css — 探针脑区条带面板 (NTE 风格)
+   probe-strip.css — 探针脑区条带面板 (NTE 风格，可折叠)
 
-   仿 NTE axes.Position 逻辑：条带作为右侧竖条区域，几乎撑满整个高度。
+   仿 NTE axes.Position 逻辑：条带作为左侧竖条区域，几乎撑满整个高度。
      - 固定位置于视口左侧，随窗口大小自适应
-     - 仅 3D 视图模式可见 (#workspace.view-3d)
-     - pointer-events: none 确保不阻挡鼠标操作
+     - 3D/2D 始终可见
+     - 折叠模式复用 #stereotaxicPanel 的 translateX 方案（镜像方向）
 
    条带内容由前端 Canvas 2D 动态绘制（见 probe-area-strip.js），
    本文件仅负责容器定位与尺寸。
@@ -12,30 +12,90 @@
    依赖: tokens.css (CSS 变量)
    ========================================================================== */
 
-#probeAreaStrip {
+/* ═══════════════════════════════════════════════════════════════════════════
+   条带容器 — 可折叠面板
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+#probeStripPanel {
     position: absolute;
-    top: 15px;                        /* NTE 风格：贴近顶部 */
+    top: 15px;
     left: 10px;
-    width: 170px;                    /* 固定宽度，类似 NTE 的 15% 窗口宽 */
-    height: calc(100% - 70px);       /* 几乎撑满高度，留底部按钮空间 */
+    z-index: 5;
+    display: flex;
+    flex-direction: row;
+    transform: translateX(0);              /* 默认展开 */
+    transition: transform 0.15s ease;
+}
+
+/* 收起：向左推出，只露箭头 */
+#probeStripPanel:not(.open) {
+    transform: translateX(calc(-100% + 20px));
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Canvas — 条带本体
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+#probeAreaStrip {
+    width: 170px;
+    height: calc(100vh - 70px);
     min-height: 200px;
-    z-index: 5;                      /* 低于其他控件 */
     pointer-events: none;
     background: var(--bg-glass-82);
     border: 1px solid var(--border-glass);
-    border-radius: var(--radius-sm);
+    border-right: none;
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
     box-sizing: border-box;
-    box-shadow: none;                /* NTE 风格：无阴影 */
+    box-shadow: none;
     image-rendering: auto;
-    display: block;                  /* 3D/2D 始终可见 */
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   折叠箭头 — 复用 #stereoToggle 视觉语言
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+#probeStripToggle {
+    flex-shrink: 0;
+    width: 20px;
+    height: 10%;
+    align-self: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg-glass-88);
+    border: 1px solid var(--border-light);
+    border-left: none;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--text-muted);
+    user-select: none;
+    pointer-events: auto;
+}
+
+#probeStripToggle:hover {
+    background: var(--bg-hover);
+    color: var(--text-main);
+}
+
+/* 展开时箭头指向左 */
+#probeStripPanel.open #probeStripToggle {
+    transform: rotate(180deg);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   响应式
+   ═══════════════════════════════════════════════════════════════════════════ */
+
 @media (max-width: 1100px) {
-    #probeAreaStrip {
+    #probeStripPanel {
         top: 4px;
         left: 6px;
+    }
+
+    #probeAreaStrip {
         width: 90px;
         min-height: 160px;
-        height: calc(100% - 56px);
+        height: calc(100vh - 56px);
     }
 }

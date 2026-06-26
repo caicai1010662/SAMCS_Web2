@@ -517,6 +517,11 @@ document.getElementById('stereoToggle').addEventListener('click', () => {
     document.getElementById('stereotaxicPanel').classList.toggle('open');
 });
 
+// ── 脑区条带折叠/展开 ──
+document.getElementById('probeStripToggle').addEventListener('click', () => {
+    document.getElementById('probeStripPanel').classList.toggle('open');
+});
+
 // ═══════════════════════════════════════════════════════════════════════════
 // 启动
 // ═══════════════════════════════════════════════════════════════════════════
