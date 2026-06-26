@@ -31,18 +31,29 @@
     touch-action: none;
 }
 
-#sliceCanvas {
+#sliceCanvas,
+#sliceOverlayCanvas {
     position: absolute;
     left: 0;
     top: 0;
     max-width: none;
     max-height: none;
     object-fit: contain;
-    image-rendering: auto;
     background: transparent;
     transform-origin: 0 0;
+}
+
+#sliceCanvas {
+    image-rendering: auto;
     will-change: transform;
     user-select: none;
+}
+
+#sliceOverlayCanvas {
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 2;
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

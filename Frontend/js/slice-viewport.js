@@ -12,6 +12,7 @@ const PAN_MARGIN_PX = 80;
 
 let wrapperEl = null;
 let canvasEl = null;
+let onViewportChange = null;
 let zoom = 1;
 let fitScale = 1;
 let baseX = 0;
@@ -49,6 +50,7 @@ function applyViewportTransform() {
     const scale = fitScale * zoom;
     canvasEl.style.transform = `translate(${baseX + offsetX}px, ${baseY + offsetY}px) scale(${scale})`;
     canvasEl.style.cursor = zoom > 1 ? (isDragging ? 'grabbing' : 'grab') : 'zoom-in';
+    if (onViewportChange) onViewportChange(getSliceViewportState());
 }
 
 function constrainPan() {
@@ -148,9 +150,34 @@ export function syncSliceViewport() {
     applyViewportTransform();
 }
 
-export function initSliceViewport(wrapper, canvas) {
+export function getSliceViewportState() {
+    return {
+        zoom,
+        fitScale,
+        scale: fitScale * zoom,
+        baseX,
+        baseY,
+        offsetX,
+        offsetY,
+        viewportX: baseX + offsetX,
+        viewportY: baseY + offsetY,
+    };
+}
+
+export function sliceToScreenPoint(x, y) {
+    const state = getSliceViewportState();
+    return {
+        x: state.viewportX + x * state.scale,
+        y: state.viewportY + y * state.scale,
+    };
+}
+
+export function initSliceViewport(wrapper, canvas, options = {}) {
     wrapperEl = wrapper;
     canvasEl = canvas;
+    onViewportChange = typeof options.onViewportChange === 'function'
+        ? options.onViewportChange
+        : null;
     if (!wrapperEl || !canvasEl) return;
 
     wrapperEl.addEventListener('wheel', handleWheel, { passive: false });

@@ -28,7 +28,7 @@ import {
 import {
     currentSliceData,
     currentBaseImageData, invalidateBaseLayer, setLayerMode, setRegionTree,
-    draw2DFromCurrentCoords, drawSliceForPlane,
+    draw2DFromCurrentCoords, drawSliceForPlane, redrawSliceOverlay,
 } from './slice-2d.js';
 import { buildRegionTree } from './region-tree.js';
 import {
@@ -76,6 +76,8 @@ let currentPlane = 'coronal';
 
 const canvas2d = document.getElementById('sliceCanvas');
 const ctx2d = canvas2d.getContext('2d', { alpha: true, willReadFrequently: true });
+const overlayCanvas2d = document.getElementById('sliceOverlayCanvas');
+const overlayCtx2d = overlayCanvas2d.getContext('2d', { alpha: true });
 const canvasWrapper = document.getElementById('canvas-wrapper');
 const sliceStatusEl = document.getElementById('sliceStatus');
 const workspaceEl = document.getElementById('workspace');
@@ -220,6 +222,7 @@ function _onProbeOutOfBounds() {
     showProbeOutOfBounds();
     if (slice3dMesh) slice3dMesh.visible = false;
     ctx2d.clearRect(0, 0, canvas2d.width, canvas2d.height);
+    overlayCtx2d.clearRect(0, 0, overlayCanvas2d.width, overlayCanvas2d.height);
     hideContactMarker();
 }
 
@@ -293,7 +296,7 @@ async function updateKinematics() {
     // ── Step 10: 渲染 2D 切片 Canvas ──
     drawSliceForPlane(
         tpAP, tpML, tpDV, bl, currentPlane, ctx2d, canvas2d,
-        sliceStatusEl, currentSliceKey, brainDict,
+        overlayCtx2d, overlayCanvas2d, sliceStatusEl, currentSliceKey, brainDict,
         (imgData) => refreshSlice3D(
             tpAP, tpML, tpDV, bl, currentPlane,
             !!currentSliceData, imgData,
@@ -366,7 +369,7 @@ function triggerDraw2D() {
         lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL,
         (ap, ml, dv, bl) => drawSliceForPlane(
             ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
-            sliceStatusEl, currentSliceKey, brainDict,
+            overlayCtx2d, overlayCanvas2d, sliceStatusEl, currentSliceKey, brainDict,
             (imgData) => refreshSlice3D(
                 ap, ml, dv, bl, currentPlane,
                 !!currentSliceData, imgData,
@@ -525,7 +528,7 @@ window.addEventListener('resize', () => {
         lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL,
         (ap, ml, dv, bl) => drawSliceForPlane(
             ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
-            sliceStatusEl, currentSliceKey, brainDict,
+            overlayCtx2d, overlayCanvas2d, sliceStatusEl, currentSliceKey, brainDict,
             (imgData) => refreshSlice3D(
                 ap, ml, dv, bl, currentPlane,
                 !!currentSliceData, imgData,
@@ -553,6 +556,8 @@ document.getElementById('probeStripToggle').addEventListener('click', () => {
 
 autoLoadDictionary();
 loadBrainModel('50um');   // 初始脑模型精度
-initSliceViewport(canvasWrapper, canvas2d);
+initSliceViewport(canvasWrapper, canvas2d, {
+    onViewportChange: () => redrawSliceOverlay(overlayCtx2d, overlayCanvas2d, ctx2d),
+});
 setContactPointChangeCallback(updateContactPointDisplay);  // 注册碰撞检测回调
 animate();

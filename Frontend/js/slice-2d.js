@@ -12,10 +12,10 @@
 import { getSliceGeometry } from './coords.js';
 import { getLruCache, setLruCache, SLICE_CACHE_LIMIT } from './cache.js';
 import {
-    buildBoundaryMask8, drawDilatedBoundary, buildAlphaMask,
-    buildHierarchicalBoundaryMasks, drawBoundaryPixels,
+    buildBoundaryMask8, buildAlphaMask, buildHierarchicalBoundaryMasks,
 } from './slice-boundary.js';
-import { computeSliceLabels, drawSliceLabels } from './slice-labels.js';
+import { computeSliceLabels } from './slice-labels.js';
+import { getSliceViewportState, sliceToScreenPoint } from './slice-viewport.js';
 
 // ══════════════════════════════════════════════════════════
 // 状态
@@ -29,6 +29,9 @@ export let currentBaseImageData = null;
 export let currentBaseImageKey = '';
 
 let regionTree = null;
+let currentOverlayState = null;
+let currentBoundaryMaskKey = '';
+let currentBoundaryMasks = null;
 
 export function setLayerMode(mode) {
     layerMode = mode === 'annotation' ? 'annotation' : 'template';
@@ -47,6 +50,8 @@ export function setRegionTree(tree) {
 export function invalidateBaseLayer() {
     currentBaseImageKey = '';
     currentBaseImageData = null;
+    currentBoundaryMaskKey = '';
+    currentBoundaryMasks = null;
 }
 
 export function useSliceData(cacheKey, sliceEntry, setState) {
@@ -81,8 +86,87 @@ function transformDisplayPoint(x, y, W, H, displayTransform) {
     return { x, y };
 }
 
+function transformDisplayRectPixel(x, y, W, H, displayTransform) {
+    if (displayTransform === 'flipX') {
+        return { x: W - 1 - x, y };
+    }
+    if (displayTransform === 'rotateCW') {
+        return { x: H - 1 - y, y: x };
+    }
+    return { x, y };
+}
+
 function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
+}
+
+function pointToScreen(point) {
+    if (!hasPoint(point)) return null;
+    return sliceToScreenPoint(point.x, point.y);
+}
+
+function ensureOverlayCanvas(overlayCanvas) {
+    if (!overlayCanvas || !overlayCanvas.parentElement) return null;
+    const rect = overlayCanvas.parentElement.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const cssW = Math.max(1, Math.round(rect.width));
+    const cssH = Math.max(1, Math.round(rect.height));
+    const pixelW = Math.max(1, Math.round(cssW * dpr));
+    const pixelH = Math.max(1, Math.round(cssH * dpr));
+    if (overlayCanvas.width !== pixelW || overlayCanvas.height !== pixelH) {
+        overlayCanvas.width = pixelW;
+        overlayCanvas.height = pixelH;
+    }
+    overlayCanvas.style.width = `${cssW}px`;
+    overlayCanvas.style.height = `${cssH}px`;
+    return { cssW, cssH, dpr };
+}
+
+function getBoundaryMasksForOverlay(annotationData, W, H, sliceKey) {
+    if (!annotationData) return null;
+    const key = [
+        sliceKey || 'slice',
+        W, H,
+        regionTree ? 'hier' : 'flat',
+    ].join('|');
+    if (currentBoundaryMasks && currentBoundaryMaskKey === key) return currentBoundaryMasks;
+
+    currentBoundaryMaskKey = key;
+    currentBoundaryMasks = regionTree
+        ? buildHierarchicalBoundaryMasks(annotationData, W, H, regionTree)
+        : { fallback: buildBoundaryMask8(annotationData, W, H) };
+    return currentBoundaryMasks;
+}
+
+function drawBoundaryMaskRects(ctx, mask, W, H, displayTransform, radius = 0) {
+    if (!mask) return;
+    const size = Math.max(1, radius * 2 + 1);
+    for (let index = 0; index < mask.length; index++) {
+        if (!mask[index]) continue;
+        const rawX = index % W;
+        const rawY = (index / W) | 0;
+        const point = transformDisplayRectPixel(rawX, rawY, W, H, displayTransform);
+        ctx.fillRect(point.x - radius, point.y - radius, size, size);
+    }
+}
+
+function drawBoundaryOverlay(ctx, overlayState) {
+    if (layerMode !== 'annotation' || !overlayState.annotationData) return;
+    const { W, H, displayTransform } = overlayState;
+    const masks = getBoundaryMasksForOverlay(overlayState.annotationData, W, H, overlayState.currentSliceKey);
+    if (!masks) return;
+
+    ctx.save();
+    ctx.fillStyle = '#000000';
+    if (masks.fallback) {
+        drawBoundaryMaskRects(ctx, masks.fallback, W, H, displayTransform, 1);
+    } else {
+        drawBoundaryMaskRects(ctx, masks.fine, W, H, displayTransform, 0);
+        drawBoundaryMaskRects(ctx, masks.medium, W, H, displayTransform, 0);
+        drawBoundaryMaskRects(ctx, masks.coarse, W, H, displayTransform, 1);
+        drawBoundaryMaskRects(ctx, masks.surface, W, H, displayTransform, 2);
+    }
+    ctx.restore();
 }
 
 function putImageDataForDisplay(ctx, imgData, displayTransform) {
@@ -115,94 +199,6 @@ function hasPoint(point) {
     return point && Number.isFinite(point.x) && Number.isFinite(point.y);
 }
 
-function strokeOverlayLine(ctx, from, to, style) {
-    if (!hasPoint(from) || !hasPoint(to)) return;
-    ctx.save();
-    ctx.strokeStyle = style.color;
-    ctx.lineWidth = style.width;
-    ctx.lineCap = style.lineCap || 'round';
-    ctx.lineJoin = 'round';
-    ctx.setLineDash(style.dash || []);
-    ctx.beginPath();
-    ctx.moveTo(from.x, from.y);
-    ctx.lineTo(to.x, to.y);
-    ctx.stroke();
-    ctx.restore();
-}
-
-function fillOverlayPoint(ctx, point, radius, fill, stroke = null) {
-    if (!hasPoint(point)) return;
-    ctx.save();
-    ctx.fillStyle = fill;
-    ctx.beginPath();
-    ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
-    ctx.fill();
-    if (stroke) {
-        ctx.strokeStyle = stroke.color;
-        ctx.lineWidth = stroke.width;
-        ctx.stroke();
-    }
-    ctx.restore();
-}
-
-function drawPositionMarker(ctx, point, radius = 5) {
-    fillOverlayPoint(ctx, point, radius, 'rgb(0, 89, 254)', {
-        color: 'rgba(255, 255, 255, 0.98)',
-        width: 2.5,
-    });
-}
-
-function drawCrosshair(ctx, point, displayGeom) {
-    if (!hasPoint(point)) return;
-    ctx.save();
-    ctx.strokeStyle = 'rgba(0, 89, 254, 0.92)';
-    ctx.lineWidth = 2.0;
-    ctx.lineCap = 'round';
-    ctx.setLineDash([8, 5]);
-    ctx.beginPath();
-    ctx.moveTo(point.x, 0);
-    ctx.lineTo(point.x, displayGeom.H);
-    ctx.moveTo(0, point.y);
-    ctx.lineTo(displayGeom.W, point.y);
-    ctx.stroke();
-    ctx.restore();
-}
-
-function drawProbeModelOverlay(ctx, overlay) {
-    if (!overlay) return;
-    const blue = 'rgba(0, 82, 255, 1.0)';      // 探针杆 + ContactPoint，匹配 3D 0x0052FF
-    const red = 'rgba(255, 51, 51, 0.95)';      // 引导虚线红，匹配 3D guideLine
-
-    // 探针杆 — 蓝色实线，平头矩形端点
-    strokeOverlayLine(ctx, overlay.shaftTail, overlay.target, {
-        color: blue,
-        width: 6,
-        lineCap: 'butt',
-    });
-
-    // 引导虚线 — 红色，针尖沿进针方向向前
-    strokeOverlayLine(ctx, overlay.target, overlay.guideEnd, {
-        color: red,
-        width: 2.0,
-        dash: [4, 6],
-    });
-
-    if (overlay.contact) {
-        // ContactPoint → TargetPoint 蓝色虚线，匹配 3D contactLine
-        strokeOverlayLine(ctx, overlay.contact, overlay.target, {
-            color: blue,
-            width: 2.0,
-            dash: [5, 5],
-        });
-        // ContactPoint 蓝点，匹配 3D contactMarker
-        fillOverlayPoint(ctx, overlay.contact, 8, blue);
-    }
-
-}
-
-/**
- * 请求在下一帧重绘 2D 切片 (requestAnimationFrame 去抖)。
- */
 export function requestDrawSlice(ap, ml, dv, bl, drawFn, sliceKey) {
     pendingDrawArgs = { ap, ml, dv, bl };
     if (pendingDrawFrame) return;
@@ -252,25 +248,20 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
         currentSliceKey, W, H,
         layerMode,
         0.9.toFixed(3),
-        regionTree ? 'hier' : 'flat'
+        'raster-only',
     ].join('|');
 
     if (!currentBaseImageData || currentBaseImageKey !== baseImageKey) {
-        // ══ 构建透明度蒙版：基于 annotation 提取脑区边界并向外膨胀 ══
-        //   🔧可调: dilateRadius = 膨胀半径 (px)，二次轮廓超出脑边界的距离
         const alphaMask = currentAnnotationData
             ? buildAlphaMask(currentAnnotationData, W, H, 1)
             : null;
 
         const imgData = ctx2d.createImageData(W, H);
-
-        // ---- Pass 1: 灰度底图 + 彩色脑区填充 ----
         for (let i = 0; i < currentSliceData.length; i++) {
-            // ── 透明度判断（独立于灰度/脑区着色模式）──
+            const idx = i * 4;
             const isBrain = alphaMask ? alphaMask[i] === 1 : true;
             if (!isBrain) {
-                const idx = i * 4;
-                imgData.data[idx]     = 0;
+                imgData.data[idx] = 0;
                 imgData.data[idx + 1] = 0;
                 imgData.data[idx + 2] = 0;
                 imgData.data[idx + 3] = 0;
@@ -278,9 +269,8 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
             }
 
             let r = 0, g = 0, b = 0;
-
             if (layerMode === 'template') {
-                let gray = currentSliceData[i] * 0.7;  // 🔧可调: Nissl 亮度系数
+                let gray = currentSliceData[i] * 0.7;
                 if (gray > 255) gray = 255;
                 r = gray; g = gray; b = gray;
             } else if (layerMode === 'annotation' && currentAnnotationData) {
@@ -288,44 +278,21 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
                 if (regionIndex > 1) {
                     const info = brainDict[regionIndex];
                     if (info && info.rgb) {
-                        r = info.rgb[0] * 0.9;  // 🔧可调: 脑区着色亮度系数
+                        r = info.rgb[0] * 0.9;
                         g = info.rgb[1] * 0.9;
                         b = info.rgb[2] * 0.9;
                     }
                 }
             }
 
-            const idx = i * 4;
-            imgData.data[idx]     = r;
+            imgData.data[idx] = r;
             imgData.data[idx + 1] = g;
             imgData.data[idx + 2] = b;
             imgData.data[idx + 3] = 255;
         }
 
-        // ---- Pass 2: 轮廓描边 (层级化优先，旧算法回退) ----
-        if (currentAnnotationData) {
-            if (regionTree) {
-                const { surface, coarse, medium, fine } = buildHierarchicalBoundaryMasks(
-                    currentAnnotationData, W, H, regionTree,
-                );
-
-                // 由弱到强绘制：内部细边界 → 中边界 → 跨大区边界 → 大脑表面。
-                drawBoundaryPixels(imgData, fine, [0, 0, 0], 1);
-                drawBoundaryPixels(imgData, medium, [0, 0, 0], 1);
-                drawDilatedBoundary(imgData, coarse, W, H, 1, [0, 0, 0], 1);
-                drawDilatedBoundary(imgData, surface, W, H, 2, [0, 0, 0], 1);
-            } else {
-                const boundaryMask = buildBoundaryMask8(currentAnnotationData, W, H);
-                // 🔧可调: 回退模式黑色双层轮廓
-                drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 1);
-            }
-        }
-
         putImageDataForDisplay(ctx2d, imgData, displayTransform);
-
-        // 通知 3D 切片模块
         if (onBaseImageReady) onBaseImageReady(imgData, baseImageKey);
-
         currentBaseImageData = imgData;
         currentBaseImageKey = baseImageKey;
     } else {
@@ -333,35 +300,187 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
         if (onBaseImageReady) onBaseImageReady(currentBaseImageData, baseImageKey);
     }
 
-    // ---- 脑区缩写标签（仅脑区着色模式）----
-    if (layerMode === 'annotation' && currentAnnotationData && brainDict && Object.keys(brainDict).length > 0) {
-        const focusX = Math.round(clamp(crossX, 0, W - 1));
-        const focusY = Math.round(clamp(crossY, 0, H - 1));
-        const focusRegionId = currentAnnotationData[focusY * W + focusX] || -1;
-        const labels = computeSliceLabels(currentAnnotationData, W, H, brainDict, ctx2d, {
-            focusRegionId,
-            minArea: 900,
-            maxCount: 56,
-        });
-        drawSliceLabels(ctx2d, labels, { displayTransform, width: W, height: H });
-    }
-
-    const displayGeom = getDisplayGeometry(W, H, displayTransform);
-    const isProbePlane = renderOptions.currentPlane === 'probe';
-    if (!isProbePlane) {
-        drawCrosshair(ctx2d, displayCross, displayGeom);
-        drawPositionMarker(ctx2d, displayCross, 5);
-    }
-
-    drawProbeModelOverlay(ctx2d, renderOptions.probeModelOverlay);
+    currentOverlayState = {
+        W,
+        H,
+        crossX,
+        crossY,
+        displayCross,
+        displayTransform,
+        currentSliceKey,
+        annotationData: currentAnnotationData,
+        brainDict,
+        renderOptions,
+    };
 }
 
-/**
- * 按切面类型将切片渲染到 Canvas。
- */
+function screenPointFromRaw(rawPoint, overlayState) {
+    if (!hasPoint(rawPoint)) return null;
+    const displayPoint = transformDisplayPoint(
+        rawPoint.x,
+        rawPoint.y,
+        overlayState.W,
+        overlayState.H,
+        overlayState.displayTransform,
+    );
+    return pointToScreen(displayPoint);
+}
+
+function drawScreenLine(ctx, from, to, style) {
+    if (!hasPoint(from) || !hasPoint(to)) return;
+    ctx.save();
+    ctx.strokeStyle = style.color;
+    ctx.lineWidth = style.width;
+    ctx.lineCap = style.lineCap || 'round';
+    ctx.lineJoin = 'round';
+    ctx.setLineDash(style.dash || []);
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+    ctx.restore();
+}
+
+function drawScreenPoint(ctx, point, radius, fill, stroke = null) {
+    if (!hasPoint(point)) return;
+    ctx.save();
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    if (stroke) {
+        ctx.strokeStyle = stroke.color;
+        ctx.lineWidth = stroke.width;
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function drawScreenPositionMarker(ctx, point, radius = 5) {
+    drawScreenPoint(ctx, point, radius, 'rgb(0, 89, 254)', {
+        color: 'rgba(255, 255, 255, 0.98)',
+        width: 2.5,
+    });
+}
+
+function drawScreenCrosshair(ctx, point, overlayState) {
+    if (!hasPoint(point)) return;
+    const displayGeom = getDisplayGeometry(overlayState.W, overlayState.H, overlayState.displayTransform);
+    const startV = sliceToScreenPoint(point.x, 0);
+    const endV = sliceToScreenPoint(point.x, displayGeom.H);
+    const startH = sliceToScreenPoint(0, point.y);
+    const endH = sliceToScreenPoint(displayGeom.W, point.y);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0, 89, 254, 0.92)';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([8, 5]);
+    ctx.beginPath();
+    ctx.moveTo(startV.x, startV.y);
+    ctx.lineTo(endV.x, endV.y);
+    ctx.moveTo(startH.x, startH.y);
+    ctx.lineTo(endH.x, endH.y);
+    ctx.stroke();
+    ctx.restore();
+}
+
+function drawScreenProbeModelOverlay(ctx, overlayState) {
+    const overlay = overlayState.renderOptions.probeModelOverlay;
+    if (!overlay) return;
+    const blue = 'rgba(0, 82, 255, 1.0)';
+    const red = 'rgba(255, 51, 51, 0.95)';
+    const shaftTail = screenPointFromRaw(overlay.shaftTail, overlayState);
+    const target = screenPointFromRaw(overlay.target, overlayState);
+    const guideEnd = screenPointFromRaw(overlay.guideEnd, overlayState);
+    const contact = overlay.contact ? screenPointFromRaw(overlay.contact, overlayState) : null;
+
+    drawScreenLine(ctx, shaftTail, target, {
+        color: blue,
+        width: 6,
+        lineCap: 'butt',
+    });
+    drawScreenLine(ctx, target, guideEnd, {
+        color: red,
+        width: 2,
+        dash: [4, 6],
+    });
+    if (contact) {
+        drawScreenLine(ctx, contact, target, {
+            color: blue,
+            width: 2,
+            dash: [5, 5],
+        });
+        drawScreenPoint(ctx, contact, 8, blue);
+    }
+}
+
+function drawScreenLabels(ctx, overlayState, measureCtx) {
+    const { W, H, crossX, crossY, annotationData, brainDict, displayTransform } = overlayState;
+    if (
+        layerMode !== 'annotation' ||
+        !annotationData ||
+        !brainDict ||
+        Object.keys(brainDict).length === 0
+    ) return;
+
+    const focusX = Math.round(clamp(crossX, 0, W - 1));
+    const focusY = Math.round(clamp(crossY, 0, H - 1));
+    const focusRegionId = annotationData[focusY * W + focusX] || -1;
+    const labels = computeSliceLabels(annotationData, W, H, brainDict, measureCtx, {
+        focusRegionId,
+        minArea: 900,
+        maxCount: 56,
+    });
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#000000';
+    for (const label of labels) {
+        const rawX = label.textX ?? label.x + label.width / 2;
+        const rawY = label.textY ?? label.y + label.height / 2;
+        const displayPoint = transformDisplayPoint(rawX, rawY, W, H, displayTransform);
+        const screenPoint = pointToScreen(displayPoint);
+        ctx.font = label.font || '14px Arial, Helvetica, sans-serif';
+        ctx.fillText(label.text, screenPoint.x, screenPoint.y);
+    }
+    ctx.restore();
+}
+
+export function redrawSliceOverlay(overlayCtx, overlayCanvas, measureCtx = null) {
+    if (!overlayCtx || !overlayCanvas) return;
+    const size = ensureOverlayCanvas(overlayCanvas);
+    const dpr = size ? size.dpr : (window.devicePixelRatio || 1);
+    overlayCtx.setTransform(1, 0, 0, 1, 0, 0);
+    overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+    if (!currentOverlayState) return;
+
+    const viewport = getSliceViewportState();
+    overlayCtx.imageSmoothingEnabled = false;
+    overlayCtx.setTransform(
+        dpr * viewport.scale,
+        0,
+        0,
+        dpr * viewport.scale,
+        dpr * viewport.viewportX,
+        dpr * viewport.viewportY,
+    );
+    drawBoundaryOverlay(overlayCtx, currentOverlayState);
+
+    overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const isProbePlane = currentOverlayState.renderOptions.currentPlane === 'probe';
+    if (!isProbePlane) {
+        drawScreenCrosshair(overlayCtx, currentOverlayState.displayCross, currentOverlayState);
+        drawScreenPositionMarker(overlayCtx, pointToScreen(currentOverlayState.displayCross), 5);
+    }
+    drawScreenProbeModelOverlay(overlayCtx, currentOverlayState);
+    drawScreenLabels(overlayCtx, currentOverlayState, measureCtx || overlayCtx);
+}
+
 export function drawSliceForPlane(ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
-                                    sliceStatusEl, currentSliceKey, brainDict,
-                                    onBaseImageReady, renderOptions = {}) {
+                                    overlayCtx, overlayCanvas, sliceStatusEl,
+                                    currentSliceKey, brainDict, onBaseImageReady,
+                                    renderOptions = {}) {
     if (!currentSliceData) return;
 
     const { pitch = 90, rot = 0 } = renderOptions;
@@ -380,4 +499,5 @@ export function drawSliceForPlane(ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
 
     draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
                  currentSliceKey, brainDict, onBaseImageReady, viewOptions);
+    redrawSliceOverlay(overlayCtx, overlayCanvas, ctx2d);
 }
