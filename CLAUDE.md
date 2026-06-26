@@ -122,7 +122,8 @@ Frontend/
     slice-2d.js              2D Canvas 渲染
     slice-3d.js              3D 切片平面渲染
     slice-labels.js          2D 切片脑区缩写标签
-    slice-boundary.js        切片脑边界检测与透明蒙版
+    slice-boundary.js        层级化脑区边界检测+轮廓描边
+    region-tree.js           Allen CCF 本体树 LCA 查询
     probe-area-strip.js      探针脑区条带 Canvas 渲染
     probe-areas.js           探针脑区数据缓存请求
     three-scene.js           Three.js 场景初始化
@@ -134,8 +135,7 @@ docs/                        项目文档
   coordinate_system.md       坐标体系与变换公式
   api.md                     全部 API 端点文档
   data_preparation.md        数据来源与加载模式
-  maintenance_audit.md       项目审计报告
-  regression_baseline.md     回归验证基准
+  hierarchical_boundary_design.md  层级化脑区轮廓渲染实现方案
   validation_checklist.md    手动验收清单（55+ 项）
 ```
 
