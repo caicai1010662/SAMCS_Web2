@@ -37,7 +37,7 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 #probeAreaStrip {
-    width: 190px;
+    width: 210px;
     height: calc(100vh - 110px);
     min-height: 200px;
     pointer-events: none;
@@ -93,7 +93,7 @@
     }
 
     #probeAreaStrip {
-        width: 118px;
+        width: 132px;
         min-height: 160px;
         height: calc(100vh - 56px);
     }
