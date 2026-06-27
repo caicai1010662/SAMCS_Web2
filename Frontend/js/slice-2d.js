@@ -12,6 +12,7 @@
 import { getSliceGeometry } from './coords.js';
 import { getLruCache, setLruCache, SLICE_CACHE_LIMIT } from './cache.js';
 import { buildAlphaMask } from './slice-boundary.js';
+import { buildContourPathLayers } from './slice-contour-path.js';
 import { computeSliceLabels } from './slice-labels.js';
 import { getSliceViewportState, sliceToScreenPoint } from './slice-viewport.js';
 
@@ -88,6 +89,8 @@ const BOUNDARY_RAW_STYLES = {
     coarse: { width: 1 },
     surface: { width: 2 },
 };
+const BOUNDARY_PATH_SCREEN_TOLERANCE_PX = 0.55;
+const BOUNDARY_PATH_RAW_TOLERANCE_ATLAS = 0.75;
 
 function getDisplayGeometry(W, H, displayTransform) {
     if (displayTransform === 'rotateCW') return { W: H, H: W };
@@ -247,6 +250,79 @@ function drawBoundarySegments(ctx, segmentLayers, W, H, displayTransform) {
     }
 }
 
+function getBoundaryPathToleranceAtlas() {
+    const viewport = getSliceViewportState();
+    const scale = Math.max(0.1, viewport.scale || 1);
+    return Math.max(0.05, BOUNDARY_PATH_SCREEN_TOLERANCE_PX / scale);
+}
+
+function drawSmoothBoundaryPath(ctx, path, W, H, displayTransform) {
+    const points = path.points;
+    if (!points || points.length < 4) return;
+    const count = points.length / 2;
+    const toScreen = (index) => {
+        const rawIndex = index * 2;
+        const displayPoint = transformDisplayCoord(
+            points[rawIndex], points[rawIndex + 1], W, H, displayTransform,
+        );
+        return sliceToScreenPoint(displayPoint.x, displayPoint.y);
+    };
+
+    const first = toScreen(0);
+    ctx.moveTo(first.x, first.y);
+    if (count === 2) {
+        const last = toScreen(1);
+        ctx.lineTo(last.x, last.y);
+        return;
+    }
+
+    if (path.closed && count > 3) {
+        for (let i = 1; i <= count; i++) {
+            const control = toScreen(i % count);
+            const next = toScreen((i + 1) % count);
+            ctx.quadraticCurveTo(control.x, control.y, (control.x + next.x) / 2, (control.y + next.y) / 2);
+        }
+        ctx.closePath();
+        return;
+    }
+
+    for (let i = 1; i < count - 1; i++) {
+        const control = toScreen(i);
+        const next = toScreen(i + 1);
+        ctx.quadraticCurveTo(control.x, control.y, (control.x + next.x) / 2, (control.y + next.y) / 2);
+    }
+    const last = toScreen(count - 1);
+    ctx.lineTo(last.x, last.y);
+}
+
+function drawBoundaryPathLayer(ctx, paths, W, H, displayTransform, style) {
+    if (!paths || paths.length === 0) return;
+    ctx.save();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = style.width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (const path of paths) {
+        drawSmoothBoundaryPath(ctx, path, W, H, displayTransform);
+    }
+    ctx.stroke();
+    ctx.restore();
+}
+
+function drawBoundaryPaths(ctx, pathLayers, W, H, displayTransform) {
+    if (!pathLayers) return false;
+    let drewAny = false;
+    for (const layer of BOUNDARY_LAYERS) {
+        if (!shouldDrawBoundaryLayer(layer)) continue;
+        const paths = pathLayers[layer];
+        if (!paths || paths.length === 0) continue;
+        drawBoundaryPathLayer(ctx, paths, W, H, displayTransform, BOUNDARY_SCREEN_STYLES[layer]);
+        drewAny = true;
+    }
+    return drewAny;
+}
+
 function drawBoundarySegmentLayerRaw(ctx, segments, style) {
     if (!segments || segments.length === 0) return;
     ctx.save();
@@ -271,13 +347,76 @@ function drawBoundarySegmentsRaw(ctx, segmentLayers) {
     }
 }
 
+function drawRawBoundaryPath(ctx, path) {
+    const points = path.points;
+    if (!points || points.length < 4) return;
+    const count = points.length / 2;
+    ctx.moveTo(points[0], points[1]);
+    if (count === 2) {
+        ctx.lineTo(points[2], points[3]);
+        return;
+    }
+    if (path.closed && count > 3) {
+        for (let i = 1; i <= count; i++) {
+            const ci = (i % count) * 2;
+            const ni = ((i + 1) % count) * 2;
+            ctx.quadraticCurveTo(
+                points[ci], points[ci + 1],
+                (points[ci] + points[ni]) / 2,
+                (points[ci + 1] + points[ni + 1]) / 2,
+            );
+        }
+        ctx.closePath();
+        return;
+    }
+    for (let i = 1; i < count - 1; i++) {
+        const ci = i * 2;
+        const ni = (i + 1) * 2;
+        ctx.quadraticCurveTo(
+            points[ci], points[ci + 1],
+            (points[ci] + points[ni]) / 2,
+            (points[ci + 1] + points[ni + 1]) / 2,
+        );
+    }
+    const last = (count - 1) * 2;
+    ctx.lineTo(points[last], points[last + 1]);
+}
+
+function drawBoundaryPathsRaw(ctx, pathLayers) {
+    if (!pathLayers) return false;
+    let drewAny = false;
+    for (const layer of BOUNDARY_LAYERS) {
+        if (!shouldDrawBoundaryLayer(layer, true)) continue;
+        const paths = pathLayers[layer];
+        if (!paths || paths.length === 0) continue;
+        const style = BOUNDARY_RAW_STYLES[layer];
+        ctx.save();
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = style.width;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (const path of paths) drawRawBoundaryPath(ctx, path);
+        ctx.stroke();
+        ctx.restore();
+        drewAny = true;
+    }
+    return drewAny;
+}
+
 function drawBoundaryOverlay(ctx, overlayState) {
     if (!overlayState.annotationData) return;
     const { W, H, displayTransform } = overlayState;
     const segments = getBoundarySegmentsForOverlay(
         overlayState.annotationData, W, H, overlayState.currentSliceKey,
     );
-    drawBoundarySegments(ctx, segments, W, H, displayTransform);
+    const paths = buildContourPathLayers(segments, {
+        layers: BOUNDARY_LAYERS,
+        toleranceAtlas: getBoundaryPathToleranceAtlas(),
+    });
+    if (!drawBoundaryPaths(ctx, paths, W, H, displayTransform)) {
+        drawBoundarySegments(ctx, segments, W, H, displayTransform);
+    }
 }
 
 function getSlice3DImageData(baseImageData, W, H, currentSliceKey) {
@@ -286,7 +425,7 @@ function getSlice3DImageData(baseImageData, W, H, currentSliceKey) {
         currentSliceKey || 'slice',
         W, H,
         currentBaseImageKey,
-        '3d-boundary-v1',
+        '3d-contour-boundary-v1',
     ].join('|');
     if (currentSlice3DImageData && currentSlice3DImageKey === key) return currentSlice3DImageData;
 
@@ -298,7 +437,13 @@ function getSlice3DImageData(baseImageData, W, H, currentSliceKey) {
     displayCtx.clearRect(0, 0, W, H);
     displayCtx.putImageData(baseImageData, 0, 0);
     const segments = getBoundarySegmentsForOverlay(currentAnnotationData, W, H, currentSliceKey);
-    drawBoundarySegmentsRaw(displayCtx, segments);
+    const paths = buildContourPathLayers(segments, {
+        layers: BOUNDARY_LAYERS,
+        toleranceAtlas: BOUNDARY_PATH_RAW_TOLERANCE_ATLAS,
+    });
+    if (!drawBoundaryPathsRaw(displayCtx, paths)) {
+        drawBoundarySegmentsRaw(displayCtx, segments);
+    }
 
     currentSlice3DImageData = displayCtx.getImageData(0, 0, W, H);
     currentSlice3DImageKey = key;
@@ -568,8 +713,9 @@ function drawScreenLabels(ctx, overlayState, measureCtx) {
     const focusRegionId = annotationData[focusY * W + focusX] || -1;
     const viewport = getSliceViewportState();
     const displayScale = Math.max(0.1, viewport.scale);
-    const minArea = Math.round(clamp(900 / (displayScale * displayScale), 80, 900));
-    const maxCount = Math.round(clamp(56 * displayScale, 56, 180));
+    const zoomScale = Math.max(1, viewport.zoom || 1);
+    const minArea = Math.round(clamp(900 / (zoomScale * zoomScale), 80, 900));
+    const maxCount = Math.round(clamp(56 + (zoomScale - 1) * 32, 56, 180));
     const labels = computeSliceLabels(annotationData, W, H, brainDict, measureCtx, {
         focusRegionId,
         minArea,
