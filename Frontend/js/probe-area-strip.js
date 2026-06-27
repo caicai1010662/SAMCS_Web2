@@ -9,7 +9,7 @@ const AXIS_SPAN = AXIS_END - AXIS_START;
 const LABEL_INTERVAL_MM = 0.5;
 const TIP_COLOR = 'rgb(0, 82, 255)';       // 匹配 3D 0x0052FF
 const GUIDE_COLOR = 'rgb(255, 51, 51)';     // 匹配 3D 0xff3333
-const SCALE_LABEL_FONT = 'bold 11px "Microsoft YaHei", sans-serif';
+const SCALE_LABEL_FONT = 'bold 11px Consolas, "Microsoft YaHei", sans-serif';
 const SCALE_LABEL_COLOR = '#111111';
 
 function clamp(value, min, max) {
