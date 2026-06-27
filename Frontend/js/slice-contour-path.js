@@ -4,6 +4,87 @@
 
 const pathCache = new WeakMap();
 
+function samePoint(a, b) {
+    return a && b && a.x === b.x && a.y === b.y;
+}
+
+function pathBounds(points) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const point of points) {
+        minX = Math.min(minX, point.x);
+        maxX = Math.max(maxX, point.x);
+        minY = Math.min(minY, point.y);
+        maxY = Math.max(maxY, point.y);
+    }
+    return { width: maxX - minX, height: maxY - minY };
+}
+
+function polygonArea(points) {
+    if (points.length < 3) return 0;
+    let area = 0;
+    for (let i = 0; i < points.length; i++) {
+        const next = (i + 1) % points.length;
+        area += points[i].x * points[next].y - points[next].x * points[i].y;
+    }
+    return Math.abs(area) / 2;
+}
+
+function isOneVoxelLoop(points) {
+    const bounds = pathBounds(points);
+    return bounds.width <= 1 && bounds.height <= 1 && polygonArea(points) <= 1;
+}
+
+function removeBacktracks(points) {
+    const cleaned = [];
+    for (const point of points) {
+        const last = cleaned[cleaned.length - 1];
+        const previous = cleaned[cleaned.length - 2];
+        if (samePoint(point, last)) continue;
+        if (samePoint(point, previous)) {
+            cleaned.pop();
+            continue;
+        }
+        cleaned.push(point);
+    }
+    return cleaned;
+}
+
+function removeOneVoxelLocalLoops(points) {
+    const cleaned = [];
+    let changed = false;
+    for (let i = 0; i < points.length; i++) {
+        const loop = points.slice(i, i + 5);
+        if (loop.length === 5 && samePoint(loop[0], loop[4]) && isOneVoxelLoop(loop.slice(0, 4))) {
+            cleaned.push(loop[0]);
+            i += 4;
+            changed = true;
+            continue;
+        }
+        cleaned.push(points[i]);
+    }
+    return { points: cleaned, changed };
+}
+
+function cleanPixelArtifacts(points, closed) {
+    let cleaned = points;
+    if (closed && cleaned.length > 1 && samePoint(cleaned[0], cleaned[cleaned.length - 1])) {
+        cleaned = cleaned.slice(0, -1);
+    }
+
+    for (let pass = 0; pass < 4; pass++) {
+        const beforeLength = cleaned.length;
+        cleaned = removeBacktracks(cleaned);
+        const local = removeOneVoxelLocalLoops(cleaned);
+        cleaned = local.points;
+        if (!local.changed && cleaned.length === beforeLength) break;
+    }
+
+    return cleaned;
+}
+
 function pointKey(x, y) {
     return `${x},${y}`;
 }
@@ -89,6 +170,9 @@ function normalizePath(points, closed, tolerance) {
         isClosed = true;
         normalized = normalized.slice(0, -1);
     }
+
+    normalized = cleanPixelArtifacts(normalized, isClosed);
+    if (isClosed && normalized.length >= 3 && isOneVoxelLoop(normalized)) return null;
 
     if (isClosed && normalized.length > 3) {
         normalized = simplifyPolyline([...normalized, normalized[0]], tolerance).slice(0, -1);
