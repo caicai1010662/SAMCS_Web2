@@ -9,6 +9,8 @@ const AXIS_SPAN = AXIS_END - AXIS_START;
 const LABEL_INTERVAL_MM = 0.5;
 const TIP_COLOR = 'rgba(0,82,255,0.82)';
 const GUIDE_COLOR = 'rgba(255,51,51,0.68)';
+const SCALE_LABEL_FONT = 'bold 11px "Microsoft YaHei", sans-serif';
+const SCALE_LABEL_COLOR = '#111111';
 
 function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
@@ -28,8 +30,8 @@ function drawProbeTick(ctx, y, axisX, tickLen, color = 'rgba(20,20,20,0.38)') {
 }
 
 function drawKeyLabel(ctx, y, label, x, options = {}) {
-    ctx.fillStyle = options.color || '#111111';
-    ctx.font = options.font || 'bold 13px "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = options.color || SCALE_LABEL_COLOR;
+    ctx.font = options.font || SCALE_LABEL_FONT;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, x, y);
@@ -51,7 +53,7 @@ function getAxisLabels() {
 function formatAxisLabel(value) {
     if (Math.abs(value) < 1e-6) return '0';
     if (Math.abs(value - AXIS_START) < 1e-6) return AXIS_START.toFixed(3);
-    if (Math.abs(value - AXIS_END) < 1e-6) return `+${AXIS_END.toFixed(3)}mm`;
+    if (Math.abs(value - AXIS_END) < 1e-6) return `+${AXIS_END.toFixed(3)}`;
     return value > 0 ? `+${value.toFixed(1)}` : value.toFixed(1);
 }
 
@@ -60,7 +62,7 @@ function drawProbeScale(ctx, padTop, usableH, axisX) {
     const bottomY = padTop + usableH;
     const labelX = axisX + 20;
 
-    ctx.lineCap = 'round';
+    ctx.lineCap = 'butt';
     ctx.strokeStyle = TIP_COLOR;
     ctx.lineWidth = 6;
     ctx.beginPath();
@@ -76,9 +78,7 @@ function drawProbeScale(ctx, padTop, usableH, axisX) {
     ctx.lineTo(axisX, bottomY);
     ctx.stroke();
     ctx.setLineDash([]);
-    ctx.lineCap = 'butt';
-
-    drawKeyLabel(ctx, padTop - 28, 'mm', axisX - 8, { font: 'bold 14px "Microsoft YaHei", sans-serif' });
+    drawKeyLabel(ctx, padTop - 28, 'mm', axisX - 8);
 
     ctx.fillStyle = TIP_COLOR;
     ctx.beginPath();
@@ -91,10 +91,7 @@ function drawProbeScale(ctx, padTop, usableH, axisX) {
         const isEnd = Math.abs(value - AXIS_START) < 1e-6 || Math.abs(value - AXIS_END) < 1e-6;
         const tickColor = isTip ? TIP_COLOR : (value > 0 ? GUIDE_COLOR : 'rgba(0,82,255,0.55)');
         drawProbeTick(ctx, y, axisX, isEnd || isTip ? 9 : 6, tickColor);
-        drawKeyLabel(ctx, y, formatAxisLabel(value), labelX, {
-            color: isTip ? TIP_COLOR : '#111111',
-            font: isEnd || isTip ? 'bold 12px "Microsoft YaHei", sans-serif' : 'bold 10px "Microsoft YaHei", sans-serif',
-        });
+        drawKeyLabel(ctx, y, formatAxisLabel(value), labelX);
     });
 
     ctx.strokeStyle = 'rgba(20,20,20,0.22)';
@@ -104,24 +101,6 @@ function drawProbeScale(ctx, padTop, usableH, axisX) {
     ctx.lineTo(axisX + 8, padTop);
     ctx.moveTo(axisX - 8, bottomY);
     ctx.lineTo(axisX + 8, bottomY);
-    ctx.stroke();
-}
-
-function drawTipConnector(ctx, padTop, usableH, axisX, stripX, stripW) {
-    const tipY = depthToY(0, padTop, usableH);
-    ctx.fillStyle = TIP_COLOR;
-    ctx.beginPath();
-    ctx.moveTo(stripX + stripW + 5, tipY);
-    ctx.lineTo(stripX + stripW + 13, tipY - 5);
-    ctx.lineTo(stripX + stripW + 13, tipY + 5);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = GUIDE_COLOR;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(stripX + stripW + 2, tipY);
-    ctx.lineTo(axisX - 4, tipY);
     ctx.stroke();
 }
 
@@ -203,7 +182,6 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     const axisX = stripX + stripW + 22;
 
     drawRegionSegments(ctx, brainDict, segs, stripX, stripW, padTop, usableH);
-    drawTipConnector(ctx, padTop, usableH, axisX, stripX, stripW);
     drawProbeScale(ctx, padTop, usableH, axisX);
     drawRegionLabels(ctx, brainDict, segs, stripX, stripW, padTop, usableH);
 }
