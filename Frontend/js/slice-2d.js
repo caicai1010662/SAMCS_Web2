@@ -72,7 +72,22 @@ let pendingDrawFrame = 0;
 let pendingDrawArgs = null;
 const displayCanvas = document.createElement('canvas');
 const displayCtx = displayCanvas.getContext('2d');
-const BOUNDARY_SCREEN_WIDTH_PX = 1;
+const BOUNDARY_COARSE_LCA_MAX = 2;
+const BOUNDARY_MEDIUM_LCA_MAX = 5;
+const BOUNDARY_FINE_MIN_ZOOM = 2.5;
+const BOUNDARY_LAYERS = ['fine', 'medium', 'coarse', 'surface'];
+const BOUNDARY_SCREEN_STYLES = {
+    fine: { width: 0.75 },
+    medium: { width: 1 },
+    coarse: { width: 1.5 },
+    surface: { width: 2.25 },
+};
+const BOUNDARY_RAW_STYLES = {
+    fine: { width: 1 },
+    medium: { width: 1 },
+    coarse: { width: 1 },
+    surface: { width: 2 },
+};
 
 function getDisplayGeometry(W, H, displayTransform) {
     if (displayTransform === 'rotateCW') return { W: H, H: W };
@@ -125,8 +140,30 @@ function ensureOverlayCanvas(overlayCanvas) {
     return { cssW, cssH, dpr };
 }
 
-function shouldDrawBoundary(a, b) {
-    return a !== b && (a > 1 || b > 1);
+function createBoundaryBuckets() {
+    return {
+        surface: [],
+        coarse: [],
+        medium: [],
+        fine: [],
+    };
+}
+
+function boundaryLayerForPair(a, b) {
+    if (a === b || (a <= 1 && b <= 1)) return null;
+    if (a <= 1 || b <= 1) return 'surface';
+    if (!regionTree || typeof regionTree.getLCA !== 'function') return 'medium';
+
+    const lcaDepth = regionTree.getLCA(a, b);
+    if (lcaDepth < 0) return 'medium';
+    if (lcaDepth <= BOUNDARY_COARSE_LCA_MAX) return 'coarse';
+    if (lcaDepth <= BOUNDARY_MEDIUM_LCA_MAX) return 'medium';
+    return 'fine';
+}
+
+function pushBoundarySegment(buckets, layer, x1, y1, x2, y2) {
+    if (!layer) return;
+    buckets[layer].push(x1, y1, x2, y2);
 }
 
 function getBoundarySegmentsForOverlay(annotationData, W, H, sliceKey) {
@@ -134,11 +171,11 @@ function getBoundarySegmentsForOverlay(annotationData, W, H, sliceKey) {
     const key = [
         sliceKey || 'slice',
         W, H,
-        'uniform-screen-segments-v1',
+        regionTree ? 'hierarchical-screen-segments-v1' : 'fallback-screen-segments-v1',
     ].join('|');
     if (currentBoundarySegments && currentBoundarySegmentKey === key) return currentBoundarySegments;
 
-    const segments = [];
+    const buckets = createBoundaryBuckets();
     for (let y = 0; y < H; y++) {
         const rowOffset = y * W;
         for (let x = 0; x < W; x++) {
@@ -146,33 +183,44 @@ function getBoundarySegmentsForOverlay(annotationData, W, H, sliceKey) {
             const regionId = annotationData[index];
             if (regionId <= 1) continue;
 
-            if (x === 0) segments.push(x, y, x, y + 1);
-            else if (annotationData[index - 1] <= 1) segments.push(x, y, x, y + 1);
-            if (y === 0) segments.push(x, y, x + 1, y);
-            else if (annotationData[index - W] <= 1) segments.push(x, y, x + 1, y);
+            if (x === 0) pushBoundarySegment(buckets, 'surface', x, y, x, y + 1);
+            else if (annotationData[index - 1] <= 1) pushBoundarySegment(buckets, 'surface', x, y, x, y + 1);
+            if (y === 0) pushBoundarySegment(buckets, 'surface', x, y, x + 1, y);
+            else if (annotationData[index - W] <= 1) pushBoundarySegment(buckets, 'surface', x, y, x + 1, y);
             if (x === W - 1) {
-                segments.push(x + 1, y, x + 1, y + 1);
-            } else if (shouldDrawBoundary(regionId, annotationData[index + 1])) {
-                segments.push(x + 1, y, x + 1, y + 1);
+                pushBoundarySegment(buckets, 'surface', x + 1, y, x + 1, y + 1);
+            } else {
+                const rightLayer = boundaryLayerForPair(regionId, annotationData[index + 1]);
+                pushBoundarySegment(buckets, rightLayer, x + 1, y, x + 1, y + 1);
             }
             if (y === H - 1) {
-                segments.push(x, y + 1, x + 1, y + 1);
-            } else if (shouldDrawBoundary(regionId, annotationData[index + W])) {
-                segments.push(x, y + 1, x + 1, y + 1);
+                pushBoundarySegment(buckets, 'surface', x, y + 1, x + 1, y + 1);
+            } else {
+                const bottomLayer = boundaryLayerForPair(regionId, annotationData[index + W]);
+                pushBoundarySegment(buckets, bottomLayer, x, y + 1, x + 1, y + 1);
             }
         }
     }
 
     currentBoundarySegmentKey = key;
-    currentBoundarySegments = new Float32Array(segments);
+    currentBoundarySegments = Object.fromEntries(
+        Object.entries(buckets).map(([layer, segments]) => [layer, new Float32Array(segments)]),
+    );
     return currentBoundarySegments;
 }
 
-function drawBoundarySegments(ctx, segments, W, H, displayTransform) {
+function shouldDrawBoundaryLayer(layer, isRaw = false) {
+    if (layer !== 'fine') return true;
+    if (isRaw) return false;
+    const viewport = getSliceViewportState();
+    return viewport.scale >= BOUNDARY_FINE_MIN_ZOOM;
+}
+
+function drawBoundarySegmentLayer(ctx, segments, W, H, displayTransform, style) {
     if (!segments || segments.length === 0) return;
     ctx.save();
     ctx.strokeStyle = '#000000';
-    ctx.lineWidth = BOUNDARY_SCREEN_WIDTH_PX;
+    ctx.lineWidth = style.width;
     ctx.lineCap = 'square';
     ctx.lineJoin = 'miter';
     ctx.beginPath();
@@ -188,11 +236,22 @@ function drawBoundarySegments(ctx, segments, W, H, displayTransform) {
     ctx.restore();
 }
 
-function drawBoundarySegmentsRaw(ctx, segments) {
+function drawBoundarySegments(ctx, segmentLayers, W, H, displayTransform) {
+    if (!segmentLayers) return;
+    for (const layer of BOUNDARY_LAYERS) {
+        if (!shouldDrawBoundaryLayer(layer)) continue;
+        drawBoundarySegmentLayer(
+            ctx, segmentLayers[layer], W, H, displayTransform,
+            BOUNDARY_SCREEN_STYLES[layer],
+        );
+    }
+}
+
+function drawBoundarySegmentLayerRaw(ctx, segments, style) {
     if (!segments || segments.length === 0) return;
     ctx.save();
     ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 1;
+    ctx.lineWidth = style.width;
     ctx.lineCap = 'square';
     ctx.lineJoin = 'miter';
     ctx.beginPath();
@@ -202,6 +261,14 @@ function drawBoundarySegmentsRaw(ctx, segments) {
     }
     ctx.stroke();
     ctx.restore();
+}
+
+function drawBoundarySegmentsRaw(ctx, segmentLayers) {
+    if (!segmentLayers) return;
+    for (const layer of BOUNDARY_LAYERS) {
+        if (!shouldDrawBoundaryLayer(layer, true)) continue;
+        drawBoundarySegmentLayerRaw(ctx, segmentLayers[layer], BOUNDARY_RAW_STYLES[layer]);
+    }
 }
 
 function drawBoundaryOverlay(ctx, overlayState) {
