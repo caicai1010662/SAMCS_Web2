@@ -89,8 +89,8 @@ const BOUNDARY_RAW_STYLES = {
     coarse: { width: 1 },
     surface: { width: 2 },
 };
-const BOUNDARY_PATH_SCREEN_TOLERANCE_PX = 0.55;
-const BOUNDARY_PATH_RAW_TOLERANCE_ATLAS = 0.75;
+const BOUNDARY_PATH_SCREEN_TOLERANCE_PX = 0.2;
+const BOUNDARY_PATH_RAW_TOLERANCE_ATLAS = 0.25;
 
 function getDisplayGeometry(W, H, displayTransform) {
     if (displayTransform === 'rotateCW') return { W: H, H: W };
@@ -256,7 +256,7 @@ function getBoundaryPathToleranceAtlas() {
     return Math.max(0.05, BOUNDARY_PATH_SCREEN_TOLERANCE_PX / scale);
 }
 
-function drawSmoothBoundaryPath(ctx, path, W, H, displayTransform) {
+function drawContinuousBoundaryPath(ctx, path, W, H, displayTransform) {
     const points = path.points;
     if (!points || points.length < 4) return;
     const count = points.length / 2;
@@ -270,29 +270,11 @@ function drawSmoothBoundaryPath(ctx, path, W, H, displayTransform) {
 
     const first = toScreen(0);
     ctx.moveTo(first.x, first.y);
-    if (count === 2) {
-        const last = toScreen(1);
-        ctx.lineTo(last.x, last.y);
-        return;
+    for (let i = 1; i < count; i++) {
+        const point = toScreen(i);
+        ctx.lineTo(point.x, point.y);
     }
-
-    if (path.closed && count > 3) {
-        for (let i = 1; i <= count; i++) {
-            const control = toScreen(i % count);
-            const next = toScreen((i + 1) % count);
-            ctx.quadraticCurveTo(control.x, control.y, (control.x + next.x) / 2, (control.y + next.y) / 2);
-        }
-        ctx.closePath();
-        return;
-    }
-
-    for (let i = 1; i < count - 1; i++) {
-        const control = toScreen(i);
-        const next = toScreen(i + 1);
-        ctx.quadraticCurveTo(control.x, control.y, (control.x + next.x) / 2, (control.y + next.y) / 2);
-    }
-    const last = toScreen(count - 1);
-    ctx.lineTo(last.x, last.y);
+    if (path.closed) ctx.closePath();
 }
 
 function drawBoundaryPathLayer(ctx, paths, W, H, displayTransform, style) {
@@ -304,7 +286,7 @@ function drawBoundaryPathLayer(ctx, paths, W, H, displayTransform, style) {
     ctx.lineJoin = 'round';
     ctx.beginPath();
     for (const path of paths) {
-        drawSmoothBoundaryPath(ctx, path, W, H, displayTransform);
+        drawContinuousBoundaryPath(ctx, path, W, H, displayTransform);
     }
     ctx.stroke();
     ctx.restore();
@@ -352,34 +334,11 @@ function drawRawBoundaryPath(ctx, path) {
     if (!points || points.length < 4) return;
     const count = points.length / 2;
     ctx.moveTo(points[0], points[1]);
-    if (count === 2) {
-        ctx.lineTo(points[2], points[3]);
-        return;
+    for (let i = 1; i < count; i++) {
+        const index = i * 2;
+        ctx.lineTo(points[index], points[index + 1]);
     }
-    if (path.closed && count > 3) {
-        for (let i = 1; i <= count; i++) {
-            const ci = (i % count) * 2;
-            const ni = ((i + 1) % count) * 2;
-            ctx.quadraticCurveTo(
-                points[ci], points[ci + 1],
-                (points[ci] + points[ni]) / 2,
-                (points[ci + 1] + points[ni + 1]) / 2,
-            );
-        }
-        ctx.closePath();
-        return;
-    }
-    for (let i = 1; i < count - 1; i++) {
-        const ci = i * 2;
-        const ni = (i + 1) * 2;
-        ctx.quadraticCurveTo(
-            points[ci], points[ci + 1],
-            (points[ci] + points[ni]) / 2,
-            (points[ci + 1] + points[ni + 1]) / 2,
-        );
-    }
-    const last = (count - 1) * 2;
-    ctx.lineTo(points[last], points[last + 1]);
+    if (path.closed) ctx.closePath();
 }
 
 function drawBoundaryPathsRaw(ctx, pathLayers) {
