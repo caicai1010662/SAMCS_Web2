@@ -15,12 +15,13 @@
 
 import * as THREE from 'three';
 import { scene } from './three-scene.js';
+import { PROBE_SHAFT_LENGTH_MM, PROBE_GUIDE_LENGTH_MM } from './coords.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 参数
 // ═══════════════════════════════════════════════════════════════════════════
 
-const shaftLength = 2.0;      // 🔧可调: 探针轴长 (mm)
+const shaftLength = PROBE_SHAFT_LENGTH_MM;      // 🔧可调: 探针轴长 (mm)
 const shaftRadius = 0.03;     // 🔧可调: 探针轴半径 (mm)
 
 /** 分段着色环的半径（略大于探针杆，避免 z-fighting） */
@@ -62,7 +63,7 @@ export const probeAreaGroup = new THREE.Group();
 probeGroup.add(probeAreaGroup);
 
 // ── 轨迹引导虚线：红色，从针尖沿进针方向向前 ──
-const guideHalf = 2.0;   // 🔧可调: 引导线长度 (mm)，红虚线从针尖向前
+const guideHalf = PROBE_GUIDE_LENGTH_MM;   // 🔧可调: 引导线长度 (mm)，红虚线从针尖向前
 const guideGeom = new THREE.BufferGeometry().setFromPoints([
     new THREE.Vector3(0, -guideHalf, 0),
     new THREE.Vector3(0, 0, 0),

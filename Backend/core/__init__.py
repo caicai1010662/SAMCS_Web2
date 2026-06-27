@@ -35,7 +35,11 @@ from core.coord import (
     validate_voxel_coords,
 )
 from core.probe_sampling import (
+    PROBE_AXIS_END_MM,
+    PROBE_AXIS_START_MM,
+    PROBE_GUIDE_LENGTH_MM,
     PROBE_MAX_DEPTH_MM,
+    PROBE_SHAFT_LENGTH_MM,
     PROBE_STEP_MM,
     find_surface_contact,
     sample_probe_areas,
@@ -66,7 +70,11 @@ __all__ = [
     "get_bregma_aligned_slice",
     "validate_voxel_coords",
     # probe_sampling
+    "PROBE_AXIS_END_MM",
+    "PROBE_AXIS_START_MM",
+    "PROBE_GUIDE_LENGTH_MM",
     "PROBE_MAX_DEPTH_MM",
+    "PROBE_SHAFT_LENGTH_MM",
     "PROBE_STEP_MM",
     "find_surface_contact",
     "sample_probe_areas",

@@ -67,7 +67,9 @@ def register_region_routes(app, annotation_volume):
     @router.get("/get_probe_areas")
     def get_probe_areas(ap: float, ml: float, dv: float,
                         pitch: float = 90, rot: float = 0, bl: float = 4.1,
-                        depth: float = 2.0):
+                        depth: float = None,
+                        axis_start: float = -3.840,
+                        axis_end: float = 1.160):
         """
         探针轨迹脑区采样。
 
@@ -96,7 +98,7 @@ def register_region_routes(app, annotation_volume):
                 "max_depth": 2.0                  # 本次采样的总深度 (mm)
             }
         """
-        return sample_probe_areas(annotation_volume, ap, ml, dv, pitch, rot, bl, depth)
+        return sample_probe_areas(annotation_volume, ap, ml, dv, pitch, rot, bl, depth, axis_start, axis_end)
 
     @router.get("/get_surface_contact")
     def get_surface_contact(ap: float = 0, ml: float = 0, dv: float = 0,

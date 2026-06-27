@@ -16,7 +16,11 @@ import numpy as np
 from core.coord import AP_SIZE, DV_SIZE, ML_SIZE, bregma_to_ccf, ccf_to_bregma
 
 # 采样总深度：从针尖起沿红虚线（进针方向）的最大采样距离
-PROBE_MAX_DEPTH_MM = 2.0  # mm
+PROBE_SHAFT_LENGTH_MM = 3.840
+PROBE_GUIDE_LENGTH_MM = 1.160
+PROBE_AXIS_START_MM = -PROBE_SHAFT_LENGTH_MM
+PROBE_AXIS_END_MM = PROBE_GUIDE_LENGTH_MM
+PROBE_MAX_DEPTH_MM = PROBE_GUIDE_LENGTH_MM  # mm
 
 # 采样步长：相邻采样点的间距，决定脑区分段的空间分辨率
 PROBE_STEP_MM = 0.01      # mm（每段最深 201 个采样点）
@@ -52,7 +56,9 @@ def _compute_probe_direction(pitch: float, rot: float):
 
 def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
                        pitch: float = 90, rot: float = 0, bl: float = 4.1,
-                       depth: float = 2.0):
+                       depth: float = None,
+                       axis_start: float = PROBE_AXIS_START_MM,
+                       axis_end: float = PROBE_AXIS_END_MM):
     """
     沿红虚线轨迹（针尖→脑内进针方向）采样脑区标签，返回按脑区 ID 分段压缩的结果。
 
@@ -93,7 +99,15 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
     dx_ap, dy_dv, dz_ml = _compute_probe_direction(pitch, rot)
 
     # ── 沿红虚线（进针方向）生成采样点 ──
-    depths = np.arange(0, depth + PROBE_STEP_MM, PROBE_STEP_MM)
+    if depth is not None and axis_start is None and axis_end is None:
+        axis_start = 0.0
+        axis_end = float(depth)
+    axis_start = float(axis_start)
+    axis_end = float(axis_end)
+    if axis_end < axis_start:
+        axis_start, axis_end = axis_end, axis_start
+
+    depths = np.arange(axis_start, axis_end + PROBE_STEP_MM / 2, PROBE_STEP_MM)
 
     samples_ap = ap + dx_ap * depths
     samples_dv = dv + dy_dv * depths
@@ -109,7 +123,7 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
         (ccf_ml >= 0) & (ccf_ml < ML_SIZE)
     )
     if not valid.any():
-        return {"segments": [], "insertion_depth": 0, "max_depth": depth}
+        return {"segments": [], "insertion_depth": 0, "max_depth": axis_end, "axis_start": axis_start, "axis_end": axis_end}
 
     ccf_ap = ccf_ap[valid]
     ccf_dv = ccf_dv[valid]
@@ -122,7 +136,7 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
     # ── 过滤脑外组织（ID ≤ 1 为非脑组织 / 背景）──
     in_brain = region_ids > 1
     if not in_brain.any():
-        return {"segments": [], "insertion_depth": 0, "max_depth": depth}
+        return {"segments": [], "insertion_depth": 0, "max_depth": axis_end, "axis_start": axis_start, "axis_end": axis_end}
 
     brain_depths = depths_valid[in_brain]
     brain_regions = region_ids[in_brain]
@@ -131,12 +145,12 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
     # ── 游程压缩：将连续相同脑区合并为分段 ──
     segments = []
     curr_id = brain_regions[0]
-    curr_start = 0.0
-    curr_end = 0.0
+    curr_start = round(float(brain_depths[0]), 3)
+    curr_end = curr_start
 
     for i in range(1, len(brain_regions)):
         rid = brain_regions[i]
-        d = round(float(brain_depths[i] - insertion_depth), 3)
+        d = round(float(brain_depths[i]), 3)
         if rid == curr_id:
             curr_end = d
         else:
@@ -152,11 +166,17 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
     # 最后一个分段
     segments.append({
         "depth_start": curr_start,
-        "depth_end": round(float(brain_depths[-1] - insertion_depth), 3),
+        "depth_end": round(float(brain_depths[-1]), 3),
         "region_id": int(curr_id),
     })
 
-    return {"segments": segments, "insertion_depth": insertion_depth, "max_depth": depth}
+    return {
+        "segments": segments,
+        "insertion_depth": insertion_depth,
+        "max_depth": axis_end,
+        "axis_start": axis_start,
+        "axis_end": axis_end,
+    }
 
 
 # ═══════════════════════════════════════════════════════════════════════════

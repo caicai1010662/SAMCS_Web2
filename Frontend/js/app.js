@@ -42,6 +42,8 @@ import {
 } from './data-fetch.js';
 import {
     projectProbeSlicePoint, AP_SIZE_FULL, DV_SIZE_FULL, ML_SIZE_FULL,
+    PROBE_SHAFT_LENGTH_MM, PROBE_GUIDE_LENGTH_MM,
+    PROBE_AXIS_START_MM, PROBE_AXIS_END_MM,
 } from './coords.js';
 import { contactPoint, updateCollisionDetection, hideContactMarker, setContactPointChangeCallback } from './collision-detect.js';
 import { readProbeSliders, computeProbeState } from './probe-state.js';
@@ -64,8 +66,7 @@ let lastEntryAP = 0, lastEntryML = 0, lastEntryDV = 0;
 let lastPitch = 90, lastRot = 0;
 let lastProbeDirection = new THREE.Vector3(0, -1, 0);
 
-const PROBE_MODEL_LENGTH_MM = 2.0;
-const PROBE_GUIDE_LENGTH_MM = 2.0;
+const PROBE_MODEL_LENGTH_MM = PROBE_SHAFT_LENGTH_MM;
 
 /** 当前切面类型 ('coronal' | 'sagittal' | 'horizontal' | 'probe') */
 let currentPlane = 'coronal';
@@ -278,7 +279,7 @@ async function updateKinematics() {
     }
 
     // ── Step 7: 并行请求探针脑区条带（非阻塞）──
-    fetchProbeAreas(tpAP, tpML, tpDV, pitch, rot, bl, 2.0, brainDict);
+    fetchProbeAreas(tpAP, tpML, tpDV, pitch, rot, bl, PROBE_AXIS_START_MM, PROBE_AXIS_END_MM, brainDict);
 
     // ── Step 8: 请求切片数据（TargetPoint 位置）──
     const sliceReady = await loadSliceData(tpAP, tpML, tpDV, bl, currentPlane, { pitch, rot });

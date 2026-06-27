@@ -30,6 +30,11 @@ export const AP_SIZE_FULL = 1320;
 export const DV_SIZE_FULL = 800;
 export const ML_SIZE_FULL = 1140;
 
+export const PROBE_SHAFT_LENGTH_MM = 3.840;
+export const PROBE_GUIDE_LENGTH_MM = 1.160;
+export const PROBE_AXIS_START_MM = -PROBE_SHAFT_LENGTH_MM;
+export const PROBE_AXIS_END_MM = PROBE_GUIDE_LENGTH_MM;
+
 // ══════════════════════════════════════════════════════════
 // 坐标变换矩阵
 // ══════════════════════════════════════════════════════════
@@ -104,8 +109,18 @@ export function getVoxelKey(vAP, vDV, vML) {
     return `${vAP}:${vDV}:${vML}`;
 }
 
-export function getProbeAreasKey(ap, ml, dv, pitch, rot, bl, depth) {
-    return `probe:${ap.toFixed(3)}:${ml.toFixed(3)}:${dv.toFixed(3)}:${pitch.toFixed(3)}:${rot.toFixed(3)}:bl=${bl.toFixed(3)}:dep=${depth.toFixed(3)}`;
+export function getProbeAreasKey(ap, ml, dv, pitch, rot, bl, axisStart, axisEnd) {
+    return [
+        'probe',
+        ap.toFixed(3),
+        ml.toFixed(3),
+        dv.toFixed(3),
+        pitch.toFixed(3),
+        rot.toFixed(3),
+        `bl=${bl.toFixed(3)}`,
+        `start=${axisStart.toFixed(3)}`,
+        `end=${axisEnd.toFixed(3)}`,
+    ].join(':');
 }
 
 // ══════════════════════════════════════════════════════════

@@ -12,7 +12,7 @@
 // 依赖: cache.js, coords.js, probe-model.js, probe-area-strip.js
 // =============================================================================
 
-import { getProbeAreasKey } from './coords.js';
+import { getProbeAreasKey, PROBE_AXIS_START_MM, PROBE_AXIS_END_MM } from './coords.js';
 import {
     createCachedFetcher, PROBE_AREAS_CACHE_LIMIT,
 } from './cache.js';
@@ -42,11 +42,12 @@ const probeAreasFetcher = createCachedFetcher({
     limit: PROBE_AREAS_CACHE_LIMIT,
 
     buildRequest: (cacheKey) => {
-        // cacheKey 格式: "probe:1.234:2.345:3.456:0.000:0.000:bl=4.100:dep=1.000"
-        const [, ap, ml, dv, pitch, rot, blPart, depPart] = cacheKey.split(':');
+        // cacheKey 格式: "probe:1.234:2.345:3.456:0.000:0.000:bl=4.100:start=-3.840:end=1.160"
+        const [, ap, ml, dv, pitch, rot, blPart, startPart, endPart] = cacheKey.split(':');
         const bl = blPart ? blPart.replace('bl=', '') : '4.1';
-        const depth = depPart ? depPart.replace('dep=', '') : '1.0';
-        const params = new URLSearchParams({ ap, ml, dv, pitch, rot, bl, depth });
+        const axis_start = startPart ? startPart.replace('start=', '') : PROBE_AXIS_START_MM.toFixed(3);
+        const axis_end = endPart ? endPart.replace('end=', '') : PROBE_AXIS_END_MM.toFixed(3);
+        const params = new URLSearchParams({ ap, ml, dv, pitch, rot, bl, axis_start, axis_end });
         return {
             url: `/get_probe_areas?${params}`,
             options: { responseType: 'json' },
@@ -88,12 +89,13 @@ const probeAreasFetcher = createCachedFetcher({
  * @param {number} pitch - 进针俯仰角 (度)
  * @param {number} rot - 进针旋转角 (度)
  * @param {number} bl - B-L 距离 (mm)
- * @param {number} depth - 采样深度 (mm)
+ * @param {number} axisStart - 相对针尖的采样起点 (mm)
+ * @param {number} axisEnd - 相对针尖的采样终点 (mm)
  * @param {Object} brainDict - 脑区字典
  */
-export function fetchProbeAreas(ap, ml, dv, pitch, rot, bl, depth, brainDict) {
+export function fetchProbeAreas(ap, ml, dv, pitch, rot, bl, axisStart, axisEnd, brainDict) {
     _brainDict = brainDict;
-    const cacheKey = getProbeAreasKey(ap, ml, dv, pitch, rot, bl, depth);
+    const cacheKey = getProbeAreasKey(ap, ml, dv, pitch, rot, bl, axisStart, axisEnd);
     probeAreasFetcher.fetch(cacheKey);
 }
 
