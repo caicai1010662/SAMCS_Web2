@@ -90,8 +90,9 @@ const BOUNDARY_RAW_STYLES = {
     coarse: { width: 1 },
     surface: { width: 1.5 },
 };
-const BOUNDARY_PATH_SCREEN_TOLERANCE_PX = 0.2;
-const BOUNDARY_PATH_RAW_TOLERANCE_ATLAS = 0.25;
+const BOUNDARY_PATH_SCREEN_TOLERANCE_PX = 0.75;
+const BOUNDARY_PATH_MIN_TOLERANCE_ATLAS = 0.45;
+const BOUNDARY_PATH_RAW_TOLERANCE_ATLAS = 0.5;
 
 function getDisplayGeometry(W, H, displayTransform) {
     if (displayTransform === 'rotateCW') return { W: H, H: W };
@@ -257,7 +258,7 @@ function drawBoundarySegments(ctx, segmentLayers, W, H, displayTransform) {
 function getBoundaryPathToleranceAtlas() {
     const viewport = getSliceViewportState();
     const scale = Math.max(0.1, viewport.scale || 1);
-    return Math.max(0.05, BOUNDARY_PATH_SCREEN_TOLERANCE_PX / scale);
+    return Math.max(BOUNDARY_PATH_MIN_TOLERANCE_ATLAS, BOUNDARY_PATH_SCREEN_TOLERANCE_PX / scale);
 }
 
 function drawContinuousBoundaryPath(ctx, path, W, H, displayTransform) {
