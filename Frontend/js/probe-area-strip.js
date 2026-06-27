@@ -140,11 +140,19 @@ function drawRegionLabels(ctx, brainDict, segs, stripX, stripW, padTop, usableH)
         const y0 = depthToY(start, padTop, usableH);
         const y1 = depthToY(end, padTop, usableH);
         const segH = y1 - y0;
-        if (segH < 13) return;
+        if (segH < 5) return;  // 低于 5px 无法容纳可读文字
 
         const info = brainDict[seg.region_id];
         if (!info || !info.acronym) return;
-        ctx.font = segH < 24 ? 'bold 10px "Microsoft YaHei", sans-serif' : 'bold 12px "Microsoft YaHei", sans-serif';
+        if (segH < 8) {
+            ctx.font = 'bold 7px "Microsoft YaHei", sans-serif';
+        } else if (segH < 13) {
+            ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
+        } else if (segH < 24) {
+            ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
+        } else {
+            ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
+        }
         ctx.fillText(info.acronym, stripX + stripW / 2, (y0 + y1) / 2);
     });
 }
