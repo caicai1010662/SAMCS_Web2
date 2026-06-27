@@ -4,6 +4,43 @@
 
 const pathCache = new WeakMap();
 
+function pathLength(points) {
+    let length = 0;
+    for (let i = 1; i < points.length; i++) {
+        const dx = points[i].x - points[i - 1].x;
+        const dy = points[i].y - points[i - 1].y;
+        length += Math.hypot(dx, dy);
+    }
+    return length;
+}
+
+function polygonArea(points) {
+    if (points.length < 3) return 0;
+    let area = 0;
+    for (let i = 0; i < points.length; i++) {
+        const next = (i + 1) % points.length;
+        area += points[i].x * points[next].y - points[next].x * points[i].y;
+    }
+    return Math.abs(area) / 2;
+}
+
+function pathExtent(points) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const point of points) {
+        minX = Math.min(minX, point.x);
+        maxX = Math.max(maxX, point.x);
+        minY = Math.min(minY, point.y);
+        maxY = Math.max(maxY, point.y);
+    }
+    return {
+        width: maxX - minX,
+        height: maxY - minY,
+    };
+}
+
 function pointKey(x, y) {
     return `${x},${y}`;
 }
@@ -78,7 +115,7 @@ function simplifyPolyline(points, tolerance) {
     return points.filter((_, index) => keep[index]);
 }
 
-function normalizePath(points, closed, tolerance) {
+function normalizePath(points, closed, tolerance, filters) {
     if (points.length < 2) return null;
     let normalized = points;
     let isClosed = closed;
@@ -97,6 +134,23 @@ function normalizePath(points, closed, tolerance) {
     }
 
     if (normalized.length < 2) return null;
+    const minimumLength = filters.minOpenPathLengthAtlas || 0;
+    const minimumArea = filters.minClosedAreaAtlas2 || 0;
+    const minimumExtent = filters.minClosedExtentAtlas || 0;
+
+    if (isClosed) {
+        const area = polygonArea(normalized);
+        const extent = pathExtent(normalized);
+        if (
+            area > 0 &&
+            area < minimumArea &&
+            extent.width < minimumExtent &&
+            extent.height < minimumExtent
+        ) return null;
+    } else if (pathLength(normalized) < minimumLength) {
+        return null;
+    }
+
     return {
         closed: isClosed,
         points: normalized.flatMap(point => [point.x, point.y]),
@@ -143,7 +197,7 @@ function traceFromEdge(edges, adjacency, visited, edgeIndex, startKey) {
     return { points, closed };
 }
 
-function buildLayerPaths(segments, tolerance) {
+function buildLayerPaths(segments, tolerance, filters) {
     if (!segments || segments.length < 4) return [];
 
     const edges = [];
@@ -166,14 +220,14 @@ function buildLayerPaths(segments, tolerance) {
         const edge = edges[i];
         const startKey = (adjacency.get(edge.a)?.length || 0) === 2 ? edge.b : edge.a;
         const traced = traceFromEdge(edges, adjacency, visited, i, startKey);
-        const path = normalizePath(traced.points, traced.closed, tolerance);
+        const path = normalizePath(traced.points, traced.closed, tolerance, filters);
         if (path) paths.push(path);
     }
 
     for (let i = 0; i < edges.length; i++) {
         if (visited[i]) continue;
         const traced = traceFromEdge(edges, adjacency, visited, i, edges[i].a);
-        const path = normalizePath(traced.points, true, tolerance);
+        const path = normalizePath(traced.points, true, tolerance, filters);
         if (path) paths.push(path);
     }
 
@@ -184,7 +238,19 @@ export function buildContourPathLayers(segmentLayers, options = {}) {
     if (!segmentLayers) return null;
     const layers = options.layers || Object.keys(segmentLayers);
     const tolerance = Math.max(0, Number(options.toleranceAtlas) || 0);
-    const cacheKey = `${layers.join(',')}|tol=${tolerance.toFixed(3)}|v2`;
+    const filters = {
+        minOpenPathLengthAtlas: Math.max(0, Number(options.minOpenPathLengthAtlas) || 0),
+        minClosedAreaAtlas2: Math.max(0, Number(options.minClosedAreaAtlas2) || 0),
+        minClosedExtentAtlas: Math.max(0, Number(options.minClosedExtentAtlas) || 0),
+    };
+    const cacheKey = [
+        layers.join(','),
+        `tol=${tolerance.toFixed(3)}`,
+        `open=${filters.minOpenPathLengthAtlas.toFixed(3)}`,
+        `area=${filters.minClosedAreaAtlas2.toFixed(3)}`,
+        `extent=${filters.minClosedExtentAtlas.toFixed(3)}`,
+        'v3',
+    ].join('|');
 
     let cache = pathCache.get(segmentLayers);
     if (!cache) {
@@ -195,7 +261,7 @@ export function buildContourPathLayers(segmentLayers, options = {}) {
 
     const result = {};
     for (const layer of layers) {
-        result[layer] = buildLayerPaths(segmentLayers[layer], tolerance);
+        result[layer] = buildLayerPaths(segmentLayers[layer], tolerance, filters);
     }
     cache.set(cacheKey, result);
     return result;
