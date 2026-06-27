@@ -9,7 +9,7 @@ const AXIS_SPAN = AXIS_END - AXIS_START;
 const LABEL_INTERVAL_MM = 0.5;
 const TIP_COLOR = 'rgb(0, 82, 255)';       // 匹配 3D 0x0052FF
 const GUIDE_COLOR = 'rgb(255, 51, 51)';     // 匹配 3D 0xff3333
-const SCALE_LABEL_FONT = 'bold 11px Consolas, "Microsoft YaHei", sans-serif';
+const SCALE_LABEL_FONT = 'bold 15px Consolas, "Microsoft YaHei", sans-serif';
 const SCALE_LABEL_COLOR = '#111111';
 
 function clamp(value, min, max) {
@@ -84,7 +84,7 @@ function drawProbeModel(ctx, padTop, usableH, modelX) {
 }
 
 function drawStripScaleFrame(ctx, padTop, usableH, stripX, stripW) {
-    const labelX = stripX + stripW + 12;
+    const labelX = stripX + stripW + 6;
 
     ctx.strokeStyle = '#000000';
     ctx.lineWidth = 2;
@@ -182,7 +182,7 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
 
     const padTop = Math.max(58, height * 0.065);
     const padBottom = Math.max(42, height * 0.065);
-    const modelX = width * 0.11;
+    const modelX = width * 0.17;
     const stripX = width * 0.24;
     const stripW = width * 0.47;
     const usableH = height - padTop - padBottom;
