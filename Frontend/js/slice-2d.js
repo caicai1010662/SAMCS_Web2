@@ -75,19 +75,19 @@ const displayCanvas = document.createElement('canvas');
 const displayCtx = displayCanvas.getContext('2d');
 const BOUNDARY_COARSE_LCA_MAX = 2;
 const BOUNDARY_MEDIUM_LCA_MAX = 5;
-const BOUNDARY_FINE_MIN_ZOOM = 2.5;
+const BOUNDARY_FINE_MIN_ZOOM = 3.5;
 const BOUNDARY_LAYERS = ['fine', 'medium', 'coarse', 'surface'];
 const BOUNDARY_SCREEN_STYLES = {
-    fine: { width: 0.75 },
-    medium: { width: 1 },
-    coarse: { width: 1.5 },
-    surface: { width: 2.25 },
+    fine: { width: 0.6 },
+    medium: { width: 0.85 },
+    coarse: { width: 1.25 },
+    surface: { width: 1.8 },
 };
 const BOUNDARY_RAW_STYLES = {
     fine: { width: 1 },
-    medium: { width: 1 },
+    medium: { width: 0.85 },
     coarse: { width: 1 },
-    surface: { width: 2 },
+    surface: { width: 1.5 },
 };
 const BOUNDARY_PATH_SCREEN_TOLERANCE_PX = 0.2;
 const BOUNDARY_PATH_RAW_TOLERANCE_ATLAS = 0.25;
