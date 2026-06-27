@@ -21,7 +21,7 @@
 #   PROBE_GUIDE_LENGTH_MM = 1.160         引导管长度 (针尖到引导管末端)
 #   PROBE_AXIS_START_MM = -3.840          采样轴起点 (针尾)
 #   PROBE_AXIS_END_MM   = +1.160          采样轴终点 (引导管末端)
-#   PROBE_STEP_MM       = 0.01            采样步长
+#   PROBE_STEP_MM       = 0.001           采样步长 (1 μm)
 # =============================================================================
 
 from fastapi import FastAPI
