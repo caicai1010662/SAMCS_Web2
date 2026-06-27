@@ -7,6 +7,7 @@ const AXIS_START = PROBE_AXIS_START_MM;
 const AXIS_END = PROBE_AXIS_END_MM;
 const AXIS_SPAN = AXIS_END - AXIS_START;
 const TICK_INTERVAL_MM = 0.2;
+const TIP_COLOR = 'rgba(0,82,255,0.82)';
 
 function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
@@ -27,8 +28,18 @@ function drawAxisTick(ctx, y, label, tickX, tickLen, options = {}) {
 
     if (!label) return;
     ctx.fillStyle = '#000000';
-    ctx.font = major ? 'bold 14px "Microsoft YaHei", sans-serif' : 'bold 11px "Microsoft YaHei", sans-serif';
+    ctx.font = major ? 'bold 13px "Microsoft YaHei", sans-serif' : 'bold 10px "Microsoft YaHei", sans-serif';
     ctx.fillText(label, tickX - tickLen - 2, y);
+}
+
+function drawAxisBands(ctx, padTop, usableH, stripX, stripW) {
+    const tipY = depthToY(0, padTop, usableH);
+
+    ctx.fillStyle = 'rgba(0,82,255,0.035)';
+    ctx.fillRect(stripX, padTop, stripW, tipY - padTop);
+
+    ctx.fillStyle = 'rgba(255,51,51,0.035)';
+    ctx.fillRect(stripX, tipY, stripW, padTop + usableH - tipY);
 }
 
 function drawAxis(ctx, padTop, usableH, tickX, tickLen, stripX, stripW) {
@@ -47,12 +58,12 @@ function drawAxis(ctx, padTop, usableH, tickX, tickLen, stripX, stripW) {
     }
 
     drawAxisTick(ctx, depthToY(AXIS_START, padTop, usableH), AXIS_START.toFixed(3), tickX, tickLen, { major: true });
-    drawAxisTick(ctx, depthToY(0, padTop, usableH), '0', tickX, tickLen, { major: true, color: '#0052ff' });
+    drawAxisTick(ctx, depthToY(0, padTop, usableH), '0', tickX, tickLen, { major: true, color: TIP_COLOR });
     drawAxisTick(ctx, depthToY(AXIS_END, padTop, usableH), `+${AXIS_END.toFixed(3)}`, tickX, tickLen, { major: true });
 
     ctx.fillStyle = '#000000';
-    ctx.font = 'bold 15px "Microsoft YaHei", sans-serif';
-    ctx.fillText('mm', tickX - tickLen + 6, padTop - 16);
+    ctx.font = 'bold 14px "Microsoft YaHei", sans-serif';
+    ctx.fillText('mm', tickX - tickLen - 2, padTop - 22);
 
     ctx.strokeStyle = '#000000';
     ctx.lineWidth = 1.5;
@@ -62,12 +73,20 @@ function drawAxis(ctx, padTop, usableH, tickX, tickLen, stripX, stripW) {
     ctx.stroke();
 
     const tipY = depthToY(0, padTop, usableH);
-    ctx.strokeStyle = 'rgba(0,82,255,0.9)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = TIP_COLOR;
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
-    ctx.moveTo(stripX, tipY);
-    ctx.lineTo(stripX + stripW, tipY);
+    ctx.moveTo(stripX + 2, tipY);
+    ctx.lineTo(stripX + stripW - 2, tipY);
     ctx.stroke();
+
+    ctx.fillStyle = TIP_COLOR;
+    ctx.beginPath();
+    ctx.moveTo(tickX + 2, tipY);
+    ctx.lineTo(tickX + 8, tipY - 4);
+    ctx.lineTo(tickX + 8, tipY + 4);
+    ctx.closePath();
+    ctx.fill();
 }
 
 function drawRegionSegments(ctx, brainDict, segs, stripX, stripW, padTop, usableH) {
@@ -102,7 +121,6 @@ function drawRegionSegments(ctx, brainDict, segs, stripX, stripW, padTop, usable
 
 function drawRegionLabels(ctx, brainDict, segs, stripX, stripW, padTop, usableH) {
     ctx.fillStyle = '#000000';
-    ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
@@ -112,10 +130,11 @@ function drawRegionLabels(ctx, brainDict, segs, stripX, stripW, padTop, usableH)
         const y0 = depthToY(start, padTop, usableH);
         const y1 = depthToY(end, padTop, usableH);
         const segH = y1 - y0;
-        if (segH < 3) return;
+        if (segH < 13) return;
 
         const info = brainDict[seg.region_id];
         if (!info || !info.acronym) return;
+        ctx.font = segH < 24 ? 'bold 10px "Microsoft YaHei", sans-serif' : 'bold 12px "Microsoft YaHei", sans-serif';
         ctx.fillText(info.acronym, stripX + stripW / 2, (y0 + y1) / 2);
     });
 }
@@ -140,15 +159,16 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     const height = rect.height;
     ctx.clearRect(0, 0, width, height);
 
-    const padTop = height * 0.05;
-    const padBottom = height * 0.05;
-    const stripX = width * 0.3;
-    const stripW = width * 0.60;
+    const padTop = Math.max(54, height * 0.06);
+    const padBottom = Math.max(38, height * 0.06);
+    const stripX = width * 0.42;
+    const stripW = width * 0.50;
     const usableH = height - padTop - padBottom;
-    const tickX = stripX - 5;
-    const tickLen = 7;
+    const tickX = stripX - 7;
+    const tickLen = 8;
 
     drawRegionSegments(ctx, brainDict, segs, stripX, stripW, padTop, usableH);
+    drawAxisBands(ctx, padTop, usableH, stripX, stripW);
     drawAxis(ctx, padTop, usableH, tickX, tickLen, stripX, stripW);
     drawRegionLabels(ctx, brainDict, segs, stripX, stripW, padTop, usableH);
 }
