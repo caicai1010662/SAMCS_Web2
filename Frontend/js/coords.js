@@ -12,9 +12,7 @@
 
 import * as THREE from 'three';
 
-// ══════════════════════════════════════════════════════════
-// 基准常量
-// ══════════════════════════════════════════════════════════
+// --- 基准常量 ---
 
 // Bregma 点在 CCF 体素空间中的坐标 (10μm 分辨率)
 export const BREGMA_CCF = new THREE.Vector3(520, 44, 570.5);
@@ -35,9 +33,7 @@ export const PROBE_GUIDE_LENGTH_MM = 1.160;
 export const PROBE_AXIS_START_MM = -PROBE_SHAFT_LENGTH_MM;
 export const PROBE_AXIS_END_MM = PROBE_GUIDE_LENGTH_MM;
 
-// ══════════════════════════════════════════════════════════
-// 坐标变换矩阵
-// ══════════════════════════════════════════════════════════
+// --- 坐标变换矩阵 ---
 
 /**
  * 构建两个 4×4 变换矩阵，实现 CCF 体素 ↔ Bregma 立体定位坐标的双向转换。
@@ -51,19 +47,19 @@ export const PROBE_AXIS_END_MM = PROBE_GUIDE_LENGTH_MM;
 export function getTransformMatrices(bl_distance) {
     const scaleFactor = bl_distance / STD_BL_DIST;
 
-    // Step 1: 平移矩阵 — 将 Bregma 点移到原点
+    // 平移 — Bregma 原点移到世界原点
     const matTranslate = new THREE.Matrix4().makeTranslation(
         -BREGMA_CCF.x, -BREGMA_CCF.y, -BREGMA_CCF.z
     );
 
-    // Step 2: 缩放矩阵 — 体素→毫米，修正坐标轴方向
+    // 缩放 — 体素→毫米，含各向异性 + B-L 校正
     const matScale = new THREE.Matrix4().makeScale(
         (-1.031 / 100) * scaleFactor,
         (0.885 / 100) * scaleFactor,
         (0.952 / 100) * scaleFactor
     );
 
-    // Step 3: 旋转矩阵 — Z 轴微调 5°（解剖学偏转角）
+    // 旋转 — Z 轴 +5° 解剖学偏转角
     const matRotate = new THREE.Matrix4().makeRotationZ(THREE.MathUtils.degToRad(5));
 
     // 组合: CCF→Bregma = R × S × T
@@ -78,9 +74,7 @@ export function getTransformMatrices(bl_distance) {
     return { ccfToBregma, bregmaToCcf };
 }
 
-// ══════════════════════════════════════════════════════════
-// 切面辅助 & Cache Key 生成
-// ══════════════════════════════════════════════════════════
+// --- 切面辅助 & Cache Key 生成 ---
 
 /**
  * 根据当前切面类型返回对应的 Bregma 坐标分量。
@@ -123,9 +117,7 @@ export function getProbeAreasKey(ap, ml, dv, pitch, rot, bl, axisStart, axisEnd)
     ].join(':');
 }
 
-// ══════════════════════════════════════════════════════════
-// Bregma 体积边界
-// ══════════════════════════════════════════════════════════
+// --- Bregma 体积边界 ---
 
 /**
  * 计算整个 CCF 体积在 Bregma 空间中的包围盒。
@@ -154,9 +146,7 @@ export function getBregmaVolumeBounds(bl) {
     });
 }
 
-// ══════════════════════════════════════════════════════════
-// 切片几何计算
-// ══════════════════════════════════════════════════════════
+// --- 切片几何计算 ---
 
 /**
  * 将 Bregma 坐标值映射到切片像素坐标。

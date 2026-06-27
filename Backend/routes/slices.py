@@ -31,9 +31,7 @@ from core.coord import (
 router = APIRouter()
 
 
-# ═══════════════════════════════════════════════════════════════════════════
-# 参数校验辅助函数
-# ═══════════════════════════════════════════════════════════════════════════
+# --- 参数校验辅助函数 ---
 
 def _validate_slice_request(plane: str, ap: int, ml: int, dv: int):
     """
@@ -75,9 +73,7 @@ def _validate_probe_slice_request(bl: float, pitch: float, rot: float):
         raise HTTPException(status_code=400, detail="Rot 超出合理范围")
 
 
-# ═══════════════════════════════════════════════════════════════════════════
-# 路由注册入口（闭包注入模式）
-# ═══════════════════════════════════════════════════════════════════════════
+# --- 路由注册入口 ---
 
 def register_slice_routes(app, template_volume, annotation_volume):
     """
@@ -96,8 +92,6 @@ def register_slice_routes(app, template_volume, annotation_volume):
         GET /get_slice
         GET /get_annotation_slice
     """
-
-    # ── Bregma 对齐切片 ──
 
     @router.get("/get_bregma_slice")
     def get_bregma_slice(plane: str = "coronal", ap: float = 0, ml: float = 0,
@@ -153,8 +147,6 @@ def register_slice_routes(app, template_volume, annotation_volume):
         _validate_probe_slice_request(bl, pitch, rot)
         anno_slice = get_probe_aligned_slice(annotation_volume, ap, ml, dv, pitch, rot, bl)
         return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
-
-    # ── 原始 CCF 切片（直接从 ndarray 切片，不经过坐标变换）──
 
     @router.get("/get_slice")
     def get_slice(plane: str = "coronal", ap: int = 0, ml: int = 0, dv: int = 0):

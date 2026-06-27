@@ -4,9 +4,13 @@
 沿进针方向（红色虚线，针尖→脑内），以固定步长在标注矩阵中采样，
 将连续相同脑区的采样点合并为分段 (segment)。
 
-采样参数：
-    PROBE_MAX_DEPTH_MM = 2.0   沿红虚线方向的采样总深度 (mm)
-    PROBE_STEP_MM      = 0.01  相邻采样点的间距 (mm)，即 201 个点覆盖 2.0 mm
+采样轴坐标系统（0 = 针尖，负值 = 杆体方向/针尾，正值 = 引导管/进针方向）：
+    PROBE_SHAFT_LENGTH_MM = 3.840  探针杆长 (mm)
+    PROBE_GUIDE_LENGTH_MM = 1.160  引导管长度 (mm)
+    PROBE_AXIS_START_MM = -3.840   采样轴起点 (mm)，针尾
+    PROBE_AXIS_END_MM   = +1.160   采样轴终点 (mm)，引导管末端
+    PROBE_STEP_MM       = 0.01     采样步长 (mm)
+    轴总跨 5.0 mm（−3.840 至 +1.160），每 0.01 mm 一点
 """
 
 import math
@@ -23,7 +27,7 @@ PROBE_AXIS_END_MM = PROBE_GUIDE_LENGTH_MM
 PROBE_MAX_DEPTH_MM = PROBE_GUIDE_LENGTH_MM  # mm
 
 # 采样步长：相邻采样点的间距，决定脑区分段的空间分辨率
-PROBE_STEP_MM = 0.01      # mm（每段最深 201 个采样点）
+PROBE_STEP_MM = 0.01      # mm
 
 
 def _compute_probe_direction(pitch: float, rot: float):
@@ -64,7 +68,7 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
 
     算法流程：
         1. 根据 pitch（俯仰角）和 rot（旋转角）计算进针方向向量
-        2. 在 0 ~ PROBE_MAX_DEPTH_MM 上以 PROBE_STEP_MM 为步长生成采样点
+        2. 在 axis_start ~ axis_end 上以 PROBE_STEP_MM 为步长生成采样点
         3. 将所有采样点从 Bregma 坐标反变换为 CCF 体素坐标
         4. 按 CCF 坐标从标注矩阵中取出脑区 ID
         5. 过滤掉脑外点（ID ≤ 1），保留在脑组织内的采样点
@@ -95,10 +99,8 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
                 }
             insertion_depth: float  — 从针尖到首次进入脑组织的深度 (mm)
     """
-    # ── 方向向量计算（与前端 applyAxisAngle 约定一致）──
     dx_ap, dy_dv, dz_ml = _compute_probe_direction(pitch, rot)
 
-    # ── 沿红虚线（进针方向）生成采样点 ──
     if depth is not None and axis_start is None and axis_end is None:
         axis_start = 0.0
         axis_end = float(depth)
@@ -113,10 +115,8 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
     samples_dv = dv + dy_dv * depths
     samples_ml = ml + dz_ml * depths
 
-    # ── Bregma → CCF 坐标反算 ──
     ccf_ap, ccf_dv, ccf_ml = bregma_to_ccf(samples_ap, samples_dv, samples_ml, bl)
 
-    # ── 过滤越界采样点 ──
     valid = (
         (ccf_ap >= 0) & (ccf_ap < AP_SIZE) &
         (ccf_dv >= 0) & (ccf_dv < DV_SIZE) &
@@ -130,10 +130,8 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
     ccf_ml = ccf_ml[valid]
     depths_valid = depths[valid]
 
-    # ── 从标注矩阵提取脑区 ID ──
     region_ids = annotation_volume[ccf_ap, ccf_dv, ccf_ml].astype(int)
 
-    # ── 过滤脑外组织（ID ≤ 1 为非脑组织 / 背景）──
     in_brain = region_ids > 1
     if not in_brain.any():
         return {"segments": [], "insertion_depth": 0, "max_depth": axis_end, "axis_start": axis_start, "axis_end": axis_end}
@@ -142,7 +140,6 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
     brain_regions = region_ids[in_brain]
     insertion_depth = float(brain_depths[0])
 
-    # ── 游程压缩：将连续相同脑区合并为分段 ──
     segments = []
     curr_id = brain_regions[0]
     curr_start = round(float(brain_depths[0]), 3)
@@ -179,9 +176,7 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
     }
 
 
-# ═══════════════════════════════════════════════════════════════════════════
-# 探针-脑表面接触点检测（单点查找）
-# ═══════════════════════════════════════════════════════════════════════════
+# --- 探针-脑表面接触点检测 ---
 
 def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
                          pitch: float = 90, rot: float = 0, bl: float = 4.1,
@@ -217,10 +212,8 @@ def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
             ccf: {ap, dv, ml} | None     — 接触点 CCF 体素坐标
             distance_from_tip: float     — 从针尖到接触点的距离 (mm)
     """
-    # ── 方向向量计算（与前端 applyAxisAngle 约定一致）──
     dx_ap, dy_dv, dz_ml = _compute_probe_direction(pitch, rot)
 
-    # ── 沿进针方向生成采样点（0.01 mm 步长）──
     step = 0.01  # mm
     depths = np.arange(0, max_depth + step, step)
 
@@ -228,10 +221,8 @@ def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
     samples_dv = dv + dy_dv * depths
     samples_ml = ml + dz_ml * depths
 
-    # ── Bregma → CCF 坐标反算 ──
     ccf_ap, ccf_dv, ccf_ml = bregma_to_ccf(samples_ap, samples_dv, samples_ml, bl)
 
-    # ── 过滤越界采样点 ──
     valid = (
         (ccf_ap >= 0) & (ccf_ap < AP_SIZE) &
         (ccf_dv >= 0) & (ccf_dv < DV_SIZE) &
@@ -251,7 +242,6 @@ def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
     ccf_ml = ccf_ml[valid]
     depths_valid = depths[valid]
 
-    # ── 查找第一个脑组织体素 ──
     region_ids = annotation_volume[ccf_ap, ccf_dv, ccf_ml].astype(int)
     # 阈值与 make_3d_model.py 保持一致：渲染的脑表面从 annotation > 1 提取，
     # 因此标签 1 不能算作表面接触，否则标记点会悬浮在可见网格之外。

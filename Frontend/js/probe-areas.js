@@ -22,10 +22,6 @@ import {
     updateProbeAreaStripSizeView,
 } from './probe-area-strip.js';
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 状态
-// ═══════════════════════════════════════════════════════════════════════════
-
 /** 当前探针轨迹的脑区分段结果 */
 export let probeAreaSegments = { segments: [], insertion_depth: 0 };
 
@@ -33,9 +29,7 @@ export let probeAreaSegments = { segments: [], insertion_depth: 0 };
 let _brainDict = null;
 let currentProbeAreasKey = '';
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 数据获取器 — 基于 createCachedFetcher
-// ═══════════════════════════════════════════════════════════════════════════
+// --- 数据获取器 ---
 
 const probeAreasFetcher = createCachedFetcher({
     cache: new Map(),
@@ -72,10 +66,6 @@ const probeAreasFetcher = createCachedFetcher({
         console.error('探针脑区查询失败', err);
     },
 });
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 公开 API
-// ═══════════════════════════════════════════════════════════════════════════
 
 /**
  * 请求后端 /get_probe_areas 获取探针轨迹上的脑区分段。

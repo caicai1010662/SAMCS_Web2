@@ -17,8 +17,11 @@
 #   SCALE_MM    = [-1.031/100, 0.885/100, 0.952/100]  各向异性缩放系数
 #   ROTATION_DEG = 5                     CCF → Bregma 的 Z 轴偏转角
 #   PORT        = 8000                   监听端口（仅本地）
-#   PROBE_MAX_DEPTH_MM = 2.0             探针采样总深度
-#   PROBE_STEP_MM      = 0.01            探针采样步长
+#   PROBE_SHAFT_LENGTH_MM = 3.840         探针杆长 (针尾到针尖)
+#   PROBE_GUIDE_LENGTH_MM = 1.160         引导管长度 (针尖到引导管末端)
+#   PROBE_AXIS_START_MM = -3.840          采样轴起点 (针尾)
+#   PROBE_AXIS_END_MM   = +1.160          采样轴终点 (引导管末端)
+#   PROBE_STEP_MM       = 0.01            采样步长
 # =============================================================================
 
 from fastapi import FastAPI
@@ -34,9 +37,7 @@ import time
 from core import HOST, PORT, load_atlas_volumes
 from routes import register_region_routes, register_slice_routes, register_static_routes
 
-# ═══════════════════════════════════════════════════════════════════════════
-# 1. FastAPI 应用实例 & 中间件
-# ═══════════════════════════════════════════════════════════════════════════
+# --- FastAPI 应用实例 & 中间件 ---
 
 app = FastAPI(
     title="SAMCS 脑立体定位导航",
@@ -55,16 +56,12 @@ app.add_middleware(
 # GZip 压缩：对 >=1KB 的响应体自动压缩，显著降低切片二进制数据的传输体积
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
-# ═══════════════════════════════════════════════════════════════════════════
-# 2. 静态资源路由 — 无数据依赖，启动即可用
-# ═══════════════════════════════════════════════════════════════════════════
+# --- 静态资源路由 ---
 
 register_static_routes(app)
 
 
-# ═══════════════════════════════════════════════════════════════════════════
-# 3. 业务启动引导 — 加载体数据 + 注册切片 / 脑区路由
-# ═══════════════════════════════════════════════════════════════════════════
+# --- 业务启动引导 ---
 
 def _bootstrap():
     """
@@ -88,9 +85,7 @@ def _bootstrap():
     return template_volume, annotation_volume
 
 
-# ═══════════════════════════════════════════════════════════════════════════
-# 4. 端口检测工具
-# ═══════════════════════════════════════════════════════════════════════════
+# --- 端口检测工具 ---
 
 def _ensure_port_free(host: str, port: int):
     """Free the configured HTTP port before uvicorn starts."""

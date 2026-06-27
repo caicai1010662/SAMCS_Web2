@@ -2,7 +2,7 @@
 // probe-model.js — 探针 3D 模型
 //
 // 本模块在 Three.js 场景中构建虚拟电极的 3D 可视化组件：
-//   - 蓝色探针杆 (probeShaftCylinder) — 圆柱体，长度 2.0 mm
+//   - 蓝色探针杆 (probeShaftCylinder) — 圆柱体，长度 3.840 mm
 //   - 脑区分段着色容器 (probeAreaGroup) — 挂在 probeGroup 下的空 Group
 //   - 红色轨迹引导虚线 (guideLine) — 针尖→脑内进针方向，条带采样区域
 //
@@ -17,9 +17,7 @@ import * as THREE from 'three';
 import { scene } from './three-scene.js';
 import { PROBE_SHAFT_LENGTH_MM, PROBE_GUIDE_LENGTH_MM } from './coords.js';
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 参数
-// ═══════════════════════════════════════════════════════════════════════════
+// --- 参数 ---
 
 const shaftLength = PROBE_SHAFT_LENGTH_MM;      // 🔧可调: 探针轴长 (mm)
 const shaftRadius = 0.03;     // 🔧可调: 探针轴半径 (mm)
@@ -33,18 +31,15 @@ export const PROBE_RENDER_ORDER = 100;
 /** 探针杆的本地坐标系方向：+Y = 针尖 → 针尾 */
 const LOCAL_SHAFT_DIRECTION = new THREE.Vector3(0, 1, 0);
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 模型构建
-// ═══════════════════════════════════════════════════════════════════════════
+// --- 模型构建 ---
 
 /** 探针总成 — 包含杆、分段容器、引导线 */
 export const probeGroup = new THREE.Group();
 
-// ── 蓝色探针杆 ──
 export const probeShaftCylinder = new THREE.Mesh(
     new THREE.CylinderGeometry(shaftRadius, shaftRadius, shaftLength, 8),
     new THREE.MeshStandardMaterial({
-        color: 0x0052FF,       // 探针蓝色
+        color: 0x0052FF,
         roughness: 0.3,
         metalness: 0.5,
         emissive: 0x001133,
@@ -58,11 +53,11 @@ export const probeShaftCylinder = new THREE.Mesh(
 probeShaftCylinder.position.y = shaftLength / 2;  // 圆柱中心上移，尖端在 y=0
 probeGroup.add(probeShaftCylinder);
 
-// ── 脑区分段着色容器（挂在 probeGroup 下，跟随探针移动旋转）──
+// 脑区分段着色容器（挂在 probeGroup 下，跟随探针移动旋转）
 export const probeAreaGroup = new THREE.Group();
 probeGroup.add(probeAreaGroup);
 
-// ── 轨迹引导虚线：红色，从针尖沿进针方向向前 ──
+// 轨迹引导虚线：红色，从针尖沿进针方向向前
 const guideHalf = PROBE_GUIDE_LENGTH_MM;   // 🔧可调: 引导线长度 (mm)，红虚线从针尖向前
 const guideGeom = new THREE.BufferGeometry().setFromPoints([
     new THREE.Vector3(0, -guideHalf, 0),
@@ -90,9 +85,7 @@ probeGroup.traverse(child => {
     child.renderOrder = PROBE_RENDER_ORDER;
 });
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 位姿更新
-// ═══════════════════════════════════════════════════════════════════════════
+// --- 位姿更新 ---
 
 /**
  * 更新探针 3D 模型的空间位姿。

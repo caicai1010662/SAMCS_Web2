@@ -50,9 +50,7 @@ import { readProbeSliders, computeProbeState } from './probe-state.js';
 import { updateSliderValueDisplay, updateTargetPointDisplay, updateContactPointText, showProbeOutOfBounds } from './ui-state.js';
 import { initSliceViewport, resetSliceViewport, syncSliceViewport } from './slice-viewport.js';
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 全局状态
-// ═══════════════════════════════════════════════════════════════════════════
+// --- 全局状态 ---
 
 /** 脑区字典: { index: { acronym, name, color_hex_triplet, rgb } } */
 let brainDict = {};
@@ -71,9 +69,7 @@ const PROBE_MODEL_LENGTH_MM = PROBE_SHAFT_LENGTH_MM;
 /** 当前切面类型 ('coronal' | 'sagittal' | 'horizontal' | 'probe') */
 let currentPlane = 'coronal';
 
-// ═══════════════════════════════════════════════════════════════════════════
-// DOM 引用
-// ═══════════════════════════════════════════════════════════════════════════
+// --- DOM 引用 ---
 
 const canvas2d = document.getElementById('sliceCanvas');
 const ctx2d = canvas2d.getContext('2d', { alpha: true, willReadFrequently: true });
@@ -110,10 +106,6 @@ function selectSlice3DState(state) {
     resetSliceCoord();
     updateKinematics();
 }
-
-// ═══════════════════════════════════════════════════════════════════════════
-// 脑区字典加载
-// ═══════════════════════════════════════════════════════════════════════════
 
 /**
  * 从 CSV 文件异步加载 Allen CCF v3 脑区结构字典。
@@ -157,10 +149,6 @@ async function autoLoadDictionary() {
     }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 接触点坐标显示
-// ═══════════════════════════════════════════════════════════════════════════
-
 /**
  * 将 contactPoint 状态渲染到右上角信息面板。
  * 有接触时仅显示 Bregma 毫米坐标；无接触时显示 "--"。
@@ -177,9 +165,7 @@ function updateContactPointDisplay() {
     }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 运动学主循环 — 用户交互 → 数据 → 渲染的中央调度器
-// ═══════════════════════════════════════════════════════════════════════════
+// --- 运动学主循环 ---
 
 /**
  * 将 computeProbeState 的返回值记录到模块级 last* 变量，
@@ -240,17 +226,12 @@ function _onProbeOutOfBounds() {
  *   9. 查询体素脑区名称
  */
 async function updateKinematics() {
-    // ── Step 1: 读取 UI 控件 ──
     const sliders = readProbeSliders();
     const { bl, ap, ml, dv, pitch, rot, depth } = sliders;
 
-    // ── Step 2: 脑模型 B-L 缩放 ──
     applyBrainScale(bl);
 
-    // ── Step 3-6: 计算探针派生状态（方向 + TargetPoint + CCF 体素）──
-    //   computeProbeState 内部调用 computeProbeDirection →
-    //   computeTargetPoint → computeTargetVoxel，数学公式与
-    //   原 updateKinematics 内联代码逐字一致
+    // computeProbeState 内部: computeProbeDirection → computeTargetPoint → computeTargetVoxel
     const state = computeProbeState(sliders);
     const { direction, entryPoint, targetPoint, tpAP, tpDV, tpML, vAP, vDV, vML } = state;
 
@@ -258,19 +239,17 @@ async function updateKinematics() {
     updateTargetPointDisplay(tpAP, tpDV, tpML);
     updateRegionInfo(vAP, vDV, vML, brainDict);
 
-    // ── Step 5: 更新探针 3D 模型（尖端在 TargetPoint）──
     updateProbePose(targetPoint, direction);
 
     // 记录最近坐标（供视图切换 / resize 时重绘，使用 TargetPoint）
     _recordProbeState(state);
 
-    // ── 越界检查 ──
     if (_isProbeOutOfBounds(vAP, vDV, vML)) {
         _onProbeOutOfBounds();
         return;
     }
 
-    // ── Step 6.5: 探针-脑表面碰撞检测（沿轴线搜索，异常不影响切片）──
+    // 碰撞检测：沿轴线搜索，异常不影响切片
     try {
         updateCollisionDetection(targetPoint, entryPoint, direction, bl, pitch, rot);
     } catch (err) {
@@ -278,23 +257,19 @@ async function updateKinematics() {
         hideContactMarker();
     }
 
-    // ── Step 7: 并行请求探针脑区条带（非阻塞）──
     fetchProbeAreas(tpAP, tpML, tpDV, pitch, rot, bl, PROBE_AXIS_START_MM, PROBE_AXIS_END_MM, brainDict);
 
-    // ── Step 8: 请求切片数据（TargetPoint 位置）──
     const sliceReady = await loadSliceData(tpAP, tpML, tpDV, bl, currentPlane, { pitch, rot });
     if (!sliceReady) return;
 
     const renderOptions = getCurrentSliceRenderOptions(tpAP, tpML, tpDV, bl);
 
-    // ── Step 9: 刷新 3D 切片平面纹理 ──
     refreshSlice3D(
         tpAP, tpML, tpDV, bl, currentPlane,
         !!currentSliceData, currentBaseImageData,
         renderOptions,
     );
 
-    // ── Step 10: 渲染 2D 切片 Canvas ──
     drawSliceForPlane(
         tpAP, tpML, tpDV, bl, currentPlane, ctx2d, canvas2d,
         overlayCtx2d, overlayCanvas2d, sliceStatusEl, currentSliceKey, brainDict,
@@ -306,13 +281,9 @@ async function updateKinematics() {
         renderOptions,
     );
     syncSliceViewport();
-
-    // ── Step 11: 脑区名称查询已在 TargetPoint 计算后立即触发 ──
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 2D 重绘辅助
-// ═══════════════════════════════════════════════════════════════════════════
+// --- 2D 重绘辅助 ---
 
 /**
  * 使用最近记录的坐标重绘 2D 切片。
@@ -382,9 +353,7 @@ function triggerDraw2D() {
     );
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 视图切换
-// ═══════════════════════════════════════════════════════════════════════════
+// --- 视图切换 ---
 
 /**
  * 切换到 3D 模型视图（首页）。
@@ -461,17 +430,15 @@ function switchToSlice(plane) {
     updateKinematics();
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 事件绑定
-// ═══════════════════════════════════════════════════════════════════════════
+// --- 事件绑定 ---
 
-// ── 切面切换（冠状 / 矢状 / 水平）+ 3D 回退 toggle ──
+// 切面切换（冠状 / 矢状 / 水平 / 探针）+ 3D 回退 toggle
 document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
     if (e.target.tagName !== 'BUTTON') return;
     switchToSlice(e.target.dataset.plane);
 });
 
-// ── 滑块 input 事件（6 个滑块统一处理）──
+// 滑块 input 事件
 ['sliderBL', 'sliderAP', 'sliderML', 'sliderDV', 'sliderPitch', 'sliderRot', 'sliderDepth'].forEach(id => {
     document.getElementById(id).addEventListener('input', (e) => {
         // 同步更新数值显示
@@ -480,25 +447,24 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
     });
 });
 
-// ── 图层切换（右下角单按钮二态循环：灰度模板 ↔ 脑区着色）──
+// 右下角图层切换（灰度模板 ↔ 脑区着色）
 const btnLayer = document.getElementById('btnLayer');
 const LAYER_STATES = [
     { label: '灰度模板', mode: 'template' },
     { label: '脑区着色', mode: 'annotation' },
 ];
-let layerStateIdx = 0;  // 初始: 灰度模板
+let layerStateIdx = 0;
 
 btnLayer.addEventListener('click', function () {
     layerStateIdx = (layerStateIdx + 1) % LAYER_STATES.length;
     const st = LAYER_STATES[layerStateIdx];
     this.textContent = st.label;
-    // 始终蓝底强调
     this.classList.add('active');
     setLayerMode(st.mode);
     triggerDraw2D();
 });
 
-// ── 脑模型显隐（始终蓝底）──
+// 脑模型显隐
 btnBrain.addEventListener('click', function () {
     if (slicePane.classList.contains('active')) return;
     if (!brainMesh) return;
@@ -509,7 +475,7 @@ btnBrain.addEventListener('click', function () {
     this.classList.add('active');
 });
 
-// ── 3D 切片平面循环选择（冠状 → 矢状 → 水平 → 探针）──
+// 3D 切片平面循环选择（冠状 → 矢状 → 水平 → 探针）
 btnSlice3D.addEventListener('click', () => {
     if (slicePane.classList.contains('active')) return;
 
@@ -518,7 +484,7 @@ btnSlice3D.addEventListener('click', () => {
     selectSlice3DState(nextState);
 });
 
-// ── 窗口缩放 ──
+// 窗口缩放
 window.addEventListener('resize', () => {
     resizeThreeView();
     updateProbeAreaStripSize(brainDict);
@@ -541,19 +507,17 @@ window.addEventListener('resize', () => {
     );
 });
 
-// ── 立体定位面板折叠/展开 ──
+// 立体定位面板折叠/展开
 document.getElementById('stereoToggle').addEventListener('click', () => {
     document.getElementById('stereotaxicPanel').classList.toggle('open');
 });
 
-// ── 脑区条带折叠/展开 ──
+// 脑区条带折叠/展开
 document.getElementById('probeStripToggle').addEventListener('click', () => {
     document.getElementById('probeStripPanel').classList.toggle('open');
 });
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 启动
-// ═══════════════════════════════════════════════════════════════════════════
+// --- 启动 ---
 
 autoLoadDictionary();
 loadBrainModel('50um');   // 初始脑模型精度
