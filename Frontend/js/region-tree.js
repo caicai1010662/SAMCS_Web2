@@ -13,7 +13,8 @@
  * @returns {{
  *   parentMap: Map<number, number|null>,
  *   depthMap: Map<number, number>,
- *   getLCA: (rowIdxA: number, rowIdxB: number) => number
+ *   getLCA: (rowIdxA: number, rowIdxB: number) => number,
+ *   getAncestorSet: (rowIdx: number) => Set<number>
  * }}
  */
 export function buildRegionTree(brainDict) {
@@ -43,6 +44,25 @@ export function buildRegionTree(brainDict) {
     }
 
     const lcaCache = new Map();
+    const ancestorCache = new Map();
+
+    function getAncestorSet(rowIdx) {
+        const rowIndex = Number(rowIdx);
+        if (!Number.isInteger(rowIndex) || !depthMap.has(rowIndex)) return new Set();
+        if (ancestorCache.has(rowIndex)) return ancestorCache.get(rowIndex);
+
+        const ancestors = new Set();
+        let current = rowIndex;
+        let safety = 0;
+        while (current !== null && current !== undefined && safety < 50) {
+            ancestors.add(current);
+            current = parentMap.get(current);
+            safety++;
+        }
+
+        ancestorCache.set(rowIndex, ancestors);
+        return ancestors;
+    }
 
     function getLCA(rowIdxA, rowIdxB) {
         const a = Number(rowIdxA);
@@ -54,17 +74,10 @@ export function buildRegionTree(brainDict) {
         const cacheKey = a < b ? `${a},${b}` : `${b},${a}`;
         if (lcaCache.has(cacheKey)) return lcaCache.get(cacheKey);
 
-        const ancestorsA = new Set();
-        let current = a;
-        let safety = 0;
-        while (current !== null && current !== undefined && safety < 50) {
-            ancestorsA.add(current);
-            current = parentMap.get(current);
-            safety++;
-        }
+        const ancestorsA = getAncestorSet(a);
 
-        current = b;
-        safety = 0;
+        let current = b;
+        let safety = 0;
         while (current !== null && current !== undefined && safety < 50) {
             if (ancestorsA.has(current)) {
                 const depth = depthMap.get(current) ?? -1;
@@ -79,5 +92,5 @@ export function buildRegionTree(brainDict) {
         return -1;
     }
 
-    return { parentMap, depthMap, getLCA };
+    return { parentMap, depthMap, getLCA, getAncestorSet };
 }

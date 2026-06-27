@@ -75,7 +75,8 @@ const displayCanvas = document.createElement('canvas');
 const displayCtx = displayCanvas.getContext('2d');
 const BOUNDARY_COARSE_LCA_MAX = 2;
 const BOUNDARY_MEDIUM_LCA_MAX = 5;
-const BOUNDARY_FINE_MIN_ZOOM = 3.5;
+const BOUNDARY_MEDIUM_MIN_ZOOM = 1.35;
+const BOUNDARY_FINE_MIN_ZOOM = 4;
 const BOUNDARY_LAYERS = ['fine', 'medium', 'coarse', 'surface'];
 const BOUNDARY_SCREEN_STYLES = {
     fine: { width: 0.6 },
@@ -213,10 +214,13 @@ function getBoundarySegmentsForOverlay(annotationData, W, H, sliceKey) {
 }
 
 function shouldDrawBoundaryLayer(layer, isRaw = false) {
-    if (layer !== 'fine') return true;
-    if (isRaw) return false;
+    if (layer === 'surface' || layer === 'coarse') return true;
+    if (isRaw) return layer === 'medium';
     const viewport = getSliceViewportState();
-    return viewport.scale >= BOUNDARY_FINE_MIN_ZOOM;
+    const zoom = Math.max(1, viewport.zoom || 1);
+    if (layer === 'medium') return zoom >= BOUNDARY_MEDIUM_MIN_ZOOM;
+    if (layer === 'fine') return zoom >= BOUNDARY_FINE_MIN_ZOOM;
+    return true;
 }
 
 function drawBoundarySegmentLayer(ctx, segments, W, H, displayTransform, style) {
