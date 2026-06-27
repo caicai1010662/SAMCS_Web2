@@ -94,8 +94,7 @@ function drawStripScaleFrame(ctx, padTop, usableH, stripX, stripW) {
 
     getAxisLabels().forEach(value => {
         const y = depthToY(value, padTop, usableH);
-        const isEnd = Math.abs(value - AXIS_START) < 1e-6 || Math.abs(value - AXIS_END) < 1e-6;
-        drawScaleTick(ctx, y, stripX, stripW, isEnd ? 16 : 12);
+        drawScaleTick(ctx, y, stripX, stripW, 12);
         drawKeyLabel(ctx, y, formatAxisLabel(value), labelX);
     });
 }
