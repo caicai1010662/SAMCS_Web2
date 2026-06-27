@@ -20,13 +20,17 @@ function depthToY(depth, padTop, usableH) {
     return padTop + ((depth - AXIS_START) / AXIS_SPAN) * usableH;
 }
 
-function drawScaleTick(ctx, y, axisX, tickLen) {
+function drawScaleTick(ctx, y, stripX, stripW, tickLen) {
     ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 1.25;
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(axisX - tickLen, y);
-    ctx.lineTo(axisX, y);
+    ctx.moveTo(stripX, y);
+    ctx.lineTo(stripX + tickLen, y);
+    ctx.moveTo(stripX + stripW - tickLen, y);
+    ctx.lineTo(stripX + stripW, y);
     ctx.stroke();
+    ctx.lineCap = 'butt';
 }
 
 function drawKeyLabel(ctx, y, label, x, options = {}) {
@@ -79,23 +83,20 @@ function drawProbeModel(ctx, padTop, usableH, modelX) {
     ctx.setLineDash([]);
 }
 
-function drawScientificScale(ctx, padTop, usableH, axisX) {
-    const labelX = axisX + 8;
+function drawStripScaleFrame(ctx, padTop, usableH, stripX, stripW) {
+    const labelX = stripX + stripW + 12;
 
     ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(axisX, padTop);
-    ctx.lineTo(axisX, padTop + usableH);
-    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeRect(stripX, padTop, stripW, usableH);
 
-    drawKeyLabel(ctx, padTop - 28, 'mm', axisX - 2);
+    drawKeyLabel(ctx, padTop - 28, 'mm', stripX + stripW + 2);
 
     getAxisLabels().forEach(value => {
         const y = depthToY(value, padTop, usableH);
         const isTip = Math.abs(value) < 1e-6;
         const isEnd = Math.abs(value - AXIS_START) < 1e-6 || Math.abs(value - AXIS_END) < 1e-6;
-        drawScaleTick(ctx, y, axisX, isEnd || isTip ? 10 : 7);
+        drawScaleTick(ctx, y, stripX, stripW, isEnd || isTip ? 16 : 12);
         drawKeyLabel(ctx, y, formatAxisLabel(value), labelX);
     });
 }
@@ -173,14 +174,13 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     const padTop = Math.max(58, height * 0.065);
     const padBottom = Math.max(42, height * 0.065);
     const modelX = width * 0.11;
-    const stripX = width * 0.20;
-    const stripW = width * 0.43;
+    const stripX = width * 0.24;
+    const stripW = width * 0.47;
     const usableH = height - padTop - padBottom;
-    const axisX = stripX + stripW + 28;
 
     drawProbeModel(ctx, padTop, usableH, modelX);
     drawRegionSegments(ctx, brainDict, segs, stripX, stripW, padTop, usableH);
-    drawScientificScale(ctx, padTop, usableH, axisX);
+    drawStripScaleFrame(ctx, padTop, usableH, stripX, stripW);
     drawRegionLabels(ctx, brainDict, segs, stripX, stripW, padTop, usableH);
 }
 
