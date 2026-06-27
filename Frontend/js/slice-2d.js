@@ -460,8 +460,8 @@ function drawScreenCrosshair(ctx, point, overlayState) {
 function drawScreenProbeModelOverlay(ctx, overlayState) {
     const overlay = overlayState.renderOptions.probeModelOverlay;
     if (!overlay) return;
-    const blue = 'rgba(0, 82, 255, 1.0)';
-    const red = 'rgba(255, 51, 51, 0.95)';
+    const blue = 'rgb(0, 82, 255)';      // 匹配 3D 0x0052FF
+    const red = 'rgb(255, 51, 51)';      // 匹配 3D 0xff3333
     const shaftTail = screenPointFromRaw(overlay.shaftTail, overlayState);
     const target = screenPointFromRaw(overlay.target, overlayState);
     const guideEnd = screenPointFromRaw(overlay.guideEnd, overlayState);
