@@ -7,8 +7,8 @@ const AXIS_START = PROBE_AXIS_START_MM;
 const AXIS_END = PROBE_AXIS_END_MM;
 const AXIS_SPAN = AXIS_END - AXIS_START;
 const LABEL_INTERVAL_MM = 0.5;
-const TIP_COLOR = 'rgba(0,82,255,0.82)';
-const GUIDE_COLOR = 'rgba(255,51,51,0.68)';
+const TIP_COLOR = 'rgb(0, 82, 255)';       // 匹配 3D 0x0052FF
+const GUIDE_COLOR = 'rgb(255, 51, 51)';     // 匹配 3D 0xff3333
 const SCALE_LABEL_FONT = 'bold 11px "Microsoft YaHei", sans-serif';
 const SCALE_LABEL_COLOR = '#111111';
 
