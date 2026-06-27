@@ -80,8 +80,8 @@ const BOUNDARY_LAYERS = ['fine', 'medium', 'coarse', 'surface'];
 const BOUNDARY_SCREEN_STYLES = {
     fine: { width: 0.6 },
     medium: { width: 0.85 },
-    coarse: { width: 1.25 },
-    surface: { width: 1.8 },
+    coarse: { width: 1.25, haloWidth: 2.4 },
+    surface: { width: 1.8, haloWidth: 3.2 },
 };
 const BOUNDARY_RAW_STYLES = {
     fine: { width: 1 },
@@ -280,14 +280,19 @@ function drawContinuousBoundaryPath(ctx, path, W, H, displayTransform) {
 function drawBoundaryPathLayer(ctx, paths, W, H, displayTransform, style) {
     if (!paths || paths.length === 0) return;
     ctx.save();
-    ctx.strokeStyle = '#000000';
-    ctx.lineWidth = style.width;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
     for (const path of paths) {
         drawContinuousBoundaryPath(ctx, path, W, H, displayTransform);
     }
+    if (style.haloWidth && style.haloWidth > style.width) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.lineWidth = style.haloWidth;
+        ctx.stroke();
+    }
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = style.width;
     ctx.stroke();
     ctx.restore();
 }
