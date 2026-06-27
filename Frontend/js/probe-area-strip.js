@@ -90,7 +90,7 @@ function drawStripScaleFrame(ctx, padTop, usableH, stripX, stripW) {
     ctx.lineWidth = 2;
     ctx.strokeRect(stripX, padTop, stripW, usableH);
 
-    drawKeyLabel(ctx, padTop - 28, 'mm', stripX + stripW + 2);
+    drawKeyLabel(ctx, padTop - 25, 'Unit：mm', stripX + stripW -10);
 
     getAxisLabels().forEach(value => {
         const y = depthToY(value, padTop, usableH);

@@ -92,12 +92,7 @@ const BOUNDARY_RAW_STYLES = {
 };
 const ATLAS_VOXEL_SIZE_UM = 10;
 const BOUNDARY_QUANTIZATION_ERROR_VOXELS = 0.5;
-const BOUNDARY_MIN_RESOLVABLE_FEATURE_UM = 30;
-const BOUNDARY_MIN_RESOLVABLE_FEATURE_ATLAS =
-    BOUNDARY_MIN_RESOLVABLE_FEATURE_UM / ATLAS_VOXEL_SIZE_UM;
 const BOUNDARY_PATH_TOLERANCE_ATLAS = BOUNDARY_QUANTIZATION_ERROR_VOXELS;
-const BOUNDARY_MIN_CLOSED_AREA_ATLAS2 =
-    BOUNDARY_MIN_RESOLVABLE_FEATURE_ATLAS * BOUNDARY_MIN_RESOLVABLE_FEATURE_ATLAS;
 
 function getDisplayGeometry(W, H, displayTransform) {
     if (displayTransform === 'rotateCW') return { W: H, H: W };
@@ -264,14 +259,6 @@ function getBoundaryPathToleranceAtlas() {
     return BOUNDARY_PATH_TOLERANCE_ATLAS;
 }
 
-function getBoundaryPathFilterOptions() {
-    return {
-        minOpenPathLengthAtlas: BOUNDARY_MIN_RESOLVABLE_FEATURE_ATLAS,
-        minClosedAreaAtlas2: BOUNDARY_MIN_CLOSED_AREA_ATLAS2,
-        minClosedExtentAtlas: BOUNDARY_MIN_RESOLVABLE_FEATURE_ATLAS,
-    };
-}
-
 function drawContinuousBoundaryPath(ctx, path, W, H, displayTransform) {
     const points = path.points;
     if (!points || points.length < 4) return;
@@ -393,7 +380,6 @@ function drawBoundaryOverlay(ctx, overlayState) {
     const paths = buildContourPathLayers(segments, {
         layers: BOUNDARY_LAYERS,
         toleranceAtlas: getBoundaryPathToleranceAtlas(),
-        ...getBoundaryPathFilterOptions(),
     });
     if (!drawBoundaryPaths(ctx, paths, W, H, displayTransform)) {
         drawBoundarySegments(ctx, segments, W, H, displayTransform);
@@ -421,7 +407,6 @@ function getSlice3DImageData(baseImageData, W, H, currentSliceKey) {
     const paths = buildContourPathLayers(segments, {
         layers: BOUNDARY_LAYERS,
         toleranceAtlas: BOUNDARY_PATH_TOLERANCE_ATLAS,
-        ...getBoundaryPathFilterOptions(),
     });
     if (!drawBoundaryPathsRaw(displayCtx, paths)) {
         drawBoundarySegmentsRaw(displayCtx, segments);
