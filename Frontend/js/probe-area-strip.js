@@ -144,14 +144,17 @@ function drawRegionLabels(ctx, brainDict, segs, stripX, stripW, padTop, usableH)
 
         const info = brainDict[seg.region_id];
         if (!info || !info.acronym) return;
-        if (segH < 8) {
-            ctx.font = 'bold 7px "Microsoft YaHei", sans-serif';
-        } else if (segH < 13) {
-            ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
-        } else if (segH < 24) {
-            ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
-        } else {
+        // 尽可能用大字号，只在段高不够时才逐级缩小
+        if (segH >= 24) {
             ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
+        } else if (segH >= 18) {
+            ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
+        } else if (segH >= 13) {
+            ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
+        } else if (segH >= 8) {
+            ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
+        } else {
+            ctx.font = 'bold 8px "Microsoft YaHei", sans-serif';
         }
         ctx.fillText(info.acronym, stripX + stripW / 2, (y0 + y1) / 2);
     });
