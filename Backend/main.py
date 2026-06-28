@@ -1,5 +1,5 @@
 # =============================================================================
-# SAMCS 后端服务入口  -  小鼠脑立体定位导航引擎
+# SAMCS 后端服务入口
 #
 # 本文件是 FastAPI 应用的组装与启动入口，职责如下：
 #   1. 创建 FastAPI 实例并配置中间件（CORS、GZip）
@@ -72,8 +72,8 @@ def _bootstrap():
 
     执行顺序：
         1. load_atlas_volumes() -> 将两份 .npy 体数据全量加载到 RAM
-        2. register_slice_routes() -> 挂载 /get_bregma_slice 等 6 个切片端点
-        3. register_region_routes() -> 挂载 /get_voxel 和 /get_probe_areas 端点
+        2. register_slice_routes() -> 挂载 12 个切片端点（Bregma + 电极 + CCF 三种坐标系）
+        3. register_region_routes() -> 挂载 3 个脑区查询端点（体素 / 探针条带 / ContactPoint）
 
     返回:
         (template_volume, annotation_volume): 两份体数据 ndarray，供外部
