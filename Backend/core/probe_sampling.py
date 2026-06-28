@@ -1,16 +1,17 @@
 """
-红虚线轨迹脑区采样算法。
+探针轴线脑区采样与脑表面接触点检测。
 
-沿进针方向（红色虚线，针尖->脑内），以固定步长在标注矩阵中采样，
-将连续相同脑区的采样点合并为分段 (segment)。
+沿进针方向以固定步长在标注矩阵中采样脑区 ID，
+将连续相同脑区的采样点合并为分段 (segment)；同时提供
+轴线首次进入脑组织的表面接触点 (ContactPoint) 搜索。
 
-采样轴坐标系统（0 = 针尖，负值 = 杆体方向/针尾，正值 = 引导管/进针方向）：
+采样轴坐标系统（0 = 针尖，负值 = 杆体方向/针尾，正值 = 引导管方向/脑内）：
     PROBE_SHAFT_LENGTH_MM = 3.840  探针杆长 (mm)
     PROBE_GUIDE_LENGTH_MM = 1.160  引导管长度 (mm)
     PROBE_AXIS_START_MM = -3.840   采样轴起点 (mm)，针尾
     PROBE_AXIS_END_MM   = +1.160   采样轴终点 (mm)，引导管末端
     PROBE_STEP_MM       = 0.001    采样步长 (mm)，1 μm
-    轴总跨 5.0 mm（−3.840 至 +1.160），每 0.001 mm (1 μm) 一点，共约 5000 点
+    轴总跨 5.0 mm（-3.840 至 +1.160），每 0.001 mm 一点，共约 5000 点
 """
 
 import math
@@ -19,7 +20,7 @@ import numpy as np
 
 from core.coord import AP_SIZE, DV_SIZE, ML_SIZE, bregma_to_ccf, ccf_to_bregma
 
-# 采样总深度：从针尖起沿红虚线（进针方向）的最大采样距离
+# 采样总深度：从针尖起沿进针方向的最大采样距离
 PROBE_SHAFT_LENGTH_MM = 3.840
 PROBE_GUIDE_LENGTH_MM = 1.160
 PROBE_AXIS_START_MM = -PROBE_SHAFT_LENGTH_MM
@@ -64,7 +65,7 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
                        axis_start: float = PROBE_AXIS_START_MM,
                        axis_end: float = PROBE_AXIS_END_MM):
     """
-    沿红虚线轨迹（针尖->脑内进针方向）采样脑区标签，返回按脑区 ID 分段压缩的结果。
+    沿探针轴线采样脑区标签，返回按脑区 ID 分段压缩的结果。
 
     算法流程：
         1. 根据 pitch（俯仰角）和 rot（旋转角）计算进针方向向量
