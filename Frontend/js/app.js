@@ -68,6 +68,12 @@ const PROBE_MODEL_LENGTH_MM = PROBE_SHAFT_LENGTH_MM;
 
 /** 当前切面类型 ('coronal' | 'sagittal' | 'horizontal' | 'probe') */
 let currentPlane = 'coronal';
+let pendingKinematicsFrame = 0;
+let kinematicsRunning = false;
+let kinematicsQueued = false;
+let pendingProbeAreasTimer = 0;
+let pendingProbeAreasArgs = null;
+const PROBE_AREAS_DEBOUNCE_MS = 120;
 
 // --- DOM 引用 ---
 
@@ -105,6 +111,45 @@ function selectSlice3DState(state) {
     syncSlice3DButton(state);
     resetSliceCoord();
     updateKinematics();
+}
+
+function scheduleKinematics() {
+    kinematicsQueued = true;
+    if (pendingKinematicsFrame || kinematicsRunning) return;
+    pendingKinematicsFrame = requestAnimationFrame(runScheduledKinematics);
+}
+
+async function runScheduledKinematics() {
+    pendingKinematicsFrame = 0;
+    if (!kinematicsQueued) return;
+    kinematicsQueued = false;
+    kinematicsRunning = true;
+    try {
+        await updateKinematics();
+    } finally {
+        kinematicsRunning = false;
+        if (kinematicsQueued && !pendingKinematicsFrame) {
+            pendingKinematicsFrame = requestAnimationFrame(runScheduledKinematics);
+        }
+    }
+}
+
+function scheduleProbeAreas(...args) {
+    pendingProbeAreasArgs = args;
+    if (pendingProbeAreasTimer) clearTimeout(pendingProbeAreasTimer);
+    pendingProbeAreasTimer = window.setTimeout(() => {
+        pendingProbeAreasTimer = 0;
+        if (pendingProbeAreasArgs) fetchProbeAreas(...pendingProbeAreasArgs);
+        pendingProbeAreasArgs = null;
+    }, PROBE_AREAS_DEBOUNCE_MS);
+}
+
+function cancelScheduledProbeAreas() {
+    if (pendingProbeAreasTimer) {
+        clearTimeout(pendingProbeAreasTimer);
+        pendingProbeAreasTimer = 0;
+    }
+    pendingProbeAreasArgs = null;
 }
 
 /**
@@ -145,7 +190,7 @@ async function autoLoadDictionary() {
         });
     } catch (e) {
         console.error('脑区字典加载失败:', e);
-        updateKinematics();
+        scheduleKinematics();
     }
 }
 
@@ -202,6 +247,7 @@ function _isProbeOutOfBounds(vAP, vDV, vML) {
  */
 function _onProbeOutOfBounds() {
     abortActiveRequests();
+    cancelScheduledProbeAreas();
     abortProbeAreasRequest();
     clearProbeAreas();
     update3DProbeShaftColors();
@@ -257,7 +303,7 @@ async function updateKinematics() {
         hideContactMarker();
     }
 
-    fetchProbeAreas(tpAP, tpML, tpDV, pitch, rot, bl, PROBE_AXIS_START_MM, PROBE_AXIS_END_MM, brainDict);
+    scheduleProbeAreas(tpAP, tpML, tpDV, pitch, rot, bl, PROBE_AXIS_START_MM, PROBE_AXIS_END_MM, brainDict);
 
     const sliceReady = await loadSliceData(tpAP, tpML, tpDV, bl, currentPlane, { pitch, rot });
     if (!sliceReady) return;
@@ -443,7 +489,7 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
     document.getElementById(id).addEventListener('input', (e) => {
         // 同步更新数值显示
         updateSliderValueDisplay(id, e.target.value);
-        updateKinematics();
+        scheduleKinematics();
     });
 });
 
@@ -461,7 +507,7 @@ btnLayer.addEventListener('click', function () {
     this.textContent = st.label;
     this.classList.add('active');
     setLayerMode(st.mode);
-    triggerDraw2D();
+    scheduleKinematics();
 });
 
 // 脑模型显隐

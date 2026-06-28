@@ -27,6 +27,9 @@ from core.coord import (
     get_bregma_aligned_slice, get_probe_aligned_slice, validate_voxel_coords,
     VALID_PLANES, AP_SIZE, DV_SIZE, ML_SIZE,
 )
+from core.slice_rendering import (
+    build_contour_paths, label_components, render_slice_rgba,
+)
 
 router = APIRouter()
 
@@ -71,6 +74,11 @@ def _validate_probe_slice_request(bl: float, pitch: float, rot: float):
         raise HTTPException(status_code=400, detail="Pitch 超出合理范围")
     if not (-180.0 <= rot <= 180.0):
         raise HTTPException(status_code=400, detail="Rot 超出合理范围")
+
+
+def _validate_render_mode(mode: str):
+    if mode not in {"template", "annotation"}:
+        raise HTTPException(status_code=400, detail="mode must be template or annotation")
 
 
 # --- 路由注册入口 ---
@@ -128,6 +136,30 @@ def register_slice_routes(app, template_volume, annotation_volume):
         anno_slice = get_bregma_aligned_slice(annotation_volume, plane, ap, ml, dv, bl)
         return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
 
+    @router.get("/get_rendered_slice")
+    def get_rendered_slice(plane: str = "coronal", ap: float = 0, ml: float = 0,
+                           dv: float = 0, bl: float = 4.1, mode: str = "template"):
+        _validate_bregma_slice_request(plane, bl)
+        _validate_render_mode(mode)
+        template_slice = get_bregma_aligned_slice(template_volume, plane, ap, ml, dv, bl)
+        anno_slice = get_bregma_aligned_slice(annotation_volume, plane, ap, ml, dv, bl)
+        rgba = render_slice_rgba(template_slice, anno_slice, mode)
+        return Response(content=rgba.tobytes(), media_type="application/octet-stream")
+
+    @router.get("/get_slice_contours")
+    def get_slice_contours(plane: str = "coronal", ap: float = 0, ml: float = 0,
+                           dv: float = 0, bl: float = 4.1):
+        _validate_bregma_slice_request(plane, bl)
+        anno_slice = get_bregma_aligned_slice(annotation_volume, plane, ap, ml, dv, bl)
+        return build_contour_paths(anno_slice)
+
+    @router.get("/get_slice_label_components")
+    def get_slice_label_components(plane: str = "coronal", ap: float = 0, ml: float = 0,
+                                   dv: float = 0, bl: float = 4.1, min_area: int = 80):
+        _validate_bregma_slice_request(plane, bl)
+        anno_slice = get_bregma_aligned_slice(annotation_volume, plane, ap, ml, dv, bl)
+        return {"components": label_components(anno_slice, max(1, min_area))}
+
     @router.get("/get_probe_slice")
     def get_probe_slice(ap: float = 0, ml: float = 0, dv: float = 0,
                         pitch: float = 90, rot: float = 0, bl: float = 4.1):
@@ -147,6 +179,32 @@ def register_slice_routes(app, template_volume, annotation_volume):
         _validate_probe_slice_request(bl, pitch, rot)
         anno_slice = get_probe_aligned_slice(annotation_volume, ap, ml, dv, pitch, rot, bl)
         return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
+
+    @router.get("/get_rendered_probe_slice")
+    def get_rendered_probe_slice(ap: float = 0, ml: float = 0, dv: float = 0,
+                                 pitch: float = 90, rot: float = 0, bl: float = 4.1,
+                                 mode: str = "template"):
+        _validate_probe_slice_request(bl, pitch, rot)
+        _validate_render_mode(mode)
+        template_slice = get_probe_aligned_slice(template_volume, ap, ml, dv, pitch, rot, bl)
+        anno_slice = get_probe_aligned_slice(annotation_volume, ap, ml, dv, pitch, rot, bl)
+        rgba = render_slice_rgba(template_slice, anno_slice, mode)
+        return Response(content=rgba.tobytes(), media_type="application/octet-stream")
+
+    @router.get("/get_probe_slice_contours")
+    def get_probe_slice_contours(ap: float = 0, ml: float = 0, dv: float = 0,
+                                 pitch: float = 90, rot: float = 0, bl: float = 4.1):
+        _validate_probe_slice_request(bl, pitch, rot)
+        anno_slice = get_probe_aligned_slice(annotation_volume, ap, ml, dv, pitch, rot, bl)
+        return build_contour_paths(anno_slice)
+
+    @router.get("/get_probe_slice_label_components")
+    def get_probe_slice_label_components(ap: float = 0, ml: float = 0, dv: float = 0,
+                                         pitch: float = 90, rot: float = 0, bl: float = 4.1,
+                                         min_area: int = 80):
+        _validate_probe_slice_request(bl, pitch, rot)
+        anno_slice = get_probe_aligned_slice(annotation_volume, ap, ml, dv, pitch, rot, bl)
+        return {"components": label_components(anno_slice, max(1, min_area))}
 
     @router.get("/get_slice")
     def get_slice(plane: str = "coronal", ap: int = 0, ml: int = 0, dv: int = 0):

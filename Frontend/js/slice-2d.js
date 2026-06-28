@@ -22,6 +22,10 @@ import { getSliceViewportState, sliceToScreenPoint } from './slice-viewport.js';
 
 export let currentSliceData = null;
 export let currentAnnotationData = null;
+let currentRenderedRgba = null;
+let currentRenderedRgbaMode = '';
+let currentContourPathLayers = null;
+let currentLabelComponents = null;
 export let layerMode = 'template';
 
 export let currentBaseImageData = null;
@@ -62,6 +66,10 @@ export function useSliceData(cacheKey, sliceEntry, setState) {
     setState('lastSliceCoord', sliceEntry.planeCoord);
     currentSliceData = sliceEntry.gray;
     currentAnnotationData = sliceEntry.annotation;
+    currentRenderedRgba = sliceEntry.rgba || null;
+    currentRenderedRgbaMode = sliceEntry.rgbaMode || '';
+    currentContourPathLayers = sliceEntry.contours || null;
+    currentLabelComponents = sliceEntry.labelComponents || null;
     invalidateBaseLayer();
 }
 
@@ -72,7 +80,7 @@ export function useSliceData(cacheKey, sliceEntry, setState) {
 let pendingDrawFrame = 0;
 let pendingDrawArgs = null;
 const displayCanvas = document.createElement('canvas');
-const displayCtx = displayCanvas.getContext('2d');
+const displayCtx = displayCanvas.getContext('2d', { willReadFrequently: true });
 const BOUNDARY_COARSE_LCA_MAX = 2;
 const BOUNDARY_MEDIUM_LCA_MAX = 5;
 const BOUNDARY_MEDIUM_MIN_ZOOM = 1.35;
@@ -374,47 +382,29 @@ function drawBoundaryPathsRaw(ctx, pathLayers) {
 function drawBoundaryOverlay(ctx, overlayState) {
     if (!overlayState.annotationData) return;
     const { W, H, displayTransform } = overlayState;
-    const segments = getBoundarySegmentsForOverlay(
-        overlayState.annotationData, W, H, overlayState.currentSliceKey,
-    );
-    const paths = buildContourPathLayers(segments, {
-        layers: BOUNDARY_LAYERS,
-        toleranceAtlas: getBoundaryPathToleranceAtlas(),
-    });
+    let segments = null;
+    let paths = currentContourPathLayers;
+    if (!paths) {
+        segments = getBoundarySegmentsForOverlay(
+            overlayState.annotationData, W, H, overlayState.currentSliceKey,
+        );
+        paths = buildContourPathLayers(segments, {
+            layers: BOUNDARY_LAYERS,
+            toleranceAtlas: getBoundaryPathToleranceAtlas(),
+        });
+    }
     if (!drawBoundaryPaths(ctx, paths, W, H, displayTransform)) {
+        if (!segments) {
+            segments = getBoundarySegmentsForOverlay(
+                overlayState.annotationData, W, H, overlayState.currentSliceKey,
+            );
+        }
         drawBoundarySegments(ctx, segments, W, H, displayTransform);
     }
 }
 
 function getSlice3DImageData(baseImageData, W, H, currentSliceKey) {
-    if (!baseImageData || !currentAnnotationData) return baseImageData;
-    const key = [
-        currentSliceKey || 'slice',
-        W, H,
-        currentBaseImageKey,
-        '3d-contour-boundary-v1',
-    ].join('|');
-    if (currentSlice3DImageData && currentSlice3DImageKey === key) return currentSlice3DImageData;
-
-    if (displayCanvas.width !== W || displayCanvas.height !== H) {
-        displayCanvas.width = W;
-        displayCanvas.height = H;
-    }
-    displayCtx.setTransform(1, 0, 0, 1, 0, 0);
-    displayCtx.clearRect(0, 0, W, H);
-    displayCtx.putImageData(baseImageData, 0, 0);
-    const segments = getBoundarySegmentsForOverlay(currentAnnotationData, W, H, currentSliceKey);
-    const paths = buildContourPathLayers(segments, {
-        layers: BOUNDARY_LAYERS,
-        toleranceAtlas: BOUNDARY_PATH_TOLERANCE_ATLAS,
-    });
-    if (!drawBoundaryPathsRaw(displayCtx, paths)) {
-        drawBoundarySegmentsRaw(displayCtx, segments);
-    }
-
-    currentSlice3DImageData = displayCtx.getImageData(0, 0, W, H);
-    currentSlice3DImageKey = key;
-    return currentSlice3DImageData;
+    return baseImageData;
 }
 
 function putImageDataForDisplay(ctx, imgData, displayTransform) {
@@ -492,51 +482,59 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
     const displayTransform = renderOptions.displayTransform || 'none';
     const displayCross = transformDisplayPoint(crossX, crossY, W, H, displayTransform);
 
+    const hasRenderedRgba = currentRenderedRgba &&
+        currentRenderedRgbaMode === layerMode &&
+        currentRenderedRgba.length === W * H * 4;
     const baseImageKey = [
         currentSliceKey, W, H,
         layerMode,
         0.9.toFixed(3),
-        'raster-only',
+        hasRenderedRgba ? `backend-rgba-${currentRenderedRgbaMode}` : 'raster-only',
     ].join('|');
 
     if (!currentBaseImageData || currentBaseImageKey !== baseImageKey) {
-        const alphaMask = currentAnnotationData
-            ? buildAlphaMask(currentAnnotationData, W, H, 1)
-            : null;
+        let imgData;
+        if (hasRenderedRgba) {
+            imgData = new ImageData(new Uint8ClampedArray(currentRenderedRgba), W, H);
+        } else {
+            const alphaMask = currentAnnotationData
+                ? buildAlphaMask(currentAnnotationData, W, H, 1)
+                : null;
 
-        const imgData = ctx2d.createImageData(W, H);
-        for (let i = 0; i < currentSliceData.length; i++) {
-            const idx = i * 4;
-            const isBrain = alphaMask ? alphaMask[i] === 1 : true;
-            if (!isBrain) {
-                imgData.data[idx] = 0;
-                imgData.data[idx + 1] = 0;
-                imgData.data[idx + 2] = 0;
-                imgData.data[idx + 3] = 0;
-                continue;
-            }
+            imgData = ctx2d.createImageData(W, H);
+            for (let i = 0; i < currentSliceData.length; i++) {
+                const idx = i * 4;
+                const isBrain = alphaMask ? alphaMask[i] === 1 : true;
+                if (!isBrain) {
+                    imgData.data[idx] = 0;
+                    imgData.data[idx + 1] = 0;
+                    imgData.data[idx + 2] = 0;
+                    imgData.data[idx + 3] = 0;
+                    continue;
+                }
 
-            let r = 0, g = 0, b = 0;
-            if (layerMode === 'template') {
-                let gray = currentSliceData[i] * 0.7;
-                if (gray > 255) gray = 255;
-                r = gray; g = gray; b = gray;
-            } else if (layerMode === 'annotation' && currentAnnotationData) {
-                const regionIndex = currentAnnotationData[i];
-                if (regionIndex > 1) {
-                    const info = brainDict[regionIndex];
-                    if (info && info.rgb) {
-                        r = info.rgb[0] * 0.9;
-                        g = info.rgb[1] * 0.9;
-                        b = info.rgb[2] * 0.9;
+                let r = 0, g = 0, b = 0;
+                if (layerMode === 'template') {
+                    let gray = currentSliceData[i] * 0.7;
+                    if (gray > 255) gray = 255;
+                    r = gray; g = gray; b = gray;
+                } else if (layerMode === 'annotation' && currentAnnotationData) {
+                    const regionIndex = currentAnnotationData[i];
+                    if (regionIndex > 1) {
+                        const info = brainDict[regionIndex];
+                        if (info && info.rgb) {
+                            r = info.rgb[0] * 0.9;
+                            g = info.rgb[1] * 0.9;
+                            b = info.rgb[2] * 0.9;
+                        }
                     }
                 }
-            }
 
-            imgData.data[idx] = r;
-            imgData.data[idx + 1] = g;
-            imgData.data[idx + 2] = b;
-            imgData.data[idx + 3] = 255;
+                imgData.data[idx] = r;
+                imgData.data[idx + 1] = g;
+                imgData.data[idx + 2] = b;
+                imgData.data[idx + 3] = 255;
+            }
         }
 
         currentBaseImageData = imgData;
@@ -688,6 +686,7 @@ function drawScreenLabels(ctx, overlayState, measureCtx) {
         minArea,
         maxCount,
         displayScale,
+        components: currentLabelComponents,
     });
 
     ctx.save();

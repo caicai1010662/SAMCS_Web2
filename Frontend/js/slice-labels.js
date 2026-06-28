@@ -176,6 +176,67 @@ function makeLabelCandidate(component, componentPixels, W, H, brainDict, ctx, op
     };
 }
 
+function makeLabelCandidateFromComponent(component, W, H, brainDict, ctx, options) {
+    const info = brainDict[component.regionId];
+    const text = info && info.acronym ? info.acronym.trim() : '';
+    if (!text) return null;
+
+    const isFocus = component.regionId === options.focusRegionId;
+    const minArea = isFocus ? FOCUS_LABEL_MIN_AREA_PX : options.minArea;
+    if (component.area < minArea) return null;
+    const displayScale = Number.isFinite(options.displayScale) && options.displayScale > 0
+        ? options.displayScale
+        : 1;
+
+    const bboxWidth = component.maxX - component.minX + 1;
+    const bboxHeight = component.maxY - component.minY + 1;
+
+    let chosen = null;
+    for (const tier of LABEL_FONT_TIERS) {
+        if (!isFocus && component.area < tier.minArea) continue;
+
+        ctx.font = getTierFont(tier);
+        const textWidth = Math.ceil(ctx.measureText(text).width);
+        const lineHeight = tier.size + LABEL_MIN_HEIGHT_EXTRA_PX;
+        const textWidthAtlas = textWidth / displayScale;
+        const lineHeightAtlas = lineHeight / displayScale;
+        const paddingAtlas = tier.padding / displayScale;
+
+        if (textWidthAtlas + LABEL_MIN_WIDTH_EXTRA_PX / displayScale > bboxWidth) continue;
+        if (lineHeightAtlas > bboxHeight) continue;
+
+        chosen = {
+            tier,
+            font: getTierFont(tier),
+            width: textWidthAtlas + paddingAtlas * 2,
+            height: lineHeightAtlas,
+        };
+        break;
+    }
+
+    if (!chosen) return null;
+
+    const width = chosen.width;
+    const height = chosen.height;
+    const centerX = clamp(component.anchorX, width / 2, W - width / 2);
+    const centerY = clamp(component.anchorY, height / 2, H - height / 2);
+    return {
+        text,
+        x: centerX - width / 2,
+        y: centerY - height / 2,
+        width,
+        height,
+        textX: centerX,
+        textY: centerY,
+        font: chosen.font,
+        fontSize: chosen.tier.size,
+        regionId: component.regionId,
+        area: component.area,
+        depth: getRegionDepth(info),
+        isFocus,
+    };
+}
+
 function findComponent(annotationData, W, H, startIndex, visited, stack, componentPixels) {
     const regionId = annotationData[startIndex];
     let stackSize = 0;
@@ -274,6 +335,7 @@ export function computeSliceLabels(annotationData, W, H, brainDict, ctx, options
         displayScale: Number.isFinite(options.displayScale) && options.displayScale > 0
             ? options.displayScale
             : 1,
+        components: Array.isArray(options.components) ? options.components : null,
     };
     const cacheKey = [
         `${W}x${H}`,
@@ -283,36 +345,48 @@ export function computeSliceLabels(annotationData, W, H, brainDict, ctx, options
         `min=${labelOptions.minArea}`,
         `max=${labelOptions.maxCount}`,
         `scale=${labelOptions.displayScale.toFixed(3)}`,
+        `components=${labelOptions.components ? labelOptions.components.length : 0}`,
     ].join('|');
     const cached = getCachedLabels(annotationData, cacheKey);
     if (cached) return cached;
 
     ctx.save();
-    const total = annotationData.length;
-    const visited = new Uint8Array(total);
-    const stack = new Int32Array(total);
-    const componentPixels = new Int32Array(total);
     const candidates = [];
 
-    for (let index = 0; index < total; index++) {
-        if (visited[index]) continue;
-
-        const regionId = annotationData[index];
-        if (regionId <= 1 || !brainDict[regionId]) {
-            visited[index] = 1;
-            continue;
+    if (labelOptions.components) {
+        for (const component of labelOptions.components) {
+            if (!brainDict[component.regionId]) continue;
+            const candidate = makeLabelCandidateFromComponent(
+                component, W, H, brainDict, ctx, labelOptions,
+            );
+            if (candidate) candidates.push(candidate);
         }
+    } else {
+        const total = annotationData.length;
+        const visited = new Uint8Array(total);
+        const stack = new Int32Array(total);
+        const componentPixels = new Int32Array(total);
 
-        const component = findComponent(annotationData, W, H, index, visited, stack, componentPixels);
-        if (
-            component.area < labelOptions.minArea &&
-            component.regionId !== labelOptions.focusRegionId
-        ) continue;
+        for (let index = 0; index < total; index++) {
+            if (visited[index]) continue;
 
-        const candidate = makeLabelCandidate(
-            component, componentPixels, W, H, brainDict, ctx, labelOptions,
-        );
-        if (candidate) candidates.push(candidate);
+            const regionId = annotationData[index];
+            if (regionId <= 1 || !brainDict[regionId]) {
+                visited[index] = 1;
+                continue;
+            }
+
+            const component = findComponent(annotationData, W, H, index, visited, stack, componentPixels);
+            if (
+                component.area < labelOptions.minArea &&
+                component.regionId !== labelOptions.focusRegionId
+            ) continue;
+
+            const candidate = makeLabelCandidate(
+                component, componentPixels, W, H, brainDict, ctx, labelOptions,
+            );
+            if (candidate) candidates.push(candidate);
+        }
     }
 
     ctx.restore();

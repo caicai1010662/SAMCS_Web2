@@ -19,7 +19,7 @@ import {
     getLruCache, setLruCache, SLICE_CACHE_LIMIT, VOXEL_CACHE_LIMIT,
 } from './cache.js';
 import { getSliceKey, getVoxelKey, getSliceGeometry } from './coords.js';
-import { useSliceData } from './slice-2d.js';
+import { layerMode, useSliceData } from './slice-2d.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // DOM 引用（本模块内部使用）
@@ -80,7 +80,8 @@ let currentVoxelKey = '';
 export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) {
     const pitch = options.pitch ?? 90;
     const rot = options.rot ?? 0;
-    const cacheKey = getSliceKey(ap, ml, dv, bl, currentPlane, pitch, rot);
+    const renderedMode = layerMode === 'annotation' ? 'annotation' : 'template';
+    const cacheKey = `${getSliceKey(ap, ml, dv, bl, currentPlane, pitch, rot)}:mode=${renderedMode}`;
 
     // ── 缓存键变化时 abort 旧请求 ──
     if (currentSliceKey !== cacheKey && activeSliceAbortController) {
@@ -118,12 +119,25 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
         const annoUrl = currentPlane === 'probe'
             ? `/get_probe_annotation_slice?${params}`
             : `/get_bregma_annotation_slice?${params}`;
+        const renderedUrl = currentPlane === 'probe'
+            ? `/get_rendered_probe_slice?${params}&mode=${renderedMode}`
+            : `/get_rendered_slice?${params}&mode=${renderedMode}`;
+        const contoursUrl = currentPlane === 'probe'
+            ? `/get_probe_slice_contours?${params}`
+            : `/get_slice_contours?${params}`;
+        const labelComponentsUrl = currentPlane === 'probe'
+            ? `/get_probe_slice_label_components?${params}&min_area=80`
+            : `/get_slice_label_components?${params}&min_area=80`;
+        const renderedPromise = fetch(renderedUrl, { signal: controller.signal });
+        const contoursPromise = fetch(contoursUrl, { signal: controller.signal });
+        const labelComponentsPromise = fetch(labelComponentsUrl, { signal: controller.signal });
         const [resGray, resAnno] = await Promise.all([
             fetch(grayUrl, { signal: controller.signal }),
             fetch(annoUrl, { signal: controller.signal }),
         ]);
 
         if (!resGray.ok || !resAnno.ok) {
+            await Promise.allSettled([renderedPromise, contoursPromise, labelComponentsPromise]);
             throw new Error(`切片请求失败: gray=${resGray.status}, anno=${resAnno.status}`);
         }
 
@@ -168,6 +182,33 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
                     ? new Uint16Array(annoBuffer)
                     : new Uint8Array(annoBuffer)),
         };
+
+        const [renderedResult, contoursResult, labelComponentsResult] = await Promise.allSettled([
+            renderedPromise,
+            contoursPromise,
+            labelComponentsPromise,
+        ]);
+
+        if (requestId !== sliceRequestId || controller.signal.aborted) return false;
+
+        if (renderedResult.status === 'fulfilled' && renderedResult.value.ok) {
+            const renderedBuffer = await renderedResult.value.arrayBuffer();
+            if (renderedBuffer.byteLength === numPixels * Uint8ClampedArray.BYTES_PER_ELEMENT * 4) {
+                sliceEntry.rgba = new Uint8ClampedArray(renderedBuffer);
+                sliceEntry.rgbaMode = renderedMode;
+            }
+        }
+
+        if (contoursResult.status === 'fulfilled' && contoursResult.value.ok) {
+            sliceEntry.contours = await contoursResult.value.json();
+        }
+
+        if (labelComponentsResult.status === 'fulfilled' && labelComponentsResult.value.ok) {
+            const data = await labelComponentsResult.value.json();
+            sliceEntry.labelComponents = data.components || [];
+        }
+
+        if (requestId !== sliceRequestId || controller.signal.aborted) return false;
 
         setLruCache(sliceCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
         useSliceData(cacheKey, sliceEntry, (prop, val) => {
