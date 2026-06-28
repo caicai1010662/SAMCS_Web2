@@ -32,6 +32,7 @@
 }
 
 #sliceCanvas,
+#sliceBoundaryCanvas,
 #sliceOverlayCanvas {
     position: absolute;
     left: 0;
@@ -47,6 +48,14 @@
     image-rendering: auto;
     will-change: transform;
     user-select: none;
+    z-index: 0;
+}
+
+#sliceBoundaryCanvas {
+    image-rendering: auto;
+    pointer-events: none;
+    will-change: transform;
+    z-index: 1;
 }
 
 #sliceOverlayCanvas {

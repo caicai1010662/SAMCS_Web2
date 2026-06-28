@@ -1,3 +1,5 @@
+from collections import OrderedDict
+
 # =============================================================================
 # routes/slices.py — 切片 API 路由
 #
@@ -32,6 +34,7 @@ from core.slice_rendering import (
 )
 
 router = APIRouter()
+SLICE_ARTIFACT_CACHE_LIMIT = 64
 
 
 # --- 参数校验辅助函数 ---
@@ -101,6 +104,57 @@ def register_slice_routes(app, template_volume, annotation_volume):
         GET /get_annotation_slice
     """
 
+    artifact_cache = OrderedDict()
+
+    def _round_key(value):
+        return round(float(value), 4)
+
+    def _cache_get_or_set(key, factory):
+        cached = artifact_cache.get(key)
+        if cached is not None:
+            artifact_cache.move_to_end(key)
+            return cached
+
+        value = factory()
+        artifact_cache[key] = value
+        artifact_cache.move_to_end(key)
+        while len(artifact_cache) > SLICE_ARTIFACT_CACHE_LIMIT:
+            artifact_cache.popitem(last=False)
+        return value
+
+    def _bregma_slice_key(kind, plane, ap, ml, dv, bl):
+        return ("bregma", kind, plane, _round_key(ap), _round_key(ml), _round_key(dv), _round_key(bl))
+
+    def _probe_slice_key(kind, ap, ml, dv, pitch, rot, bl):
+        return (
+            "probe", kind, _round_key(ap), _round_key(ml), _round_key(dv),
+            _round_key(pitch), _round_key(rot), _round_key(bl),
+        )
+
+    def _get_bregma_template(plane, ap, ml, dv, bl):
+        return _cache_get_or_set(
+            _bregma_slice_key("template", plane, ap, ml, dv, bl),
+            lambda: get_bregma_aligned_slice(template_volume, plane, ap, ml, dv, bl),
+        )
+
+    def _get_bregma_annotation(plane, ap, ml, dv, bl):
+        return _cache_get_or_set(
+            _bregma_slice_key("annotation", plane, ap, ml, dv, bl),
+            lambda: get_bregma_aligned_slice(annotation_volume, plane, ap, ml, dv, bl),
+        )
+
+    def _get_probe_template(ap, ml, dv, pitch, rot, bl):
+        return _cache_get_or_set(
+            _probe_slice_key("template", ap, ml, dv, pitch, rot, bl),
+            lambda: get_probe_aligned_slice(template_volume, ap, ml, dv, pitch, rot, bl),
+        )
+
+    def _get_probe_annotation(ap, ml, dv, pitch, rot, bl):
+        return _cache_get_or_set(
+            _probe_slice_key("annotation", ap, ml, dv, pitch, rot, bl),
+            lambda: get_probe_aligned_slice(annotation_volume, ap, ml, dv, pitch, rot, bl),
+        )
+
     @router.get("/get_bregma_slice")
     def get_bregma_slice(plane: str = "coronal", ap: float = 0, ml: float = 0,
                          dv: float = 0, bl: float = 4.1):
@@ -118,7 +172,7 @@ def register_slice_routes(app, template_volume, annotation_volume):
             bl:    B-L 距离 (mm)，默认 4.1
         """
         _validate_bregma_slice_request(plane, bl)
-        slice_2d = get_bregma_aligned_slice(template_volume, plane, ap, ml, dv, bl)
+        slice_2d = _get_bregma_template(plane, ap, ml, dv, bl)
         return Response(content=slice_2d.tobytes(), media_type="application/octet-stream")
 
     @router.get("/get_bregma_annotation_slice")
@@ -133,7 +187,7 @@ def register_slice_routes(app, template_volume, annotation_volume):
         查询参数: 同 get_bregma_slice
         """
         _validate_bregma_slice_request(plane, bl)
-        anno_slice = get_bregma_aligned_slice(annotation_volume, plane, ap, ml, dv, bl)
+        anno_slice = _get_bregma_annotation(plane, ap, ml, dv, bl)
         return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
 
     @router.get("/get_rendered_slice")
@@ -141,24 +195,39 @@ def register_slice_routes(app, template_volume, annotation_volume):
                            dv: float = 0, bl: float = 4.1, mode: str = "template"):
         _validate_bregma_slice_request(plane, bl)
         _validate_render_mode(mode)
-        template_slice = get_bregma_aligned_slice(template_volume, plane, ap, ml, dv, bl)
-        anno_slice = get_bregma_aligned_slice(annotation_volume, plane, ap, ml, dv, bl)
-        rgba = render_slice_rgba(template_slice, anno_slice, mode)
+        key = ("rendered", mode) + _bregma_slice_key("rgba", plane, ap, ml, dv, bl)
+        rgba = _cache_get_or_set(
+            key,
+            lambda: render_slice_rgba(
+                _get_bregma_template(plane, ap, ml, dv, bl),
+                _get_bregma_annotation(plane, ap, ml, dv, bl),
+                mode,
+            ),
+        )
         return Response(content=rgba.tobytes(), media_type="application/octet-stream")
 
     @router.get("/get_slice_contours")
     def get_slice_contours(plane: str = "coronal", ap: float = 0, ml: float = 0,
                            dv: float = 0, bl: float = 4.1):
         _validate_bregma_slice_request(plane, bl)
-        anno_slice = get_bregma_aligned_slice(annotation_volume, plane, ap, ml, dv, bl)
-        return build_contour_paths(anno_slice)
+        key = ("contours",) + _bregma_slice_key("annotation", plane, ap, ml, dv, bl)
+        return _cache_get_or_set(
+            key,
+            lambda: build_contour_paths(_get_bregma_annotation(plane, ap, ml, dv, bl)),
+        )
 
     @router.get("/get_slice_label_components")
     def get_slice_label_components(plane: str = "coronal", ap: float = 0, ml: float = 0,
                                    dv: float = 0, bl: float = 4.1, min_area: int = 80):
         _validate_bregma_slice_request(plane, bl)
-        anno_slice = get_bregma_aligned_slice(annotation_volume, plane, ap, ml, dv, bl)
-        return {"components": label_components(anno_slice, max(1, min_area))}
+        safe_min_area = max(1, min_area)
+        key = ("components", safe_min_area) + _bregma_slice_key("annotation", plane, ap, ml, dv, bl)
+        return {
+            "components": _cache_get_or_set(
+                key,
+                lambda: label_components(_get_bregma_annotation(plane, ap, ml, dv, bl), safe_min_area),
+            )
+        }
 
     @router.get("/get_probe_slice")
     def get_probe_slice(ap: float = 0, ml: float = 0, dv: float = 0,
@@ -167,7 +236,7 @@ def register_slice_routes(app, template_volume, annotation_volume):
         电极轴向灰度切片。切面穿过当前 TargetPoint，并沿电极水平投影展开。
         """
         _validate_probe_slice_request(bl, pitch, rot)
-        slice_2d = get_probe_aligned_slice(template_volume, ap, ml, dv, pitch, rot, bl)
+        slice_2d = _get_probe_template(ap, ml, dv, pitch, rot, bl)
         return Response(content=slice_2d.tobytes(), media_type="application/octet-stream")
 
     @router.get("/get_probe_annotation_slice")
@@ -177,7 +246,7 @@ def register_slice_routes(app, template_volume, annotation_volume):
         电极轴向标注切片。几何定义与 /get_probe_slice 完全一致。
         """
         _validate_probe_slice_request(bl, pitch, rot)
-        anno_slice = get_probe_aligned_slice(annotation_volume, ap, ml, dv, pitch, rot, bl)
+        anno_slice = _get_probe_annotation(ap, ml, dv, pitch, rot, bl)
         return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
 
     @router.get("/get_rendered_probe_slice")
@@ -186,25 +255,40 @@ def register_slice_routes(app, template_volume, annotation_volume):
                                  mode: str = "template"):
         _validate_probe_slice_request(bl, pitch, rot)
         _validate_render_mode(mode)
-        template_slice = get_probe_aligned_slice(template_volume, ap, ml, dv, pitch, rot, bl)
-        anno_slice = get_probe_aligned_slice(annotation_volume, ap, ml, dv, pitch, rot, bl)
-        rgba = render_slice_rgba(template_slice, anno_slice, mode)
+        key = ("rendered", mode) + _probe_slice_key("rgba", ap, ml, dv, pitch, rot, bl)
+        rgba = _cache_get_or_set(
+            key,
+            lambda: render_slice_rgba(
+                _get_probe_template(ap, ml, dv, pitch, rot, bl),
+                _get_probe_annotation(ap, ml, dv, pitch, rot, bl),
+                mode,
+            ),
+        )
         return Response(content=rgba.tobytes(), media_type="application/octet-stream")
 
     @router.get("/get_probe_slice_contours")
     def get_probe_slice_contours(ap: float = 0, ml: float = 0, dv: float = 0,
                                  pitch: float = 90, rot: float = 0, bl: float = 4.1):
         _validate_probe_slice_request(bl, pitch, rot)
-        anno_slice = get_probe_aligned_slice(annotation_volume, ap, ml, dv, pitch, rot, bl)
-        return build_contour_paths(anno_slice)
+        key = ("contours",) + _probe_slice_key("annotation", ap, ml, dv, pitch, rot, bl)
+        return _cache_get_or_set(
+            key,
+            lambda: build_contour_paths(_get_probe_annotation(ap, ml, dv, pitch, rot, bl)),
+        )
 
     @router.get("/get_probe_slice_label_components")
     def get_probe_slice_label_components(ap: float = 0, ml: float = 0, dv: float = 0,
                                          pitch: float = 90, rot: float = 0, bl: float = 4.1,
                                          min_area: int = 80):
         _validate_probe_slice_request(bl, pitch, rot)
-        anno_slice = get_probe_aligned_slice(annotation_volume, ap, ml, dv, pitch, rot, bl)
-        return {"components": label_components(anno_slice, max(1, min_area))}
+        safe_min_area = max(1, min_area)
+        key = ("components", safe_min_area) + _probe_slice_key("annotation", ap, ml, dv, pitch, rot, bl)
+        return {
+            "components": _cache_get_or_set(
+                key,
+                lambda: label_components(_get_probe_annotation(ap, ml, dv, pitch, rot, bl), safe_min_area),
+            )
+        }
 
     @router.get("/get_slice")
     def get_slice(plane: str = "coronal", ap: int = 0, ml: int = 0, dv: int = 0):

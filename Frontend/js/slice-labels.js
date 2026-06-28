@@ -61,6 +61,17 @@ function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
 }
 
+function quantizeDisplayScale(scale) {
+    if (!Number.isFinite(scale) || scale <= 0) return 1;
+    if (scale < 0.75) return 0.5;
+    if (scale < 1.125) return 1;
+    if (scale < 1.375) return 1.25;
+    if (scale < 1.75) return 1.5;
+    if (scale < 2.5) return 2;
+    if (scale < 3.5) return 3;
+    return 4;
+}
+
 function getTierFont(tier) {
     return `${tier.size}px ${LABEL_FONT_FAMILY}`;
 }
@@ -332,9 +343,7 @@ export function computeSliceLabels(annotationData, W, H, brainDict, ctx, options
         focusRegionId: Number.isInteger(options.focusRegionId) ? options.focusRegionId : -1,
         minArea: Number.isFinite(options.minArea) ? options.minArea : LABEL_MIN_AREA_PX,
         maxCount: Number.isFinite(options.maxCount) ? options.maxCount : LABEL_MAX_COUNT,
-        displayScale: Number.isFinite(options.displayScale) && options.displayScale > 0
-            ? options.displayScale
-            : 1,
+        displayScale: quantizeDisplayScale(options.displayScale),
         components: Array.isArray(options.components) ? options.components : null,
     };
     const cacheKey = [
@@ -344,7 +353,7 @@ export function computeSliceLabels(annotationData, W, H, brainDict, ctx, options
         `focus=${labelOptions.focusRegionId}`,
         `min=${labelOptions.minArea}`,
         `max=${labelOptions.maxCount}`,
-        `scale=${labelOptions.displayScale.toFixed(3)}`,
+        `scaleTier=${labelOptions.displayScale.toFixed(2)}`,
         `components=${labelOptions.components ? labelOptions.components.length : 0}`,
     ].join('|');
     const cached = getCachedLabels(annotationData, cacheKey);

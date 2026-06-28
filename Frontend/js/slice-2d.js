@@ -36,6 +36,9 @@ let regionTree = null;
 let currentOverlayState = null;
 let currentBoundarySegmentKey = '';
 let currentBoundarySegments = null;
+let boundaryCanvas = null;
+let boundaryCtx = null;
+let currentBoundaryCanvasKey = '';
 let currentSlice3DImageData = null;
 let currentSlice3DImageKey = '';
 
@@ -58,8 +61,22 @@ export function invalidateBaseLayer() {
     currentBaseImageData = null;
     currentBoundarySegmentKey = '';
     currentBoundarySegments = null;
+    invalidateBoundaryLayer();
     currentSlice3DImageKey = '';
     currentSlice3DImageData = null;
+}
+
+export function invalidateBoundaryLayer() {
+    currentBoundaryCanvasKey = '';
+}
+
+export function setBoundaryCanvas(canvas) {
+    boundaryCanvas = canvas || null;
+    if (boundaryCanvas) boundaryCanvas.style.transform = 'none';
+    boundaryCtx = boundaryCanvas
+        ? boundaryCanvas.getContext('2d', { alpha: true })
+        : null;
+    invalidateBoundaryLayer();
 }
 
 export function useSliceData(cacheKey, sliceEntry, setState) {
@@ -78,13 +95,32 @@ export function useSliceData(cacheKey, sliceEntry, setState) {
 export function applySliceEnhancements(cacheKey, enhancements = {}) {
     if (cacheKey !== currentSliceEntryKey) return false;
 
-    if (enhancements.rgba) currentRenderedRgba = enhancements.rgba;
-    if (enhancements.rgbaMode) currentRenderedRgbaMode = enhancements.rgbaMode;
-    if (enhancements.contours) currentContourPathLayers = enhancements.contours;
-    if (enhancements.labelComponents) currentLabelComponents = enhancements.labelComponents;
+    const detail = {
+        cacheKey,
+        baseChanged: false,
+        contoursChanged: false,
+        labelsChanged: false,
+    };
 
-    invalidateBaseLayer();
-    window.dispatchEvent(new CustomEvent('sliceEnhancementsReady', { detail: { cacheKey } }));
+    if (enhancements.rgba) {
+        currentRenderedRgba = enhancements.rgba;
+        detail.baseChanged = true;
+    }
+    if (enhancements.rgbaMode) currentRenderedRgbaMode = enhancements.rgbaMode;
+    if (enhancements.contours) {
+        currentContourPathLayers = enhancements.contours;
+        invalidateBoundaryLayer();
+        currentSlice3DImageKey = '';
+        currentSlice3DImageData = null;
+        detail.contoursChanged = true;
+    }
+    if (enhancements.labelComponents) {
+        currentLabelComponents = enhancements.labelComponents;
+        detail.labelsChanged = true;
+    }
+
+    if (detail.baseChanged) invalidateBaseLayer();
+    window.dispatchEvent(new CustomEvent('sliceEnhancementsReady', { detail }));
     return true;
 }
 
@@ -96,6 +132,8 @@ let pendingDrawFrame = 0;
 let pendingDrawArgs = null;
 const displayCanvas = document.createElement('canvas');
 const displayCtx = displayCanvas.getContext('2d', { willReadFrequently: true });
+const textureCanvas = document.createElement('canvas');
+const textureCtx = textureCanvas.getContext('2d', { willReadFrequently: true });
 const BOUNDARY_COARSE_LCA_MAX = 2;
 const BOUNDARY_MEDIUM_LCA_MAX = 5;
 const BOUNDARY_MEDIUM_MIN_ZOOM = 1.35;
@@ -239,12 +277,23 @@ function getBoundarySegmentsForOverlay(annotationData, W, H, sliceKey) {
 
 function shouldDrawBoundaryLayer(layer, isRaw = false) {
     if (layer === 'surface' || layer === 'coarse') return true;
-    if (isRaw) return layer === 'medium';
     const viewport = getSliceViewportState();
+    if (viewport.isInteracting) return false;
     const zoom = Math.max(1, viewport.zoom || 1);
     if (layer === 'medium') return zoom >= BOUNDARY_MEDIUM_MIN_ZOOM;
     if (layer === 'fine') return zoom >= BOUNDARY_FINE_MIN_ZOOM;
     return true;
+}
+
+function getBoundaryRawStyle(layer, scaleOverride = null) {
+    const viewport = getSliceViewportState();
+    const scale = Math.max(0.05, scaleOverride ?? viewport.scale ?? 1);
+    const screenStyle = BOUNDARY_SCREEN_STYLES[layer] || BOUNDARY_RAW_STYLES[layer];
+    const width = Math.max(1, screenStyle.width / scale);
+    const haloWidth = screenStyle.haloWidth
+        ? Math.max(width, screenStyle.haloWidth / scale)
+        : 0;
+    return { width, haloWidth };
 }
 
 function drawBoundarySegmentLayer(ctx, segments, W, H, displayTransform, style) {
@@ -336,7 +385,7 @@ function drawBoundaryPaths(ctx, pathLayers, W, H, displayTransform) {
     return drewAny;
 }
 
-function drawBoundarySegmentLayerRaw(ctx, segments, style) {
+function drawBoundarySegmentLayerRaw(ctx, segments, W, H, displayTransform, style) {
     if (!segments || segments.length === 0) return;
     ctx.save();
     ctx.strokeStyle = '#000000';
@@ -345,48 +394,96 @@ function drawBoundarySegmentLayerRaw(ctx, segments, style) {
     ctx.lineJoin = 'miter';
     ctx.beginPath();
     for (let i = 0; i < segments.length; i += 4) {
-        ctx.moveTo(segments[i], segments[i + 1]);
-        ctx.lineTo(segments[i + 2], segments[i + 3]);
+        const p1 = transformDisplayCoord(segments[i], segments[i + 1], W, H, displayTransform);
+        const p2 = transformDisplayCoord(segments[i + 2], segments[i + 3], W, H, displayTransform);
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
     }
     ctx.stroke();
     ctx.restore();
 }
 
-function drawBoundarySegmentsRaw(ctx, segmentLayers) {
+function drawBoundarySegmentsRaw(ctx, segmentLayers, W, H, displayTransform) {
     if (!segmentLayers) return;
     for (const layer of BOUNDARY_LAYERS) {
         if (!shouldDrawBoundaryLayer(layer, true)) continue;
-        drawBoundarySegmentLayerRaw(ctx, segmentLayers[layer], BOUNDARY_RAW_STYLES[layer]);
+        drawBoundarySegmentLayerRaw(
+            ctx, segmentLayers[layer], W, H, displayTransform, getBoundaryRawStyle(layer),
+        );
     }
 }
 
-function drawRawBoundaryPath(ctx, path) {
+function drawRawBoundaryPath(ctx, path, W, H, displayTransform) {
     const points = path.points;
     if (!points || points.length < 4) return;
     const count = points.length / 2;
-    ctx.moveTo(points[0], points[1]);
+    const first = transformDisplayCoord(points[0], points[1], W, H, displayTransform);
+    ctx.moveTo(first.x, first.y);
     for (let i = 1; i < count; i++) {
         const index = i * 2;
-        ctx.lineTo(points[index], points[index + 1]);
+        const point = transformDisplayCoord(points[index], points[index + 1], W, H, displayTransform);
+        ctx.lineTo(point.x, point.y);
     }
     if (path.closed) ctx.closePath();
 }
 
-function drawBoundaryPathsRaw(ctx, pathLayers) {
+function drawBoundaryPathsRaw(ctx, pathLayers, W, H, displayTransform) {
     if (!pathLayers) return false;
     let drewAny = false;
     for (const layer of BOUNDARY_LAYERS) {
         if (!shouldDrawBoundaryLayer(layer, true)) continue;
         const paths = pathLayers[layer];
         if (!paths || paths.length === 0) continue;
-        const style = BOUNDARY_RAW_STYLES[layer];
+        const style = getBoundaryRawStyle(layer);
         ctx.save();
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = style.width;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.beginPath();
-        for (const path of paths) drawRawBoundaryPath(ctx, path);
+        for (const path of paths) drawRawBoundaryPath(ctx, path, W, H, displayTransform);
+        if (style.haloWidth && style.haloWidth > style.width) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+            ctx.lineWidth = style.haloWidth;
+            ctx.stroke();
+        }
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = style.width;
+        ctx.stroke();
+        ctx.restore();
+        drewAny = true;
+    }
+    return drewAny;
+}
+
+function drawBoundarySegmentsForTexture(ctx, segmentLayers, W, H) {
+    if (!segmentLayers) return;
+    for (const layer of BOUNDARY_LAYERS) {
+        if (layer === 'fine') continue;
+        drawBoundarySegmentLayerRaw(
+            ctx, segmentLayers[layer], W, H, 'none', getBoundaryRawStyle(layer, 1),
+        );
+    }
+}
+
+function drawBoundaryPathsForTexture(ctx, pathLayers, W, H) {
+    if (!pathLayers) return false;
+    let drewAny = false;
+    for (const layer of BOUNDARY_LAYERS) {
+        if (layer === 'fine') continue;
+        const paths = pathLayers[layer];
+        if (!paths || paths.length === 0) continue;
+        const style = getBoundaryRawStyle(layer, 1);
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (const path of paths) drawRawBoundaryPath(ctx, path, W, H, 'none');
+        if (style.haloWidth && style.haloWidth > style.width) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+            ctx.lineWidth = style.haloWidth;
+            ctx.stroke();
+        }
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = style.width;
         ctx.stroke();
         ctx.restore();
         drewAny = true;
@@ -418,8 +515,95 @@ function drawBoundaryOverlay(ctx, overlayState) {
     }
 }
 
+function boundaryVisibilityKey() {
+    return BOUNDARY_LAYERS
+        .filter(layer => shouldDrawBoundaryLayer(layer))
+        .join(',');
+}
+
+function boundaryViewportKey() {
+    const viewport = getSliceViewportState();
+    return [
+        viewport.isInteracting ? 'active' : 'idle',
+        (viewport.viewportX || 0).toFixed(1),
+        (viewport.viewportY || 0).toFixed(1),
+        Math.max(0.05, viewport.scale || 1).toFixed(3),
+    ].join(':');
+}
+
+export function renderSliceBoundaryLayer(force = false) {
+    if (!boundaryCanvas || !boundaryCtx) return;
+
+    if (!currentOverlayState || !currentOverlayState.annotationData) {
+        boundaryCtx.clearRect(0, 0, boundaryCanvas.width, boundaryCanvas.height);
+        currentBoundaryCanvasKey = '';
+        return;
+    }
+
+    const { W, H, displayTransform, currentSliceKey } = currentOverlayState;
+    const size = ensureOverlayCanvas(boundaryCanvas);
+    const dpr = size ? size.dpr : (window.devicePixelRatio || 1);
+
+    const key = [
+        currentSliceKey,
+        W,
+        H,
+        displayTransform,
+        currentContourPathLayers ? 'backend-contours' : 'frontend-contours',
+        boundaryVisibilityKey(),
+        boundaryViewportKey(),
+    ].join('|');
+    if (!force && currentBoundaryCanvasKey === key) return;
+
+    boundaryCtx.setTransform(1, 0, 0, 1, 0, 0);
+    boundaryCtx.clearRect(0, 0, boundaryCanvas.width, boundaryCanvas.height);
+    boundaryCtx.imageSmoothingEnabled = false;
+    boundaryCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawBoundaryOverlay(boundaryCtx, currentOverlayState);
+
+    currentBoundaryCanvasKey = key;
+}
+
 function getSlice3DImageData(baseImageData, W, H, currentSliceKey) {
-    return baseImageData;
+    if (!baseImageData || !currentAnnotationData) return baseImageData;
+
+    const key = [
+        currentSliceKey,
+        currentBaseImageKey,
+        currentContourPathLayers ? 'backend-contours' : 'frontend-contours',
+        '3d-boundary-v1',
+    ].join('|');
+    if (currentSlice3DImageData && currentSlice3DImageKey === key) {
+        return currentSlice3DImageData;
+    }
+
+    if (textureCanvas.width !== W || textureCanvas.height !== H) {
+        textureCanvas.width = W;
+        textureCanvas.height = H;
+    }
+    textureCtx.setTransform(1, 0, 0, 1, 0, 0);
+    textureCtx.clearRect(0, 0, W, H);
+    textureCtx.putImageData(baseImageData, 0, 0);
+
+    let segments = null;
+    let paths = currentContourPathLayers;
+    if (!paths) {
+        segments = getBoundarySegmentsForOverlay(currentAnnotationData, W, H, currentSliceKey);
+        paths = buildContourPathLayers(segments, {
+            layers: BOUNDARY_LAYERS,
+            toleranceAtlas: getBoundaryPathToleranceAtlas(),
+        });
+    }
+    if (!drawBoundaryPathsForTexture(textureCtx, paths, W, H)) {
+        if (!segments) {
+            segments = getBoundarySegmentsForOverlay(currentAnnotationData, W, H, currentSliceKey);
+        }
+        drawBoundarySegmentsForTexture(textureCtx, segments, W, H);
+    }
+
+    currentSlice3DImageData = textureCtx.getImageData(0, 0, W, H);
+    currentSlice3DImageKey = key;
+    return currentSlice3DImageData;
 }
 
 function putImageDataForDisplay(ctx, imgData, displayTransform) {
@@ -692,6 +876,7 @@ function drawScreenLabels(ctx, overlayState, measureCtx) {
     const focusY = Math.round(clamp(crossY, 0, H - 1));
     const focusRegionId = annotationData[focusY * W + focusX] || -1;
     const viewport = getSliceViewportState();
+    if (viewport.isInteracting) return;
     const displayScale = Math.max(0.1, viewport.scale);
     const zoomScale = Math.max(1, viewport.zoom || 1);
     const minArea = Math.round(clamp(900 / (zoomScale * zoomScale), 80, 900));
@@ -729,7 +914,9 @@ export function redrawSliceOverlay(overlayCtx, overlayCanvas, measureCtx = null)
 
     overlayCtx.imageSmoothingEnabled = false;
     overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawBoundaryOverlay(overlayCtx, currentOverlayState);
+    if (!boundaryCanvas || !boundaryCtx) {
+        drawBoundaryOverlay(overlayCtx, currentOverlayState);
+    }
     const isProbePlane = currentOverlayState.renderOptions.currentPlane === 'probe';
     if (!isProbePlane) {
         drawScreenCrosshair(overlayCtx, currentOverlayState.displayCross, currentOverlayState);
@@ -761,5 +948,6 @@ export function drawSliceForPlane(ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
 
     draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
                  currentSliceKey, brainDict, onBaseImageReady, viewOptions);
+    renderSliceBoundaryLayer();
     redrawSliceOverlay(overlayCtx, overlayCanvas, ctx2d);
 }

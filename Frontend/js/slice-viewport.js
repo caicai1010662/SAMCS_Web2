@@ -12,6 +12,7 @@ const PAN_MARGIN_PX = 80;
 
 let wrapperEl = null;
 let canvasEl = null;
+let transformTargets = [];
 let onViewportChange = null;
 let zoom = 1;
 let fitScale = 1;
@@ -24,6 +25,10 @@ let dragStartX = 0;
 let dragStartY = 0;
 let dragOriginX = 0;
 let dragOriginY = 0;
+let viewportChangeFrame = 0;
+let pendingViewportState = null;
+let interactionTimer = 0;
+let isInteracting = false;
 
 function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
@@ -43,14 +48,44 @@ function computeFit() {
 
     canvasEl.style.width = `${canvasW}px`;
     canvasEl.style.height = `${canvasH}px`;
+    for (const target of transformTargets) {
+        if (!target) continue;
+        target.style.width = `${canvasW}px`;
+        target.style.height = `${canvasH}px`;
+    }
 }
 
 function applyViewportTransform() {
     if (!canvasEl) return;
     const scale = fitScale * zoom;
-    canvasEl.style.transform = `translate(${baseX + offsetX}px, ${baseY + offsetY}px) scale(${scale})`;
+    const transform = `translate(${baseX + offsetX}px, ${baseY + offsetY}px) scale(${scale})`;
+    canvasEl.style.transform = transform;
+    for (const target of transformTargets) {
+        if (target) target.style.transform = transform;
+    }
     canvasEl.style.cursor = zoom > 1 ? (isDragging ? 'grabbing' : 'grab') : 'zoom-in';
-    if (onViewportChange) onViewportChange(getSliceViewportState());
+    scheduleViewportChange();
+}
+
+function scheduleViewportChange() {
+    if (!onViewportChange) return;
+    pendingViewportState = getSliceViewportState();
+    if (viewportChangeFrame) return;
+    viewportChangeFrame = requestAnimationFrame(() => {
+        viewportChangeFrame = 0;
+        if (pendingViewportState) onViewportChange(pendingViewportState);
+        pendingViewportState = null;
+    });
+}
+
+function markViewportInteraction() {
+    isInteracting = true;
+    if (interactionTimer) clearTimeout(interactionTimer);
+    interactionTimer = window.setTimeout(() => {
+        interactionTimer = 0;
+        isInteracting = false;
+        scheduleViewportChange();
+    }, 120);
 }
 
 function constrainPan() {
@@ -97,6 +132,7 @@ function setScaleAtPointer(nextScale, clientX, clientY) {
 function handleWheel(event) {
     if (!wrapperEl || !canvasEl) return;
     event.preventDefault();
+    markViewportInteraction();
     const zoomFactor = Math.exp(-event.deltaY * WHEEL_ZOOM_SPEED);
     setScaleAtPointer(zoom * zoomFactor, event.clientX, event.clientY);
 }
@@ -110,6 +146,7 @@ function handlePointerDown(event) {
     dragOriginX = offsetX;
     dragOriginY = offsetY;
     canvasEl.setPointerCapture(event.pointerId);
+    markViewportInteraction();
     applyViewportTransform();
 }
 
@@ -119,6 +156,7 @@ function handlePointerMove(event) {
     offsetX = dragOriginX + event.clientX - dragStartX;
     offsetY = dragOriginY + event.clientY - dragStartY;
     constrainPan();
+    markViewportInteraction();
     applyViewportTransform();
 }
 
@@ -132,6 +170,7 @@ function finishDrag(event) {
             // Pointer capture may already be released by the browser.
         }
     }
+    markViewportInteraction();
     applyViewportTransform();
 }
 
@@ -161,6 +200,7 @@ export function getSliceViewportState() {
         offsetY,
         viewportX: baseX + offsetX,
         viewportY: baseY + offsetY,
+        isInteracting,
     };
 }
 
@@ -175,6 +215,9 @@ export function sliceToScreenPoint(x, y) {
 export function initSliceViewport(wrapper, canvas, options = {}) {
     wrapperEl = wrapper;
     canvasEl = canvas;
+    transformTargets = Array.isArray(options.transformTargets)
+        ? options.transformTargets.filter(Boolean)
+        : [];
     onViewportChange = typeof options.onViewportChange === 'function'
         ? options.onViewportChange
         : null;
