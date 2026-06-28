@@ -553,6 +553,10 @@ window.addEventListener('resize', () => {
     );
 });
 
+window.addEventListener('sliceEnhancementsReady', () => {
+    triggerDraw2D();
+});
+
 // 立体定位面板折叠/展开
 document.getElementById('stereoToggle').addEventListener('click', () => {
     document.getElementById('stereotaxicPanel').classList.toggle('open');

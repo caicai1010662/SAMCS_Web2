@@ -19,7 +19,7 @@ import {
     getLruCache, setLruCache, SLICE_CACHE_LIMIT, VOXEL_CACHE_LIMIT,
 } from './cache.js';
 import { getSliceKey, getVoxelKey, getSliceGeometry } from './coords.js';
-import { layerMode, useSliceData } from './slice-2d.js';
+import { applySliceEnhancements, layerMode, useSliceData } from './slice-2d.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // DOM 引用（本模块内部使用）
@@ -35,7 +35,10 @@ const regionFullName3dEl = document.getElementById('regionFullName3d');
 
 const sliceCache = new Map();
 let activeSliceAbortController = null;
+let activeEnhancementAbortController = null;
+let enhancementTimer = 0;
 let sliceRequestId = 0;
+const SLICE_ENHANCEMENT_DELAY_MS = 180;
 
 /** 当前切片缓存键，供 app.js 判断是否需要重新请求 */
 export let currentSliceKey = '';
@@ -84,9 +87,12 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
     const cacheKey = `${getSliceKey(ap, ml, dv, bl, currentPlane, pitch, rot)}:mode=${renderedMode}`;
 
     // ── 缓存键变化时 abort 旧请求 ──
-    if (currentSliceKey !== cacheKey && activeSliceAbortController) {
-        activeSliceAbortController.abort();
-        activeSliceAbortController = null;
+    if (currentSliceKey !== cacheKey) {
+        if (activeSliceAbortController) {
+            activeSliceAbortController.abort();
+            activeSliceAbortController = null;
+        }
+        abortSliceEnhancements();
         sliceRequestId++;
     }
 
@@ -128,16 +134,12 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
         const labelComponentsUrl = currentPlane === 'probe'
             ? `/get_probe_slice_label_components?${params}&min_area=80`
             : `/get_slice_label_components?${params}&min_area=80`;
-        const renderedPromise = fetch(renderedUrl, { signal: controller.signal });
-        const contoursPromise = fetch(contoursUrl, { signal: controller.signal });
-        const labelComponentsPromise = fetch(labelComponentsUrl, { signal: controller.signal });
         const [resGray, resAnno] = await Promise.all([
             fetch(grayUrl, { signal: controller.signal }),
             fetch(annoUrl, { signal: controller.signal }),
         ]);
 
         if (!resGray.ok || !resAnno.ok) {
-            await Promise.allSettled([renderedPromise, contoursPromise, labelComponentsPromise]);
             throw new Error(`切片请求失败: gray=${resGray.status}, anno=${resAnno.status}`);
         }
 
@@ -183,33 +185,6 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
                     : new Uint8Array(annoBuffer)),
         };
 
-        const [renderedResult, contoursResult, labelComponentsResult] = await Promise.allSettled([
-            renderedPromise,
-            contoursPromise,
-            labelComponentsPromise,
-        ]);
-
-        if (requestId !== sliceRequestId || controller.signal.aborted) return false;
-
-        if (renderedResult.status === 'fulfilled' && renderedResult.value.ok) {
-            const renderedBuffer = await renderedResult.value.arrayBuffer();
-            if (renderedBuffer.byteLength === numPixels * Uint8ClampedArray.BYTES_PER_ELEMENT * 4) {
-                sliceEntry.rgba = new Uint8ClampedArray(renderedBuffer);
-                sliceEntry.rgbaMode = renderedMode;
-            }
-        }
-
-        if (contoursResult.status === 'fulfilled' && contoursResult.value.ok) {
-            sliceEntry.contours = await contoursResult.value.json();
-        }
-
-        if (labelComponentsResult.status === 'fulfilled' && labelComponentsResult.value.ok) {
-            const data = await labelComponentsResult.value.json();
-            sliceEntry.labelComponents = data.components || [];
-        }
-
-        if (requestId !== sliceRequestId || controller.signal.aborted) return false;
-
         setLruCache(sliceCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
         useSliceData(cacheKey, sliceEntry, (prop, val) => {
             if (prop === 'currentSliceKey') currentSliceKey = val;
@@ -217,6 +192,16 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
         });
 
         sliceStatusEl.innerText = '切片数据加载成功';
+        scheduleSliceEnhancements({
+            cacheKey,
+            sliceEntry,
+            renderedMode,
+            numPixels,
+            requestId,
+            renderedUrl,
+            contoursUrl,
+            labelComponentsUrl,
+        });
         return true;
     } catch (e) {
         if (e.name === 'AbortError') return false;
@@ -226,6 +211,94 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
     } finally {
         if (activeSliceAbortController === controller) activeSliceAbortController = null;
     }
+}
+
+function scheduleSliceEnhancements({
+    cacheKey,
+    sliceEntry,
+    renderedMode,
+    numPixels,
+    requestId,
+    renderedUrl,
+    contoursUrl,
+    labelComponentsUrl,
+}) {
+    abortSliceEnhancements();
+    enhancementTimer = window.setTimeout(() => {
+        enhancementTimer = 0;
+        const controller = new AbortController();
+        activeEnhancementAbortController = controller;
+        loadSliceEnhancements({
+            cacheKey,
+            sliceEntry,
+            renderedMode,
+            numPixels,
+            requestId,
+            controller,
+            renderedPromise: fetch(renderedUrl, { signal: controller.signal }),
+            contoursPromise: fetch(contoursUrl, { signal: controller.signal }),
+            labelComponentsPromise: fetch(labelComponentsUrl, { signal: controller.signal }),
+        }).finally(() => {
+            if (activeEnhancementAbortController === controller) {
+                activeEnhancementAbortController = null;
+            }
+        });
+    }, SLICE_ENHANCEMENT_DELAY_MS);
+}
+
+function abortSliceEnhancements() {
+    if (enhancementTimer) {
+        clearTimeout(enhancementTimer);
+        enhancementTimer = 0;
+    }
+    if (activeEnhancementAbortController) {
+        activeEnhancementAbortController.abort();
+        activeEnhancementAbortController = null;
+    }
+}
+
+async function loadSliceEnhancements({
+    cacheKey,
+    sliceEntry,
+    renderedMode,
+    numPixels,
+    requestId,
+    controller,
+    renderedPromise,
+    contoursPromise,
+    labelComponentsPromise,
+}) {
+    const [renderedResult, contoursResult, labelComponentsResult] = await Promise.allSettled([
+        renderedPromise,
+        contoursPromise,
+        labelComponentsPromise,
+    ]);
+
+    if (requestId !== sliceRequestId || controller.signal.aborted) return;
+
+    const enhancements = {};
+    if (renderedResult.status === 'fulfilled' && renderedResult.value.ok) {
+        const renderedBuffer = await renderedResult.value.arrayBuffer();
+        if (renderedBuffer.byteLength === numPixels * Uint8ClampedArray.BYTES_PER_ELEMENT * 4) {
+            enhancements.rgba = new Uint8ClampedArray(renderedBuffer);
+            enhancements.rgbaMode = renderedMode;
+        }
+    }
+
+    if (contoursResult.status === 'fulfilled' && contoursResult.value.ok) {
+        enhancements.contours = await contoursResult.value.json();
+    }
+
+    if (labelComponentsResult.status === 'fulfilled' && labelComponentsResult.value.ok) {
+        const data = await labelComponentsResult.value.json();
+        enhancements.labelComponents = data.components || [];
+    }
+
+    if (requestId !== sliceRequestId || controller.signal.aborted) return;
+
+    Object.assign(sliceEntry, enhancements);
+    setLruCache(sliceCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
+    applySliceEnhancements(cacheKey, enhancements);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -327,6 +400,7 @@ export function abortActiveRequests() {
         activeVoxelAbortController.abort();
         activeVoxelAbortController = null;
     }
+    abortSliceEnhancements();
     sliceRequestId++;
     voxelRequestId++;
 }

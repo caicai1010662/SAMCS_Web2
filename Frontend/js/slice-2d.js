@@ -22,6 +22,7 @@ import { getSliceViewportState, sliceToScreenPoint } from './slice-viewport.js';
 
 export let currentSliceData = null;
 export let currentAnnotationData = null;
+let currentSliceEntryKey = '';
 let currentRenderedRgba = null;
 let currentRenderedRgbaMode = '';
 let currentContourPathLayers = null;
@@ -62,6 +63,7 @@ export function invalidateBaseLayer() {
 }
 
 export function useSliceData(cacheKey, sliceEntry, setState) {
+    currentSliceEntryKey = cacheKey;
     setState('currentSliceKey', cacheKey);
     setState('lastSliceCoord', sliceEntry.planeCoord);
     currentSliceData = sliceEntry.gray;
@@ -71,6 +73,19 @@ export function useSliceData(cacheKey, sliceEntry, setState) {
     currentContourPathLayers = sliceEntry.contours || null;
     currentLabelComponents = sliceEntry.labelComponents || null;
     invalidateBaseLayer();
+}
+
+export function applySliceEnhancements(cacheKey, enhancements = {}) {
+    if (cacheKey !== currentSliceEntryKey) return false;
+
+    if (enhancements.rgba) currentRenderedRgba = enhancements.rgba;
+    if (enhancements.rgbaMode) currentRenderedRgbaMode = enhancements.rgbaMode;
+    if (enhancements.contours) currentContourPathLayers = enhancements.contours;
+    if (enhancements.labelComponents) currentLabelComponents = enhancements.labelComponents;
+
+    invalidateBaseLayer();
+    window.dispatchEvent(new CustomEvent('sliceEnhancementsReady', { detail: { cacheKey } }));
+    return true;
 }
 
 // ══════════════════════════════════════════════════════════
