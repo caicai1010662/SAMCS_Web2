@@ -21,14 +21,14 @@ FRONTEND_DIR = BASE_DIR / "Frontend"             # 前端静态资源
 # SSD 数据目录（NVMe 高速盘，读写性能优于 HDD）
 SSD_DATA_DIR = Path("C:/SAMCS_Data")
 
-# 【当前使用】SSD 路径  -  从 NVMe 固态盘读取，切片请求延迟更低
+# 当前路径：SSD 高速存储，降低切片请求的磁盘 I/O 延迟
 ANNOTATION_PATH = SSD_DATA_DIR / "annotation_volume_10um_by_index.npy"
-# ↑ 脑区标签矩阵，dtype=int16，约 2.3 GB，值 1~N 对应 structure_tree 中的脑区 ID
+# 脑区标签矩阵，dtype=int16，约 2.3 GB，值 1~N 对应 structure_tree 中的脑区 ID
 
 TEMPLATE_PATH = SSD_DATA_DIR / "template_volume_10um.npy"
-# ↑ Nissl 染色灰度模板，dtype=uint16，约 2.3 GB，用于生成解剖背景切片
+# Nissl 染色灰度模板，dtype=uint16，约 2.3 GB，用于生成解剖背景切片
 
-# 【已废弃】HDD 原始路径  -  保留以备回退
+# 备选路径：项目 Data 目录（HDD），保留以备 SSD 不可用时回退
 # ANNOTATION_PATH = DATA_DIR / "annotation_volume_10um_by_index.npy"
 # TEMPLATE_PATH = DATA_DIR / "template_volume_10um.npy"
 
