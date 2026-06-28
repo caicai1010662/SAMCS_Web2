@@ -731,3 +731,71 @@ app.js: loadBrainDictionary()
                        -> drawDilatedBoundary(surface)
                  -> Pass 3: labels + crosshair + probe
 ```
+
+---
+
+## 附录 B：当前实际状态
+
+> 最后更新：2026-06-27
+> 本附录记录当前渲染管线中轮廓描边的实际生效逻辑，与上述设计方案对照。
+
+### B.1 架构：两套系统，一套休眠、一套运行
+
+**基底图层 — 无轮廓**
+
+`slice-2d.js` 的 `draw2DCanvas()` 从 `slice-boundary.js` 仅导入 `buildAlphaMask`：
+
+```js
+import { buildAlphaMask } from './slice-boundary.js';
+```
+
+`buildAlphaMask` 仅用于透明度蒙版：脑组织外像素设为 `alpha=0`，内部设为 `alpha=255`。基底图像不含任何轮廓描边。
+
+`slice-boundary.js` 中以下三个函数虽然存在，但从未被调用：
+
+| 函数 | 用途 | 状态 |
+|------|------|------|
+| `buildHierarchicalBoundaryMasks()` | 按 LCA 深度生成四层边界掩码 | 未调用 |
+| `drawDilatedBoundary()` | 在边界周围绘制膨胀轮廓 | 未调用 |
+| `drawBoundaryPixels()` | 直接绘制边界掩码像素 | 未调用 |
+
+**覆盖层 — 实际生效的轮廓**
+
+轮廓描边实际发生在独立的覆盖层 Canvas 上，通过 `slice-2d.js` 中的 `getBoundarySegmentsForOverlay()` 生成线段数组，再由 `drawBoundarySegments()` 和 `drawBoundaryOverlay()` 绘制。
+
+### B.2 实际生效的规则
+
+边界判定逻辑：
+
+```js
+function shouldDrawBoundary(a, b) {
+    return a !== b && (a > 1 || b > 1);
+}
+```
+
+| 相邻像素关系 | 画线？ |
+|-------------|--------|
+| 脑组织 A vs 脑组织 B（不同 ID） | 是 |
+| 脑组织 (ID > 1) vs 脑外 (ID <= 1) | 是 |
+| 脑外 vs 脑外 | 否 |
+| 相同脑区 ID | 否 |
+
+轮廓样式：全部轮廓统一为黑色，不区分层级——大脑皮层分界、跨大区边界、同父亚区边界、大脑表面均同样粗细。2D 大图线宽可调，3D 切片线宽固定 1px。
+
+### B.3 死代码：层级化轮廓系统
+
+`slice-boundary.js` 中的 `buildHierarchicalBoundaryMasks()` 曾实现按 Allen CCF 本体树 LCA 深度分层的边界检测：
+
+```
+LCA 深度                       -> 边界层级  -> 绘制方式
+LCA = 0 (大脑表面/脑外)        -> surface   -> drawDilatedBoundary(radius=2)
+LCA <= 2 (跨大区)             -> coarse    -> drawDilatedBoundary(radius=1)
+LCA <= 5 (中层级)             -> medium    -> drawBoundaryPixels
+LCA > 5 (细粒度，同父亚区)      -> fine      -> drawBoundaryPixels
+```
+
+绘制由弱到强：fine -> medium -> coarse -> surface，保证大脑表面轮廓获得最高视觉优先级。这套系统代码完整保留在 `slice-boundary.js` 中，但渲染管线已不调用，处于休眠状态。
+
+### B.4 现状结论
+
+当前是一个平面的、不分层级的轮廓系统。所有脑区交界处画统一黑色细线。上述设计方案代码完整，但尚未激活。
