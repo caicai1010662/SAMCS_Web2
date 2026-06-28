@@ -1,8 +1,8 @@
 # =============================================================================
-# make_3d_model.py  -  多精度脑模型批量导出工具（Bregma 坐标烘焙版）
+# make_3d_model.py  -  多精度脑模型批量导出工具（Bregma 坐标预变换版）
 #
 # 从 Allen CCF v3 标注矩阵中提取大脑 3D 表面网格，经形态学平滑处理后，
-# 在 Python 端将顶点坐标从 CCF 体素空间直接烘焙为 Bregma 毫米空间，
+# 在 Python 端将顶点坐标从 CCF 体素空间直接转换为 Bregma 毫米空间，
 # 最终输出为 Draco 压缩的 .glb 文件。
 #
 # 输出规格：
@@ -193,10 +193,10 @@ for step, label in RESOLUTIONS:
     # (verts - 1) 抵消 padding 偏移，乘 step 恢复到全分辨率 CCF 体素坐标
     verts_voxel = (verts_voxel - 1) * step
 
-    # -- * 坐标烘焙：CCF 体素 -> Bregma 毫米 --
+    # -- 坐标预变换：CCF 体素 -> Bregma 毫米 --
     # 将坐标变换从浏览器端移到生成阶段，
     # 前端加载后顶点即已是 Bregma 坐标系，无需运行时变换
-    print(f">>> [{label}] 正在烘焙 Bregma 坐标...")
+    print(f">>> [{label}] 正在转换为 Bregma 坐标...")
     verts_bregma = ccf_to_bregma(verts_voxel)
 
     # Y 轴取反：DV 正值=腹侧 -> Three.js Y-up 世界坐标系，-Y=腹侧
@@ -214,20 +214,26 @@ for step, label in RESOLUTIONS:
     # 使用 @gltf-transform/cli 进行几何压缩，
     # 通常可获得 5~15× 的体积缩减
     print(f">>> [{label}] 正在 Draco 压缩...")
-    result = subprocess.run(
-        f'npx @gltf-transform/cli draco "{raw_path}" "{glb_path}"',
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        timeout=300,
-        shell=True,
-    )
-    if result.returncode == 0 and os.path.exists(glb_path):
-        os.remove(raw_path)
-        draco_mb = os.path.getsize(glb_path) / (1024 * 1024)
-        ratio = pre_draco_mb / draco_mb if draco_mb > 0 else 0
-    else:
-        # Draco 失败（npx 未安装或超时）则保留未压缩版
-        os.rename(raw_path, glb_path)
+    draco_failed = False
+    try:
+        result = subprocess.run(
+            ["npx", "@gltf-transform/cli", "draco", raw_path, glb_path],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=300,
+        )
+        if result.returncode == 0 and os.path.exists(glb_path):
+            os.remove(raw_path)
+            draco_mb = os.path.getsize(glb_path) / (1024 * 1024)
+            ratio = pre_draco_mb / draco_mb if draco_mb > 0 else 0
+        else:
+            draco_failed = True
+    except subprocess.TimeoutExpired:
+        draco_failed = True
+    if draco_failed:
+        # Draco 失败（npx 未安装、超时或其他错误）则保留未压缩版
+        if os.path.exists(raw_path):
+            os.rename(raw_path, glb_path)
         draco_mb = pre_draco_mb
         ratio = 1.0
         print(f">>> [{label}] [WARNING] Draco 压缩失败，保留未压缩 GLB")
