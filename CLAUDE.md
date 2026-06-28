@@ -180,12 +180,12 @@ ContactPoint 表示探针轴线首次进入脑表面的点。
 前端：
 
 - `Frontend/js/collision-detect.js`
-- ContactPoint 标记点使用红色。
-- 红色虚线连接 ContactPoint 与探针末端。
+- ContactPoint 标记点使用蓝色。
+- 蓝色虚线连接 ContactPoint 与探针末端。
 - 右上角脑区信息面板只显示 Bregma AP/ML/DV。
 - 右侧探针参数控制面板不能显示 ContactPoint 字段。
 - 右上角脑区信息面板不能显示 CCF 坐标。
-- 2D 电极切片大图中，需要绘制 ContactPoint 到 TargetPoint 的红色虚线，样式复用 3D 中探针末端到红点的虚线。
+- 2D 电极切片大图中，需要绘制 ContactPoint 到 TargetPoint 的蓝色虚线，样式复用 3D 中探针末端到蓝点的虚线。
 
 ContactPoint 的 3D 视觉位置必须与当前前端探针轴线同步。后端异步响应如果过期，必须丢弃，不能覆盖最新位姿。
 
@@ -268,8 +268,8 @@ Python 规则：
 6. 确认 ContactPoint 显示规则仍然成立：
    - 右侧控制面板不显示 ContactPoint。
    - 右上角脑区信息面板不显示 CCF。
-   - 3D 红点和红色虚线随探针位姿同步。
-   - 2D 电极切片绘制 ContactPoint 到 TargetPoint 的红色虚线。
+   - 3D 蓝点和蓝色虚线随探针位姿同步。
+   - 2D 电极切片绘制 ContactPoint 到 TargetPoint 的蓝色虚线。
 
 ## 已知坑点
 
