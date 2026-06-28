@@ -96,14 +96,16 @@ http://127.0.0.1:8000
 Backend/
   main.py                    FastAPI app、中间件、路由注册、启动入口
   core/
+    __init__.py              包导出与模块说明
     config.py                路径、HOST、PORT
     volumes.py               脑图谱体数据加载
     coord.py                 Bregma/CCF 坐标变换与切片采样
     probe_sampling.py        探针脑区采样与脑表面接触点搜索
+    slice_rendering.py       切片 RGBA 渲染与脑区轮廓提取
   routes/
     static.py                前端与静态资源路由
-    slices.py                2D 切片路由
-    regions.py               体素、探针脑区、ContactPoint 路由
+    slices.py                2D 切片路由 (12 端点)
+    regions.py               体素、探针脑区、ContactPoint 路由 (3 端点)
 
 Frontend/
   index.html                 应用页面骨架
@@ -123,6 +125,8 @@ Frontend/
     slice-3d.js              3D 切片平面渲染
     slice-labels.js          2D 切片脑区缩写标签
     slice-boundary.js        层级化脑区边界检测+轮廓描边
+    slice-contour-path.js    边界线段→轮廓路径简化
+    slice-viewport.js        2D Canvas 缩放/平移视口
     region-tree.js           Allen CCF 本体树 LCA 查询
     probe-area-strip.js      探针脑区条带 Canvas 渲染
     probe-areas.js           探针脑区数据缓存请求
@@ -136,6 +140,7 @@ docs/                        项目文档
   api.md                     全部 API 端点文档
   data_preparation.md        数据来源与加载模式
   hierarchical_boundary_design.md  层级化脑区轮廓渲染实现方案
+  slice_labels_design.md     切片脑区标签放置设计
   validation_checklist.md    手动验收清单（55+ 项）
 ```
 
