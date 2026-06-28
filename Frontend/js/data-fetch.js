@@ -1,11 +1,11 @@
 // =============================================================================
-// data-fetch.js — 数据获取层（切片 + 体素查询）
+// data-fetch.js  -  数据获取层（切片 + 体素查询）
 //
 // 本模块从 app.js 中抽出，集中管理：
-//   - loadSliceData()   — Bregma 对齐切片获取（灰度 + 标注双通道并行）
-//   - updateRegionInfo() — 单点脑区查询（带 LRU + AbortController 去重）
-//   - renderRegionInfo() — 脑区名称渲染到 DOM
-//   - abortActiveRequests() — 取消所有进行中的请求（越界时调用）
+//   - loadSliceData()    -  Bregma 对齐切片获取（灰度 + 标注双通道并行）
+//   - updateRegionInfo()  -  单点脑区查询（带 LRU + AbortController 去重）
+//   - renderRegionInfo()  -  脑区名称渲染到 DOM
+//   - abortActiveRequests()  -  取消所有进行中的请求（越界时调用）
 //
 // 设计原则：
 //   - 缓存、AbortController、requestId 等状态封装在模块内部
@@ -21,17 +21,17 @@ import {
 import { getSliceKey, getVoxelKey, getSliceGeometry } from './coords.js';
 import { applySliceEnhancements, layerMode, useSliceData } from './slice-2d.js';
 
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 // DOM 引用（本模块内部使用）
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 
 const sliceStatusEl = document.getElementById('sliceStatus');
 const regionAcronym3dEl = document.getElementById('regionAcronym3d');
 const regionFullName3dEl = document.getElementById('regionFullName3d');
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 切片数据获取 — 内部状态
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
+// 切片数据获取  -  内部状态
+// ----------------------------------------------------------
 
 const sliceCache = new Map();
 let activeSliceAbortController = null;
@@ -51,23 +51,23 @@ export function resetSliceCoord() {
     lastSliceCoord = -1;
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 脑区查询 — 内部状态
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
+// 脑区查询  -  内部状态
+// ----------------------------------------------------------
 
 const voxelCache = new Map();
 let activeVoxelAbortController = null;
 let voxelRequestId = 0;
 let currentVoxelKey = '';
 
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 // 切片数据获取
 //
 // 特殊处理（未使用 createCachedFetcher）的原因：
 //   本函数需要并行请求两个 URL（灰度 + 标注），合并响应后进行
 //   字节长度校验，再构造统一的 sliceEntry 对象。
 //   createCachedFetcher 设计为单 URL 模式，强行适配反而增加复杂度。
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 
 /**
  * 获取 Bregma 对齐切片数据（灰度模板 + 标注矩阵）。
@@ -86,7 +86,7 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
     const renderedMode = layerMode === 'annotation' ? 'annotation' : 'template';
     const cacheKey = `${getSliceKey(ap, ml, dv, bl, currentPlane, pitch, rot)}:mode=${renderedMode}`;
 
-    // ── 缓存键变化时 abort 旧请求 ──
+    // -- 缓存键变化时 abort 旧请求 --
     if (currentSliceKey !== cacheKey) {
         if (activeSliceAbortController) {
             activeSliceAbortController.abort();
@@ -96,7 +96,7 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
         sliceRequestId++;
     }
 
-    // ── 缓存命中 ──
+    // -- 缓存命中 --
     const cached = getLruCache(sliceCache, cacheKey);
     if (cached) {
         if (currentSliceKey !== cacheKey) {
@@ -108,7 +108,7 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
         return true;
     }
 
-    // ── 去重 ──
+    // -- 去重 --
     if (activeSliceAbortController) activeSliceAbortController.abort();
     const controller = new AbortController();
     activeSliceAbortController = controller;
@@ -149,7 +149,7 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
 
         if (requestId !== sliceRequestId || controller.signal.aborted) return false;
 
-        // ── 字节长度校验：防止 npy dtype 不匹配导致的数据错位 ──
+        // -- 字节长度校验：防止 npy dtype 不匹配导致的数据错位 --
         const grayBuffer = await resGray.arrayBuffer();
         const expectedGrayBytes = W * H * Uint16Array.BYTES_PER_ELEMENT;
         if (grayBuffer.byteLength !== expectedGrayBytes) {
@@ -301,9 +301,9 @@ async function loadSliceEnhancements({
     applySliceEnhancements(cacheKey, enhancements);
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 // 脑区查询
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 
 /**
  * 渲染脑区名称到 3D 模型上方居中位置，格式 "简称 - 全称"。
@@ -316,7 +316,7 @@ function renderRegionInfo(regionId, brainDict) {
     if (info) {
         regionAcronym3dEl.innerText = info.acronym;
         regionAcronym3dEl.style.color = `#${info.color_hex_triplet}`;
-        // 全称拼在 span 后面，CSS ::after 伪元素自动插入 " — " 分隔
+        // 全称拼在 span 后面，CSS ::after 伪元素自动插入 "  -  " 分隔
         regionFullName3dEl.innerText = info.name || '';
     } else {
         regionAcronym3dEl.innerText = '背景区域';
@@ -326,7 +326,7 @@ function renderRegionInfo(regionId, brainDict) {
 }
 
 /**
- * 单点脑区查询 — 根据 CCF 体素坐标查询脑区 ID。
+ * 单点脑区查询  -  根据 CCF 体素坐标查询脑区 ID。
  *
  * 内置 LRU 缓存 + AbortController 去重：
  *   - 同一体素坐标不重复请求
@@ -342,14 +342,14 @@ export async function updateRegionInfo(vAP, vDV, vML, brainDict) {
 
     const cacheKey = getVoxelKey(vAP, vDV, vML);
 
-    // ── 缓存键变化时 abort 旧请求 ──
+    // -- 缓存键变化时 abort 旧请求 --
     if (currentVoxelKey !== cacheKey && activeVoxelAbortController) {
         activeVoxelAbortController.abort();
         activeVoxelAbortController = null;
         voxelRequestId++;
     }
 
-    // ── LRU 缓存命中 ──
+    // -- LRU 缓存命中 --
     const cachedRegionId = getLruCache(voxelCache, cacheKey);
     if (cachedRegionId !== null) {
         currentVoxelKey = cacheKey;
@@ -357,7 +357,7 @@ export async function updateRegionInfo(vAP, vDV, vML, brainDict) {
         return;
     }
 
-    // ── 去重 ──
+    // -- 去重 --
     if (activeVoxelAbortController) activeVoxelAbortController.abort();
     const controller = new AbortController();
     activeVoxelAbortController = controller;
@@ -383,9 +383,9 @@ export async function updateRegionInfo(vAP, vDV, vML, brainDict) {
     }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 // 请求取消（越界 / 视图切换时调用）
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 
 /**
  * 取消所有进行中的数据请求。

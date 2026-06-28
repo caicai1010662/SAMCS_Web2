@@ -1,7 +1,7 @@
 from collections import OrderedDict
 
 # =============================================================================
-# routes/slices.py — 切片 API 路由
+# routes/slices.py  -  切片 API 路由
 #
 # 本模块提供四组切面 HTTP 端点，均返回原始二进制体素数据
 # (application/octet-stream)，由前端 Canvas 2D / Three.js 纹理
@@ -81,7 +81,7 @@ def _validate_probe_slice_request(bl: float, pitch: float, rot: float):
 
 def _validate_render_mode(mode: str):
     if mode not in {"template", "annotation"}:
-        raise HTTPException(status_code=400, detail="mode must be template or annotation")
+        raise HTTPException(status_code=400, detail="mode 参数必须为 template 或 annotation")
 
 
 # --- 路由注册入口 ---

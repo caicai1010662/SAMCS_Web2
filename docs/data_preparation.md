@@ -71,12 +71,12 @@ python Backend/make_3d_model.py
 配置在 `Backend/core/config.py`：
 
 ```python
-# 当前使用 — SSD 高速盘路径
+# 当前使用  -  SSD 高速盘路径
 SSD_DATA_DIR = Path("C:/SAMCS_Data")
 ANNOTATION_PATH = SSD_DATA_DIR / "annotation_volume_10um_by_index.npy"
 TEMPLATE_PATH = SSD_DATA_DIR / "template_volume_10um.npy"
 
-# 备用 — 项目内 Data/ 目录
+# 备用  -  项目内 Data/ 目录
 # ANNOTATION_PATH = DATA_DIR / "annotation_volume_10um_by_index.npy"
 # TEMPLATE_PATH = DATA_DIR / "template_volume_10um.npy"
 ```
@@ -95,8 +95,8 @@ TEMPLATE_PATH = SSD_DATA_DIR / "template_volume_10um.npy"
 ### 4.1 全量 RAM 模式（当前使用）
 
 ```python
-annotation = np.load(str(ANNOTATION_PATH))   # ~2.3 GB → RAM
-template = np.load(str(TEMPLATE_PATH))       # ~2.3 GB → RAM
+annotation = np.load(str(ANNOTATION_PATH))   # ~2.3 GB -> RAM
+template = np.load(str(TEMPLATE_PATH))       # ~2.3 GB -> RAM
 ```
 
 - 启动耗时：约 1~2 秒（取决于磁盘速度）

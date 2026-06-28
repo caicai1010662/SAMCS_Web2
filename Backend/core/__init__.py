@@ -1,14 +1,14 @@
 """
-后端核心模块包 — 配置、坐标变换、体数据加载、探针采样。
+后端核心模块包  -  配置、坐标变换、体数据加载、探针采样。
 
 本包不依赖任何 HTTP 框架（FastAPI 等），可脱离 Web 上下文
 独立导入和单元测试。HTTP 路由处理逻辑位于 Backend/routes/ 中。
 
 子模块：
-    config.py         — 路径与运行参数
-    coord.py          — Bregma ↔ CCF 坐标变换、切片网格、采样
-    volumes.py        — numpy 全量加载体数据到 RAM
-    probe_sampling.py — 探针轨迹脑区采样
+    config.py          -  路径与运行参数
+    coord.py           -  Bregma <-> CCF 坐标变换、切片网格、采样
+    volumes.py         -  numpy 全量加载体数据到 RAM
+    probe_sampling.py  -  探针轨迹脑区采样
 """
 
 from core.config import (
@@ -55,7 +55,7 @@ __all__ = [
     "HOST",
     "PORT",
     "TEMPLATE_PATH",
-    # coord — 常量
+    # coord  -  常量
     "AP_SIZE",
     "BREGMA_CCF",
     "DV_SIZE",
@@ -64,7 +64,7 @@ __all__ = [
     "SCALE_MM",
     "STD_BL_DIST",
     "VALID_PLANES",
-    # coord — 函数
+    # coord  -  函数
     "bregma_to_ccf",
     "ccf_to_bregma",
     "get_bregma_aligned_slice",

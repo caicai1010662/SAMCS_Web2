@@ -1,10 +1,10 @@
 // =============================================================================
-// probe-areas.js — 探针脑区条带（数据获取 + 3D 着色 + 2D 面板调度）
+// probe-areas.js  -  探针脑区条带（数据获取 + 3D 着色 + 2D 面板调度）
 //
 // 本模块负责：
-//   - fetchProbeAreas() — 调用 /get_probe_areas 获取探针轨迹脑区分段
-//   - update3DProbeShaftColors() — 清理 3D 探针彩色分段（当前保留蓝色原样）
-//   - drawProbeAreaStrip() / updateProbeAreaStripSize() — 代理到 probe-area-strip.js
+//   - fetchProbeAreas()  -  调用 /get_probe_areas 获取探针轨迹脑区分段
+//   - update3DProbeShaftColors()  -  清理 3D 探针彩色分段（当前保留蓝色原样）
+//   - drawProbeAreaStrip() / updateProbeAreaStripSize()  -  代理到 probe-area-strip.js
 //
 // 数据获取使用 createCachedFetcher 统一封装 LRU + AbortController 去重，
 // 与 data-fetch.js 中的 loadSliceData/updateRegionInfo 共享同一套缓存基础设施。

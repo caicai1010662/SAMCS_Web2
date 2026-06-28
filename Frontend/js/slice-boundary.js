@@ -1,9 +1,9 @@
 // =============================================================================
-// slice-boundary.js — 脑区标注边界检测与轮廓绘制
+// slice-boundary.js  -  脑区标注边界检测与轮廓绘制
 //
 // 本模块提供两个纯图像数据处理函数，供 slice-2d.js 的渲染管线调用：
-//   - buildBoundaryMask8() — 八邻域扫描检测标注区域边界
-//   - drawDilatedBoundary() — 在边界周围绘制膨胀轮廓（抗锯齿叠加）
+//   - buildBoundaryMask8()  -  八邻域扫描检测标注区域边界
+//   - drawDilatedBoundary()  -  在边界周围绘制膨胀轮廓（抗锯齿叠加）
 //
 // 设计原则：零 DOM 依赖，纯 TypedArray 计算，可独立单元测试。
 // =============================================================================
@@ -222,13 +222,13 @@ export function drawDilatedBoundary(imgData, boundaryMask, W, H, radius, rgb, al
 export function buildAlphaMask(annotationData, W, H, dilateRadius = 15) {
     const total = annotationData.length;
 
-    // ══ Step 1: 脑区蒙版 (annotation ID > 1 = 脑组织) ══
+    // -- Step 1: 脑区蒙版 (annotation ID > 1 = 脑组织) --
     const brainMask = new Uint8Array(total);
     for (let i = 0; i < total; i++) {
         brainMask[i] = annotationData[i] > 1 ? 1 : 0;
     }
 
-    // ══ Step 2: 提取外围边界（脑组织与非脑组织交界）══
+    // -- Step 2: 提取外围边界（脑组织与非脑组织交界）--
     const boundary = new Uint8Array(total);
     for (let i = 0; i < total; i++) {
         if (!brainMask[i]) continue;
@@ -248,7 +248,7 @@ export function buildAlphaMask(annotationData, W, H, dilateRadius = 15) {
         boundary[i] = isBoundary ? 1 : 0;
     }
 
-    // ══ Step 3: 边界向外膨胀 → 透明度蒙版 ══
+    // -- Step 3: 边界向外膨胀 -> 透明度蒙版 --
     const alphaMask = new Uint8Array(brainMask);  // 以脑区蒙版为底
     const r2 = dilateRadius * dilateRadius;
     for (let i = 0; i < total; i++) {

@@ -1,5 +1,5 @@
 # =============================================================================
-# make_3d_model.py — 多精度脑模型批量导出工具（Bregma 坐标烘焙版）
+# make_3d_model.py  -  多精度脑模型批量导出工具（Bregma 坐标烘焙版）
 #
 # 从 Allen CCF v3 标注矩阵中提取大脑 3D 表面网格，经形态学平滑处理后，
 # 在 Python 端将顶点坐标从 CCF 体素空间直接烘焙为 Bregma 毫米空间，
@@ -32,7 +32,7 @@ import math
 import subprocess
 
 # =============================================================================
-# Allen CCF v3 → Bregma 坐标变换参数
+# Allen CCF v3 -> Bregma 坐标变换参数
 #
 # 以下参数与 core/coord.py 及前端 getTransformMatrices() 完全一致。
 # 这里没有 import core.coord 是为了保持本脚本独立可运行，
@@ -87,8 +87,8 @@ def ccf_to_bregma(verts):
 # 精度档位定义
 #
 # 每个档位的 step 表示在 10 μm 全分辨率上的降采样步长：
-#   step=1 → 10 μm（最高精度，顶点数 ~1.5M）
-#   step=10 → 100 μm（最低精度，顶点数 ~15K）
+#   step=1 -> 10 μm（最高精度，顶点数 ~1.5M）
+#   step=10 -> 100 μm（最低精度，顶点数 ~15K）
 #
 # 推荐：30 μm (step=3) 在前端渲染质量和性能之间最为均衡。
 # =============================================================================
@@ -123,7 +123,7 @@ print(">>> SAMCS 多精度脑模型批量生成（GLB + Draco）")
 print(f">>> 数据源: {ANNOTATION_PATH}")
 print("=" * 60)
 
-# 只读内存映射 — 仅加载需要的体素页，不占满 RAM
+# 只读内存映射  -  仅加载需要的体素页，不占满 RAM
 av = np.load(ANNOTATION_PATH, mmap_mode='r')
 print(f">>> 图谱维度: {av.shape}  (AP={av.shape[0]} × DV={av.shape[1]} × ML={av.shape[2]})")
 
@@ -145,10 +145,10 @@ for step, label in RESOLUTIONS:
         continue
 
     t0 = time.time()
-    print(f"\n{'─' * 40}")
+    print(f"\n{'-' * 40}")
     print(f">>> [{label}] 等效分辨率 {step * 10} μm  |  降采样步长 step={step}")
 
-    # ── 降采样 + 二值化 ──
+    # -- 降采样 + 二值化 --
     # av > 1: 过滤背景(0)和非脑组织(1)，保留真正的脑区标签
     try:
         mask = (av[::step, ::step, ::step] > 1).astype(np.uint8)
@@ -165,7 +165,7 @@ for step, label in RESOLUTIONS:
     print(f">>> [{label}] mask 维度: {mask.shape}  |  "
           f"前景体素: {np.count_nonzero(mask):,}")
 
-    # ── 形态学平滑 ──
+    # -- 形态学平滑 --
     # 闭运算填充内部空洞，开运算去除孤立噪点
     print(f">>> [{label}] 正在形态学平滑...")
     selem = ball(1)  # 半径=1 的结构元素（3×3×3 球）
@@ -173,12 +173,12 @@ for step, label in RESOLUTIONS:
     mask = binary_opening(mask, selem)
     mask = mask.astype(np.uint8)
 
-    # ── 包裹边界 ──
+    # -- 包裹边界 --
     # 将 mask 边界外扩 1 体素（填充 0），
     # 确保 Marching Cubes 在 mask 边缘产生封闭表面
     mask_padded = np.pad(mask, pad_width=1, mode='constant', constant_values=0)
 
-    # ── Marching Cubes 等值面提取 ──
+    # -- Marching Cubes 等值面提取 --
     # level=0.5: 在 0/1 二值 mask 上提取 0.5 等值面
     # 返回顶点坐标为 mask_padded 的体素索引（含 padding 偏移）
     print(f">>> [{label}] 正在计算表面网格...")
@@ -189,20 +189,20 @@ for step, label in RESOLUTIONS:
         skipped_count += 1
         continue
 
-    # ── 坐标还原 ──
+    # -- 坐标还原 --
     # (verts - 1) 抵消 padding 偏移，乘 step 恢复到全分辨率 CCF 体素坐标
     verts_voxel = (verts_voxel - 1) * step
 
-    # ── ★ 坐标烘焙：CCF 体素 → Bregma 毫米 ──
+    # -- * 坐标烘焙：CCF 体素 -> Bregma 毫米 --
     # 将坐标变换从浏览器端移到生成阶段，
     # 前端加载后顶点即已是 Bregma 坐标系，无需运行时变换
     print(f">>> [{label}] 正在烘焙 Bregma 坐标...")
     verts_bregma = ccf_to_bregma(verts_voxel)
 
-    # Y 轴取反：DV 正值=腹侧 → Three.js Y-up 世界坐标系，-Y=腹侧
+    # Y 轴取反：DV 正值=腹侧 -> Three.js Y-up 世界坐标系，-Y=腹侧
     verts_bregma[:, 1] *= -1
 
-    # ── 导出 .glb ──
+    # -- 导出 .glb --
     # 先写入临时文件，Draco 压缩成功后替换
     print(f">>> [{label}] 正在导出 GLB...")
     raw_path = glb_path + ".tmp"
@@ -210,7 +210,7 @@ for step, label in RESOLUTIONS:
     mesh.export(raw_path, file_type='glb')
     pre_draco_mb = os.path.getsize(raw_path) / (1024 * 1024)
 
-    # ── Draco 压缩 ──
+    # -- Draco 压缩 --
     # 使用 @gltf-transform/cli 进行几何压缩，
     # 通常可获得 5~15× 的体积缩减
     print(f">>> [{label}] 正在 Draco 压缩...")
@@ -230,13 +230,13 @@ for step, label in RESOLUTIONS:
         os.rename(raw_path, glb_path)
         draco_mb = pre_draco_mb
         ratio = 1.0
-        print(f">>> [{label}] ⚠ Draco 压缩失败，保留未压缩 GLB")
+        print(f">>> [{label}] [WARNING] Draco 压缩失败，保留未压缩 GLB")
 
     elapsed = time.time() - t0
     generated_count += 1
     print(f">>> [{label}] OK  顶点: {len(verts_bregma):,}  "
           f"面: {len(faces):,}  "
-          f"{pre_draco_mb:.1f} MB → {draco_mb:.1f} MB "
+          f"{pre_draco_mb:.1f} MB -> {draco_mb:.1f} MB "
           f"({ratio:.1f}×)  "
           f"耗时: {elapsed:.1f}s")
 
@@ -249,5 +249,5 @@ print(f"\n{'=' * 60}")
 print(f">>> 完成！生成: {generated_count}  跳过: {skipped_count}  "
       f"总耗时: {total_elapsed:.1f}s")
 print(f">>> 输出目录: {DATA_DIR}")
-print(f">>> 坐标体系: Bregma mm (X=AP, Y=-DV, Z=ML)  —  前端加载后即用")
+print(f">>> 坐标体系: Bregma mm (X=AP, Y=-DV, Z=ML)   -   前端加载后即用")
 print(f"{'=' * 60}")

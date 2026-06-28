@@ -1,17 +1,17 @@
 /* ==========================================================================
-   SAMCS CSS 入口 — index.html 唯一引用的样式表
+   SAMCS CSS 入口  -  index.html 唯一引用的样式表
 
    本文件仅做 @import 聚合，不包含任何样式规则。
    编辑具体样式请到对应的子文件中修改。
 
    加载顺序（有意为之，不可调换）：
-     1. tokens.css     — CSS 变量（颜色/圆角/过渡），必须在最先
-     2. base.css       — html/body 重置与排版基准
-     3. layout.css     — 页面大布局：sidebar、workspace、stage、topBar
-     4. controls.css   — 表单控件：滑块、复选框、按钮基类
-     5. views-2d.css   — 2D 切片视图：Canvas、切面按钮、叠加层控制
-     6. views-3d.css   — 3D 脑模型视图：渲染容器、立体定位控件、脑区信息
-     7. probe-strip.css — 探针脑区条带面板
+     1. tokens.css      -  CSS 变量（颜色/圆角/过渡），必须在最先
+     2. base.css        -  html/body 重置与排版基准
+     3. layout.css      -  页面大布局：sidebar、workspace、stage、topBar
+     4. controls.css    -  表单控件：滑块、复选框、按钮基类
+     5. views-2d.css    -  2D 切片视图：Canvas、切面按钮、叠加层控制
+     6. views-3d.css    -  3D 脑模型视图：渲染容器、立体定位控件、脑区信息
+     7. probe-strip.css  -  探针脑区条带面板
    ========================================================================== */
 
 @import url("./tokens.css");

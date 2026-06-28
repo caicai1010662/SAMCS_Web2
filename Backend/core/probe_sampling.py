@@ -1,7 +1,7 @@
 """
 红虚线轨迹脑区采样算法。
 
-沿进针方向（红色虚线，针尖→脑内），以固定步长在标注矩阵中采样，
+沿进针方向（红色虚线，针尖->脑内），以固定步长在标注矩阵中采样，
 将连续相同脑区的采样点合并为分段 (segment)。
 
 采样轴坐标系统（0 = 针尖，负值 = 杆体方向/针尾，正值 = 引导管/进针方向）：
@@ -37,8 +37,8 @@ def _compute_probe_direction(pitch: float, rot: float):
     与前端 Three.js 的约定一致：
         - 初始方向 (0, -1, 0)，对应 pitch=90° 时的垂直向下植入
         - 先围绕 Z 轴旋转 (90 - pitch)，再绕 Y 轴旋转 -rot
-        - 转换回 Bregma 轴系：pitch=90 → 垂直向下沿 DV，
-          pitch=0, rot=0 → 水平沿 AP，rot 将水平分量从 AP 转向 ML
+        - 转换回 Bregma 轴系：pitch=90 -> 垂直向下沿 DV，
+          pitch=0, rot=0 -> 水平沿 AP，rot 将水平分量从 AP 转向 ML
 
     参数:
         pitch: 进针俯仰角 (度)，90°=垂直向下，0°=水平
@@ -64,7 +64,7 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
                        axis_start: float = PROBE_AXIS_START_MM,
                        axis_end: float = PROBE_AXIS_END_MM):
     """
-    沿红虚线轨迹（针尖→脑内进针方向）采样脑区标签，返回按脑区 ID 分段压缩的结果。
+    沿红虚线轨迹（针尖->脑内进针方向）采样脑区标签，返回按脑区 ID 分段压缩的结果。
 
     算法流程：
         1. 根据 pitch（俯仰角）和 rot（旋转角）计算进针方向向量
@@ -75,10 +75,10 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
         6. 将连续的相同脑区 ID 合并为单个分段
 
     方向向量定义（AP/DV/ML 右手系）：
-        - pitch = 90° → 探针沿 DV 轴垂直向下（标准垂直植入）
-        - pitch = 0°  → 探针水平向前，沿 AP 方向插入
-        - rot   = 0°  → 水平分量指向 AP 方向
-        - rot   = 90° → 水平分量从 AP 方向旋转到 ML 方向
+        - pitch = 90° -> 探针沿 DV 轴垂直向下（标准垂直植入）
+        - pitch = 0°  -> 探针水平向前，沿 AP 方向插入
+        - rot   = 0°  -> 水平分量指向 AP 方向
+        - rot   = 90° -> 水平分量从 AP 方向旋转到 ML 方向
 
     参数:
         annotation_volume: 标注矩阵 ndarray, shape=(AP_SIZE, DV_SIZE, ML_SIZE)
@@ -91,13 +91,13 @@ def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
 
     返回:
         dict:
-            segments: list[dict]  — 脑区分段列表，每个元素为：
+            segments: list[dict]   -  脑区分段列表，每个元素为：
                 {
                     "depth_start": float,  # 该分段起始深度 (mm)，从入脑点起算
                     "depth_end":   float,  # 该分段终止深度 (mm)
                     "region_id":   int,    # 脑区 ID
                 }
-            insertion_depth: float  — 从针尖到首次进入脑组织的深度 (mm)
+            insertion_depth: float   -  从针尖到首次进入脑组织的深度 (mm)
     """
     dx_ap, dy_dv, dz_ml = _compute_probe_direction(pitch, rot)
 
@@ -194,8 +194,8 @@ def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
         - 返回接触点坐标而非脑区分段
 
     方向向量定义（与前端完全一致）：
-        - pitch = 90° → 探针沿 DV 轴垂直向下
-        - pitch = 0°, rot = 0° → 水平沿 AP 方向
+        - pitch = 90° -> 探针沿 DV 轴垂直向下
+        - pitch = 0°, rot = 0° -> 水平沿 AP 方向
         - rot 将水平分量从 AP 方向旋转到 ML 方向
 
     参数:
@@ -207,10 +207,10 @@ def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
 
     返回:
         dict:
-            has_contact: bool  — 是否找到脑表面接触点
-            bregma: {ap, dv, ml} | None  — 接触点 Bregma 毫米坐标
-            ccf: {ap, dv, ml} | None     — 接触点 CCF 体素坐标
-            distance_from_tip: float     — 从针尖到接触点的距离 (mm)
+            has_contact: bool   -  是否找到脑表面接触点
+            bregma: {ap, dv, ml} | None   -  接触点 Bregma 毫米坐标
+            ccf: {ap, dv, ml} | None      -  接触点 CCF 体素坐标
+            distance_from_tip: float      -  从针尖到接触点的距离 (mm)
     """
     dx_ap, dy_dv, dz_ml = _compute_probe_direction(pitch, rot)
 
@@ -264,7 +264,7 @@ def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
     hit_ccf_dv = int(ccf_dv[first_idx])
     hit_ccf_ml = int(ccf_ml[first_idx])
 
-    # 命中点 CCF → Bregma 毫米坐标
+    # 命中点 CCF -> Bregma 毫米坐标
     hit_bregma_ap, hit_bregma_dv, hit_bregma_ml = ccf_to_bregma(
         hit_ccf_ap, hit_ccf_dv, hit_ccf_ml, bl
     )

@@ -29,8 +29,8 @@ def load_atlas_volumes():
 
     返回:
         (template, annotation):
-            template   — np.ndarray, dtype=uint16, shape=(1320, 800, 1140)
-            annotation — np.ndarray, dtype=int16,  shape=(1320, 800, 1140)
+            template    -  np.ndarray, dtype=uint16, shape=(1320, 800, 1140)
+            annotation  -  np.ndarray, dtype=int16,  shape=(1320, 800, 1140)
 
     异常:
         SystemExit(1): npy 文件不存在或损坏时直接退出，不抛异常堆栈
@@ -38,9 +38,9 @@ def load_atlas_volumes():
     print(">>> 正在启动 SAMCS 微电极植入模块...")
 
     try:
-        # ═══════════════════════════════════════════════════════════════════
-        # 【当前使用】全量加载到 RAM — 启动后零磁盘 I/O
-        # ═══════════════════════════════════════════════════════════════════
+# ----------------------------------------------------------
+        # 【当前使用】全量加载到 RAM  -  启动后零磁盘 I/O
+# ----------------------------------------------------------
         annotation = np.load(str(ANNOTATION_PATH))
         template = np.load(str(TEMPLATE_PATH))
         total_mb = (annotation.nbytes + template.nbytes) / (1024 * 1024)
@@ -48,9 +48,9 @@ def load_atlas_volumes():
         print(f">>> 内存占用: {total_mb:.0f} MB ({total_mb/1024:.1f} GB)，零磁盘 I/O 模式")
         return template, annotation
 
-        # ═══════════════════════════════════════════════════════════════════
-        # 【已废弃】mmap 内存映射 — 保留以备回退
-        # ═══════════════════════════════════════════════════════════════════
+# ----------------------------------------------------------
+        # 【已废弃】mmap 内存映射  -  保留以备回退
+# ----------------------------------------------------------
         # annotation_mmap = np.load(ANNOTATION_PATH, mmap_mode='r')
         # template_mmap = np.load(TEMPLATE_PATH, mmap_mode='r')
         # print(f">>> 映射成功！小鼠脑图谱维度: {template_mmap.shape}")

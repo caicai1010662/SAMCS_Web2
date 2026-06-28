@@ -1,5 +1,5 @@
 # =============================================================================
-# core/coord.py — Bregma ↔ CCF 坐标变换核心
+# core/coord.py  -  Bregma <-> CCF 坐标变换核心
 #
 # 本模块是 SAMCS 后端所有空间计算的基础，包含：
 #   - Allen CCF v3 体素空间与 Bregma 毫米空间的相互变换
@@ -10,12 +10,12 @@
 #
 # 变换链（与前端 getTransformMatrices 数学上完全一致）：
 #
-#   CCF 体素 → Bregma mm (正向)：
+#   CCF 体素 -> Bregma mm (正向)：
 #     1. 平移：减去 Bregma 原点 CCF 坐标
 #     2. 缩放：乘以各向异性缩放系数（含个体 B-L 校正）
 #     3. 旋转：绕 Z 轴旋转 +5°（Allen 标准偏转角）
 #
-#   Bregma mm → CCF 体素 (逆向)：
+#   Bregma mm -> CCF 体素 (逆向)：
 #     1. 旋转：绕 Z 轴旋转 -5°
 #     2. 反缩放：除以各向异性缩放系数
 #     3. 反平移：加回 Bregma 原点 CCF 坐标
@@ -36,9 +36,9 @@ import numpy as np
 BREGMA_CCF = np.array([520.0, 44.0, 570.5])
 
 # 各向异性缩放系数：将 CCF 体素坐标转换为毫米坐标
-#   [0] AP 轴：-1.031/100 → 负号使得前侧为正
-#   [1] DV 轴： 0.885/100 → 正值 = 腹侧方向
-#   [2] ML 轴： 0.952/100 → 正值 = 右侧
+#   [0] AP 轴：-1.031/100 -> 负号使得前侧为正
+#   [1] DV 轴： 0.885/100 -> 正值 = 腹侧方向
+#   [2] ML 轴： 0.952/100 -> 正值 = 右侧
 SCALE_MM = np.array([-1.031 / 100, 0.885 / 100, 0.952 / 100])
 
 # Z 轴偏转角：Allen CCF v3 的冠状面与 Bregma 标准冠状面存在约 5° 偏转
@@ -52,7 +52,7 @@ ML_SIZE = 1140   # 内外轴 (Medial-Lateral)
 # C57BL/6J 标准 Bregma-Lambda 距离，用于个体差异缩放校正
 STD_BL_DIST = 4.1  # mm
 
-# 合法切面类型集合 — 由 routes 层共享引用，避免多处硬编码
+# 合法切面类型集合  -  由 routes 层共享引用，避免多处硬编码
 VALID_PLANES = {"coronal", "sagittal", "horizontal"}
 
 
@@ -76,7 +76,7 @@ def validate_voxel_coords(ap: int, dv: int, ml: int):
 
 def bregma_to_ccf(points_ap, points_dv, points_ml, bl_mm=4.1):
     """
-    Bregma 毫米坐标 → CCF 体素坐标（逆向变换）。
+    Bregma 毫米坐标 -> CCF 体素坐标（逆向变换）。
 
     将探针针尖或轨迹点的 Bregma 空间坐标反算回 CCF 体素索引，
     用于在标注矩阵中查询对应脑区。
@@ -114,7 +114,7 @@ def bregma_to_ccf(points_ap, points_dv, points_ml, bl_mm=4.1):
 
 def ccf_to_bregma(ccf_ap, ccf_dv, ccf_ml, bl_mm=4.1):
     """
-    CCF 体素坐标 → Bregma 毫米坐标（正向变换）。
+    CCF 体素坐标 -> Bregma 毫米坐标（正向变换）。
 
     用于计算整个 CCF 体积在 Bregma 空间中的边界，
     以及脑模型生成时的坐标烘焙。
@@ -206,9 +206,9 @@ def bregma_slice_grid(plane: str, ap_mm: float, ml_mm: float, dv_mm: float, bl_m
         4. 将网格上每个点的 Bregma 坐标反变换为 CCF 体素坐标
 
     像素布局（与前端 Canvas 2D 一致）：
-        coronal    → 宽度 = ML 轴, 高度 = DV 轴   (AP 固定)
-        sagittal   → 宽度 = AP 轴, 高度 = DV 轴   (ML 固定)
-        horizontal → 宽度 = ML 轴, 高度 = AP 轴   (DV 固定)
+        coronal    -> 宽度 = ML 轴, 高度 = DV 轴   (AP 固定)
+        sagittal   -> 宽度 = AP 轴, 高度 = DV 轴   (ML 固定)
+        horizontal -> 宽度 = ML 轴, 高度 = AP 轴   (DV 固定)
 
     参数:
         plane: 切面类型，"coronal" | "sagittal" | "horizontal"
@@ -327,8 +327,8 @@ def get_bregma_aligned_slice(volume, plane: str, ap: float, ml: float, dv: float
     一站式 Bregma 对齐切片接口。
 
     将以下三步封装为单个调用：
-        bregma_slice_grid() → 构建 Bregma 网格并反变换到 CCF
-        sample_volume_nearest() → 从体数据中最近邻采样
+        bregma_slice_grid() -> 构建 Bregma 网格并反变换到 CCF
+        sample_volume_nearest() -> 从体数据中最近邻采样
 
     参数:
         volume: 体数据数组, shape=(AP_SIZE, DV_SIZE, ML_SIZE)

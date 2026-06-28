@@ -1,4 +1,4 @@
-# 2D 切片脑区标签系统 — 现状分析与改进方向
+# 2D 切片脑区标签系统  -  现状分析与改进方向
 
 > 目标读者：AI 编程助手
 > 用途：理解当前标签系统的实现细节，参照层级化轮廓渲染的成熟方案，提出标签系统的改进设计
@@ -22,10 +22,10 @@
 ```
 slice-2d.js: draw2DCanvas()
   │
-  ├─ Pass 1: 灰度底图 + 彩色脑区填充
-  ├─ Pass 2: 层级化轮廓描边 (buildHierarchicalBoundaryMasks + drawBoundaryPixels)
-  ├─ Pass 3: 标签 (computeSliceLabels + drawSliceLabels)  ← 本系统
-  └─ Pass 4: 十字线 + 探针覆盖层
+  ├- Pass 1: 灰度底图 + 彩色脑区填充
+  ├- Pass 2: 层级化轮廓描边 (buildHierarchicalBoundaryMasks + drawBoundaryPixels)
+  ├- Pass 3: 标签 (computeSliceLabels + drawSliceLabels)  <- 本系统
+  └- Pass 4: 十字线 + 探针覆盖层
 ```
 
 ### 1.3 CSV 数据字段
@@ -43,22 +43,22 @@ structure_id_path, color_hex_triplet, ...
 **关键发现：`brainDict[regionId].depth` 已可用**，即该脑区在 Allen CCF 本体树中的深度（0=root）。这里的 `regionId` 是 by-index 标注体中的 1-based 行号，不是 Allen 结构 ID。标签系统可以直接使用此字段实现层级区分，无需额外数据加载。
 
 `region-tree.js` 暴露的查询接口：
-- `depthMap: Map<labelIndex, depth>` — 每个脑区的层级深度
-- `parentMap: Map<labelIndex, parentLabelIndex>` — 父节点映射
-- `getLCA(a, b): number` — 两个脑区的最近公共祖先深度
+- `depthMap: Map<labelIndex, depth>`  -  每个脑区的层级深度
+- `parentMap: Map<labelIndex, parentLabelIndex>`  -  父节点映射
+- `getLCA(a, b): number`  -  两个脑区的最近公共祖先深度
 
 ### 1.4 当前算法流程
 
 ```
 computeSliceLabels(annotationData, W, H, brainDict, ctx)
   │
-  ├─ Step 1: 八邻域洪水填充
+  ├- Step 1: 八邻域洪水填充
   │    扫描 annotationData 每个像素
   │    对每个未访问的脑区 ID，BFS 提取连通组件 (connected component)
   │    记录: regionId, area, sumX/sumY, minX/maxX/minY/maxY, anchorX/anchorY
   │
-  ├─ Step 2: 组件过滤 + 字号适配
-  │    面积 < LABEL_MIN_AREA_PX (140px) → 丢弃
+  ├- Step 2: 组件过滤 + 字号适配
+  │    面积 < LABEL_MIN_AREA_PX (140px) -> 丢弃
   │    四档自适应字号:
   │      - 14px: area ≥ 700
   │      - 12px: area ≥ 360
@@ -66,19 +66,19 @@ computeSliceLabels(annotationData, W, H, brainDict, ctx)
   │      -  9px: area ≥ 140
   │    每档检查: 文本宽度 + 余量 ≤ bbox 宽度
   │             行高 ≤ bbox 高度
-  │    不满足 → 尝试下一档 → 全部不满足 → 丢弃
+  │    不满足 -> 尝试下一档 -> 全部不满足 -> 丢弃
   │
-  ├─ Step 3: 锚点选择 (chooseAnchorForLabel)
+  ├- Step 3: 锚点选择 (chooseAnchorForLabel)
   │    遍历组件内所有像素
   │    找"离质心最近，且标签矩形不超出画布边界"的像素
-  │    无合法位置 → 回退到离质心最近的任意像素
+  │    无合法位置 -> 回退到离质心最近的任意像素
   │
-  ├─ Step 4: 碰撞检测
+  ├- Step 4: 碰撞检测
   │    按 font-size 降序 > area 降序 排序
-  │    贪心放置: 与已放置标签不重叠 → 加入; 重叠 → 跳过
+  │    贪心放置: 与已放置标签不重叠 -> 加入; 重叠 -> 跳过
   │    上限: LABEL_MAX_COUNT = 260
   │
-  └─ 缓存: WeakMap<annotationData, Map<cacheKey, labels[]>>
+  └- 缓存: WeakMap<annotationData, Map<cacheKey, labels[]>>
 ```
 
 ### 1.4 绘制
@@ -86,10 +86,10 @@ computeSliceLabels(annotationData, W, H, brainDict, ctx)
 ```
 drawSliceLabels(ctx, labels, options)
   │
-  ├─ 文本颜色: 红色 (#ff0000)
-  ├─ 文本对齐: center / middle
-  ├─ 支持旋转变换: flipX / rotateCW / none
-  └─ 绘制位置: label.textX, label.textY (组件锚点中心)
+  ├- 文本颜色: 红色 (#ff0000)
+  ├- 文本对齐: center / middle
+  ├- 支持旋转变换: flipX / rotateCW / none
+  └- 绘制位置: label.textX, label.textY (组件锚点中心)
 ```
 
 ---
@@ -98,13 +98,13 @@ drawSliceLabels(ctx, labels, options)
 
 ### 2.1 无层级区分
 
-当前所有标签同等对待——无论是大脑皮层大区（如 Isocortex）还是小核团（如某个丘脑亚核），标签样式完全一致（红色、同优先级）。
+当前所有标签同等对待 -  - 无论是大脑皮层大区（如 Isocortex）还是小核团（如某个丘脑亚核），标签样式完全一致（红色、同优先级）。
 
 对比参照：**层级化轮廓系统**使用 Allen CCF 本体树的 LCA 深度，将边界分为 4 层：
-- `surface` (LCA=0): 大脑表面 → 最粗轮廓
-- `coarse` (LCA ≤ 2): 跨大区边界 → 粗轮廓
-- `medium` (LCA ≤ 5): 中层级边界 → 细轮廓
-- `fine` (LCA > 5): 细粒度边界 → 最细单像素
+- `surface` (LCA=0): 大脑表面 -> 最粗轮廓
+- `coarse` (LCA ≤ 2): 跨大区边界 -> 粗轮廓
+- `medium` (LCA ≤ 5): 中层级边界 -> 细轮廓
+- `fine` (LCA > 5): 细粒度边界 -> 最细单像素
 
 标签系统没有利用这个已有的 LCA 层级信息来区分标签的重要性或视觉权重。
 
@@ -121,7 +121,7 @@ drawSliceLabels(ctx, labels, options)
 - 贪心排序 + 矩形碰撞检测
 - 标签只能放在组件质心附近
 - 没有考虑标签之间的视觉关系（如父子脑区的标签是否需要避免遮挡）
-- 没有"标签引线"机制——当标签无法放入组件内部时，没有备选方案
+- 没有"标签引线"机制 -  - 当标签无法放入组件内部时，没有备选方案
 
 ### 2.4 视觉样式单一
 
@@ -149,9 +149,9 @@ const MEDIUM_LCA_MAX = 5;
 
 // 对每个边界像素:
 const lcaDepth = regionTree.getLCA(ri, rj);
-if (lcaDepth <= COARSE_LCA_MAX) → coarse mask
-else if (lcaDepth <= MEDIUM_LCA_MAX || hasUnknown) → medium mask
-else → fine mask
+if (lcaDepth <= COARSE_LCA_MAX) -> coarse mask
+else if (lcaDepth <= MEDIUM_LCA_MAX || hasUnknown) -> medium mask
+else -> fine mask
 
 // 绘制由弱到强:
 drawBoundaryPixels(imgData, fine,   [0,0,0], 1);    // 最细
@@ -167,18 +167,18 @@ drawDilatedBoundary(imgData, surface, W, H, 2, ...); // 最粗、最大膨胀
 | 每个脑区交界有 LCA 深度 | 每个脑区有 `depth`（在本体树中的深度） |
 | 按 LCA 分层绘制边界粗细 | 按 depth 分层决定标签优先级/字号/透明度 |
 | surface > coarse > medium > fine | root层 > 大类层 > 中区层 > 小区层 |
-| 回退机制：无 regionTree → 均匀描边 | 回退机制：无 regionTree → 当前行为 |
+| 回退机制：无 regionTree -> 均匀描边 | 回退机制：无 regionTree -> 当前行为 |
 
 ### 3.3 关键常量
 
 来自 `region-tree.js` 和 Allen CCF 本体树结构：
 
 ```
-depth=0   root (brain)              ← 根
-depth=1     Basic cell groups       ← 大类 (如 Cerebrum, Cerebellum)
-depth=2-3     Subdivision           ← 中区
-depth=4-5       Region              ← 小区
-depth=6+          Leaf              ← 叶节点 (核团、亚区)
+depth=0   root (brain)              <- 根
+depth=1     Basic cell groups       <- 大类 (如 Cerebrum, Cerebellum)
+depth=2-3     Subdivision           <- 中区
+depth=4-5       Region              <- 小区
+depth=6+          Leaf              <- 叶节点 (核团、亚区)
 ```
 
 ---
@@ -236,4 +236,4 @@ depth=6+          Leaf              ← 叶节点 (核团、亚区)
 | 标签调用点 | [slice-2d.js:334](../Frontend/js/slice-2d.js#L334) |
 | 层级化边界检测 | [slice-boundary.js:83](../Frontend/js/slice-boundary.js#L83) `buildHierarchicalBoundaryMasks()` |
 | LCA 树查询 | [region-tree.js](../Frontend/js/region-tree.js) `buildRegionTree()` / `getLCA()` |
-| 脑区字典结构 | 后端 `/get_brain_dict` → `{ id: { acronym, name, rgb, depth?, parentId? } }` |
+| 脑区字典结构 | 后端 `/get_brain_dict` -> `{ id: { acronym, name, rgb, depth?, parentId? } }` |

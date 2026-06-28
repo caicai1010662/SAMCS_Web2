@@ -1,20 +1,20 @@
-﻿// =============================================================================
-// app.js 鈥?SAMCS 鍓嶇搴旂敤鍏ュ彛锛坥rchestrator锛?
+// =============================================================================
+// app.js  -  SAMCS 前端应用入口（orchestrator）
 //
-// 鏈枃浠朵粎璐熻矗锛?
-//   - 妯″潡瀵煎叆涓?DOM 寮曠敤
-//   - 鑴戝尯瀛楀吀鍔犺浇 (PapaParse)
-//   - 杩愬姩瀛︿富寰幆 (updateKinematics) 鈥?涓茶仈鎵€鏈夋ā鍧?
-//   - 瑙嗗浘鍒囨崲 (switchTo3D / switchToSlice) 鈥?宸︿晶绔栨帓鎸夐挳椹卞姩
-//   - 浜嬩欢缁戝畾 鈥?婊戝潡 / 鎸夐挳 / 澶嶉€夋 / resize
-//   - 鍚姩 鈥?鍔犺浇瀛楀吀 + 鑴戞ā鍨?+ 鍔ㄧ敾寰幆
+// 本文件仅负责：
+//   - 模块导入与 DOM 引用
+//   - 脑区字典加载 (PapaParse)
+//   - 运动学主循环 (updateKinematics)  -  串联所有模块
+//   - 视图切换 (switchTo3D / switchToSlice)  -  左侧竖排按钮驱动
+//   - 事件绑定  -  滑块 / 按钮 / 复选框 / resize
+//   - 启动  -  加载字典 + 脑模型 + 动画循环
 //
-// 鏁版嵁鑾峰彇閫昏緫宸叉娊鍑哄埌 data-fetch.js锛?
-// 鎺㈤拡鐘舵€佽鍙栦笌娲剧敓璁＄畻鍦?probe-state.js 涓紝
-// UI 鏂囨湰鏇存柊鍦?ui-state.js 涓紝
-// 3D 娓叉煋閫昏緫鍒嗘暎鍦?three-scene / brain-model / probe-model / slice-3d 涓紝
-// 2D 娓叉煋閫昏緫鍦?slice-2d / slice-boundary 涓紝
-// 鎺㈤拡鏉″甫鍦?probe-areas / probe-area-strip 涓€?
+// 数据获取逻辑已抽出到 data-fetch.js，
+// 探针状态读取与派生计算在 probe-state.js 中，
+// UI 文本更新在 ui-state.js 中，
+// 3D 渲染逻辑分散在 three-scene / brain-model / probe-model / slice-3d 中，
+// 2D 渲染逻辑在 slice-2d / slice-boundary 中，
+// 探针条带在 probe-areas / probe-area-strip 中。
 //
 // =============================================================================
 
@@ -51,15 +51,15 @@ import { readProbeSliders, computeProbeState } from './probe-state.js';
 import { updateSliderValueDisplay, updateTargetPointDisplay, updateContactPointText, showProbeOutOfBounds } from './ui-state.js';
 import { initSliceViewport, resetSliceViewport, syncSliceViewport } from './slice-viewport.js';
 
-// --- 鍏ㄥ眬鐘舵€?---
+// --- 全局状态 ---
 
-/** 鑴戝尯瀛楀吀: { index: { acronym, name, color_hex_triplet, rgb } } */
+/** 脑区字典: { index: { acronym, name, color_hex_triplet, rgb } } */
 let brainDict = {};
 
-/** 鏈€杩戜竴娆?CCF 浣撶礌鍧愭爣锛堜緵瓒婄晫鍒ゆ柇鍜岄噸缁橈級 */
+/** 最近一次 CCF 体素坐标（供越界判断和重绘） */
 let lastVoxelML = -1, lastVoxelDV = -1, lastVoxelAP = -1;
 
-/** 鏈€杩戜竴娆?Bregma 鍧愭爣锛堜緵瑙嗗浘鍒囨崲鍜?resize 鏃堕噸缁橈級 */
+/** 最近一次 Bregma 坐标（供视图切换和 resize 时重绘） */
 let lastBregmaAP = 0, lastBregmaML = 0, lastBregmaDV = 0, lastBL = 4.1;
 let lastEntryAP = 0, lastEntryML = 0, lastEntryDV = 0;
 let lastPitch = 90, lastRot = 0;
@@ -67,7 +67,7 @@ let lastProbeDirection = new THREE.Vector3(0, -1, 0);
 
 const PROBE_MODEL_LENGTH_MM = PROBE_SHAFT_LENGTH_MM;
 
-/** 褰撳墠鍒囬潰绫诲瀷 ('coronal' | 'sagittal' | 'horizontal' | 'probe') */
+/** 当前切面类型 ('coronal' | 'sagittal' | 'horizontal' | 'probe') */
 let currentPlane = 'coronal';
 let pendingKinematicsFrame = 0;
 let kinematicsRunning = false;
@@ -76,7 +76,7 @@ let pendingProbeAreasTimer = 0;
 let pendingProbeAreasArgs = null;
 const PROBE_AREAS_DEBOUNCE_MS = 120;
 
-// --- DOM 寮曠敤 ---
+// --- DOM 引用 ---
 
 const canvas2d = document.getElementById('sliceCanvas');
 const ctx2d = canvas2d.getContext('2d', { alpha: true, willReadFrequently: true });
@@ -91,10 +91,10 @@ const slicePane = document.getElementById('slicePane');
 const btnBrain = document.getElementById('btnBrain');
 const btnSlice3D = document.getElementById('btnSlice3D');
 const SLICE_3D_STATES = [
-    { plane: 'coronal', label: '3D鍐犵姸' },
-    { plane: 'sagittal', label: '3D鐭㈢姸' },
-    { plane: 'horizontal', label: '3D姘村钩' },
-    { plane: 'probe', label: '3D鎺㈤拡' },
+    { plane: 'coronal', label: '3D冠状' },
+    { plane: 'sagittal', label: '3D矢状' },
+    { plane: 'horizontal', label: '3D水平' },
+    { plane: 'probe', label: '3D探针' },
 ];
 
 function getCurrentSlice3DStateIndex() {
@@ -155,10 +155,10 @@ function cancelScheduledProbeAreas() {
 }
 
 /**
- * 浠?CSV 鏂囦欢寮傛鍔犺浇 Allen CCF v3 鑴戝尯缁撴瀯瀛楀吀銆?
+ * 从 CSV 文件异步加载 Allen CCF v3 脑区结构字典。
  *
- * 鍔犺浇瀹屾垚鍚庤Е鍙戦娆¤繍鍔ㄥ鏇存柊鍜屽熀搴曞浘灞傚け鏁堬紝
- * 纭繚 2D 鍒囩墖鍦ㄦ湁瀛楀吀淇℃伅鍚庣珛鍗虫樉绀烘纭殑鑴戝尯棰滆壊銆?
+ * 加载完成后触发首次运动学更新和基底图层失效，
+ * 确保 2D 切片在有字典信息后立即显示正确的脑区颜色。
  */
 async function autoLoadDictionary() {
     try {
@@ -191,14 +191,14 @@ async function autoLoadDictionary() {
             },
         });
     } catch (e) {
-        console.error('鑴戝尯瀛楀吀鍔犺浇澶辫触:', e);
+        console.error('脑区字典加载失败:', e);
         scheduleKinematics();
     }
 }
 
 /**
- * 灏?contactPoint 鐘舵€佹覆鏌撳埌鍙充笂瑙掍俊鎭潰鏉裤€?
- * 鏈夋帴瑙︽椂浠呮樉绀?Bregma 姣背鍧愭爣锛涙棤鎺ヨЕ鏃舵樉绀?"--"銆?
+ * 将 contactPoint 状态渲染到右上角信息面板。
+ * 有接触时仅显示 Bregma 毫米坐标；无接触时显示 "--"。
  */
 function updateContactPointDisplay() {
     updateContactPointText(
@@ -212,13 +212,13 @@ function updateContactPointDisplay() {
     }
 }
 
-// --- 杩愬姩瀛︿富寰幆 ---
+// --- 运动学主循环 ---
 
 /**
- * 灏?computeProbeState 鐨勮繑鍥炲€艰褰曞埌妯″潡绾?last* 鍙橀噺锛?
- * 渚涜鍥惧垏鎹㈠拰 resize 鏃堕噸缁樹娇鐢ㄣ€?
+ * 将 computeProbeState 的返回值记录到模块级 last* 变量，
+ * 供视图切换和 resize 时重绘使用。
  *
- * @param {Object} state - computeProbeState() 鐨勮繑鍥炲€?
+ * @param {Object} state - computeProbeState() 的返回值
  */
 function _recordProbeState(state) {
     const { bl, ap, ml, dv, pitch, rot, direction, tpAP, tpDV, tpML, vAP, vDV, vML } = state;
@@ -230,12 +230,12 @@ function _recordProbeState(state) {
 }
 
 /**
- * 妫€鏌?TargetPoint 鐨?CCF 浣撶礌鍧愭爣鏄惁鍦ㄦ湁鏁堣剳浣撶Н鑼冨洿鍐呫€?
+ * 检查 TargetPoint 的 CCF 体素坐标是否在有效脑体积范围内。
  *
- * @param {number} vAP - CCF AP 浣撶礌绱㈠紩
- * @param {number} vDV - CCF DV 浣撶礌绱㈠紩
- * @param {number} vML - CCF ML 浣撶礌绱㈠紩
- * @returns {boolean} 浠讳竴杞磋秺鐣岃繑鍥?true
+ * @param {number} vAP - CCF AP 体素索引
+ * @param {number} vDV - CCF DV 体素索引
+ * @param {number} vML - CCF ML 体素索引
+ * @returns {boolean} 任一轴越界返回 true
  */
 function _isProbeOutOfBounds(vAP, vDV, vML) {
     return vAP < 0 || vAP > AP_SIZE_FULL - 1 ||
@@ -244,8 +244,8 @@ function _isProbeOutOfBounds(vAP, vDV, vML) {
 }
 
 /**
- * 鎺㈤拡瓒婄晫鏃剁殑缁熶竴澶勭悊锛氬彇娑堣姹傘€佹竻鐞?3D/2D 鏄剧ず銆佹樉绀鸿秺鐣屾彁绀恒€?
- * 浠呭湪 updateKinematics 瓒婄晫鍒嗘敮涓皟鐢ㄣ€?
+ * 探针越界时的统一处理：取消请求、清理 3D/2D 显示、显示越界提示。
+ * 仅在 updateKinematics 越界分支中调用。
  */
 function _onProbeOutOfBounds() {
     abortActiveRequests();
@@ -266,16 +266,16 @@ function _onProbeOutOfBounds() {
 }
 
 /**
- * 璇诲彇鎵€鏈夋粦鍧楀€硷紝渚濇鎵ц锛?
- *   1. B-L 缂╂斁鑴戞ā鍨?
- *   2. 璁＄畻鎺㈤拡浣嶅Э
- *   3. Bregma 鈫?CCF 鍙嶇畻
- *   4. 瓒婄晫妫€鏌?
- *   5. 骞惰璇锋眰鎺㈤拡鑴戝尯鏉″甫
- *   6. 璇锋眰鍒囩墖鏁版嵁
- *   7. 鍒锋柊 3D 鍒囩墖骞抽潰
- *   8. 娓叉煋 2D 鍒囩墖
- *   9. 鏌ヨ浣撶礌鑴戝尯鍚嶇О
+ * 读取所有滑块值，依次执行：
+ *   1. B-L 缩放脑模型
+ *   2. 计算探针位姿
+ *   3. Bregma -> CCF 反算
+ *   4. 越界检查
+ *   5. 并行请求探针脑区条带
+ *   6. 请求切片数据
+ *   7. 刷新 3D 切片平面
+ *   8. 渲染 2D 切片
+ *   9. 查询体素脑区名称
  */
 async function updateKinematics() {
     const sliders = readProbeSliders();
@@ -283,17 +283,17 @@ async function updateKinematics() {
 
     applyBrainScale(bl);
 
-    // computeProbeState 鍐呴儴: computeProbeDirection 鈫?computeTargetPoint 鈫?computeTargetVoxel
+    // computeProbeState 内部: computeProbeDirection -> computeTargetPoint -> computeTargetVoxel
     const state = computeProbeState(sliders);
     const { direction, entryPoint, targetPoint, tpAP, tpDV, tpML, vAP, vDV, vML } = state;
 
-    // TargetPoint Bregma 鍧愭爣锛堢敤浜庢樉绀?+ 鍚庣閲囨牱锛?
+    // TargetPoint Bregma 坐标（用于显示 + 后端采样）
     updateTargetPointDisplay(tpAP, tpDV, tpML);
     updateRegionInfo(vAP, vDV, vML, brainDict);
 
     updateProbePose(targetPoint, direction);
 
-    // 璁板綍鏈€杩戝潗鏍囷紙渚涜鍥惧垏鎹?/ resize 鏃堕噸缁橈紝浣跨敤 TargetPoint锛?
+    // 记录最近坐标（供视图切换 / resize 时重绘，使用 TargetPoint）
     _recordProbeState(state);
 
     if (_isProbeOutOfBounds(vAP, vDV, vML)) {
@@ -301,11 +301,11 @@ async function updateKinematics() {
         return;
     }
 
-    // 纰版挒妫€娴嬶細娌胯酱绾挎悳绱紝寮傚父涓嶅奖鍝嶅垏鐗?
+    // 碰撞检测：沿轴线搜索，异常不影响切片
     try {
         updateCollisionDetection(targetPoint, entryPoint, direction, bl, pitch, rot);
     } catch (err) {
-        console.warn('纰版挒妫€娴嬪紓甯革紙涓嶅奖鍝嶅垏鐗囷級:', err);
+        console.warn('碰撞检测异常（不影响切片）:', err);
         hideContactMarker();
     }
 
@@ -335,11 +335,11 @@ async function updateKinematics() {
     syncSliceViewport();
 }
 
-// --- 2D 閲嶇粯杈呭姪 ---
+// --- 2D 重绘辅助 ---
 
 /**
- * 浣跨敤鏈€杩戣褰曠殑鍧愭爣閲嶇粯 2D 鍒囩墖銆?
- * 鐢ㄤ簬鍥惧眰寮€鍏炽€佺獥鍙ｇ缉鏀剧瓑鍦烘櫙銆?
+ * 使用最近记录的坐标重绘 2D 切片。
+ * 用于图层开关、窗口缩放等场景。
  */
 function getCurrentSliceRenderOptions(ap, ml, dv, bl) {
     const options = {
@@ -405,18 +405,18 @@ function triggerDraw2D() {
     );
 }
 
-// --- 瑙嗗浘鍒囨崲 ---
+// --- 视图切换 ---
 
 /**
- * 鍒囨崲鍒?3D 妯″瀷瑙嗗浘锛堥椤碉級銆?
- * 闅愯棌 2D 鍒囩墖闈㈡澘锛屾樉绀?3D 闈㈡澘锛屾仮澶?3D 鍒囩墖骞抽潰鍙鎬с€?
+ * 切换到 3D 模型视图（首页）。
+ * 隐藏 2D 切片面板，显示 3D 面板，恢复 3D 切片平面可见性。
  */
 function switchTo3D() {
-    // 娓呯┖鎸夐挳 active 鐘舵€?
+    // 清空按钮 active 状态
     document.querySelectorAll('#sliceViewBtns button')
         .forEach(b => b.classList.remove('active'));
 
-    // 鍒囨崲闈㈡澘
+    // 切换面板
     threePane.classList.add('active');
     slicePane.classList.remove('active');
     workspaceEl.classList.add('view-3d');
@@ -425,7 +425,7 @@ function switchTo3D() {
     btnBrain.classList.add('active');
     btnSlice3D.disabled = false;
 
-    // 灏?3D 鍒囩墖骞抽潰鍚屾涓哄綋鍓?2D 鍒囬潰锛坱oggle 鍥?3D 鏃朵繚鎸佷竴鑷达級
+    // 将 3D 切片平面同步为当前 2D 切面（toggle 回 3D 时保持一致）
     setSlice3dPlane(currentPlane);
     const state = SLICE_3D_STATES.find(s => s.plane === currentPlane);
     if (state) {
@@ -433,7 +433,7 @@ function switchTo3D() {
         syncSlice3DButton(state);
     }
 
-    // 3D 鍒囩墖骞抽潰鍙鎬?
+    // 3D 切片平面可见性
     if (slice3dMesh) slice3dMesh.visible = isSlice3dActive() && !!currentSliceData;
 
     requestAnimationFrame(() => {
@@ -444,28 +444,28 @@ function switchTo3D() {
 }
 
 /**
- * 鍒囨崲鍒版寚瀹氬垏闈㈢殑 2D 鍒囩墖澶у浘銆?
- * 鑻ュ綋鍓嶅凡鍦ㄨ鍒囬潰锛屽垯杩斿洖 3D 瑙嗗浘锛坱oggle 琛屼负锛夈€?
+ * 切换到指定切面的 2D 切片大图。
+ * 若当前已在该切面，则返回 3D 视图（toggle 行为）。
  *
- * Bregma 瀵归綈鍒囬潰锛歝oronal / sagittal / horizontal銆?
- * 鎺㈤拡鍒囬潰 (probe)锛氫緷璧栧綋鍓?pitch/rot 浣嶅Э锛屾棤鏈夋晥浣嶅Э鏃跺彲鑳芥棤鎰忎箟銆?
+ * Bregma 对齐切面：coronal / sagittal / horizontal。
+ * 探针切面 (probe)：依赖当前 pitch/rot 位姿，无有效位姿时可能无意义。
  *
  * @param {string} plane - 'coronal' | 'sagittal' | 'horizontal' | 'probe'
  */
 function switchToSlice(plane) {
-    // 宸插湪 2D 涓斿悓涓€骞抽潰 鈫?鍥炲埌 3D
+    // 已在 2D 且同一平面 -> 回到 3D
     if (slicePane.classList.contains('active') && currentPlane === plane) {
         switchTo3D();
         return;
     }
 
-    // 楂樹寒鎸夐挳
+    // 高亮按钮
     document.querySelectorAll('#sliceViewBtns button')
         .forEach(b => b.classList.toggle('active', b.dataset.plane === plane));
     currentPlane = plane;
     resetSliceViewport();
 
-    // 鍒囨崲闈㈡澘
+    // 切换面板
     threePane.classList.remove('active');
     slicePane.classList.add('active');
     workspaceEl.classList.remove('view-3d');
@@ -475,35 +475,35 @@ function switchToSlice(plane) {
     btnSlice3D.disabled = true;
     btnSlice3D.classList.remove('active');
 
-    // 闅愯棌 3D 鍒囩墖骞抽潰
+    // 隐藏 3D 切片平面
     if (slice3dMesh) slice3dMesh.visible = false;
 
     resetSliceCoord();
     updateKinematics();
 }
 
-// --- 浜嬩欢缁戝畾 ---
+// --- 事件绑定 ---
 
-// 鍒囬潰鍒囨崲锛堝啝鐘?/ 鐭㈢姸 / 姘村钩 / 鎺㈤拡锛? 3D 鍥為€€ toggle
+// 切面切换（冠状 / 矢状 / 水平 / 探针）+ 3D 回退 toggle
 document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
     if (e.target.tagName !== 'BUTTON') return;
     switchToSlice(e.target.dataset.plane);
 });
 
-// 婊戝潡 input 浜嬩欢
+// 滑块 input 事件
 ['sliderBL', 'sliderAP', 'sliderML', 'sliderDV', 'sliderPitch', 'sliderRot', 'sliderDepth'].forEach(id => {
     document.getElementById(id).addEventListener('input', (e) => {
-        // 鍚屾鏇存柊鏁板€兼樉绀?
+        // 同步更新数值显示
         updateSliderValueDisplay(id, e.target.value);
         scheduleKinematics();
     });
 });
 
-// 鍙充笅瑙掑浘灞傚垏鎹紙鐏板害妯℃澘 鈫?鑴戝尯鐫€鑹诧級
+// 右下角图层切换（灰度模板 <-> 脑区着色）
 const btnLayer = document.getElementById('btnLayer');
 const LAYER_STATES = [
-    { label: '鐏板害妯℃澘', mode: 'template' },
-    { label: '鑴戝尯鐫€鑹?, mode: 'annotation' },
+    { label: '灰度模板', mode: 'template' },
+    { label: '脑区着色', mode: 'annotation' },
 ];
 let layerStateIdx = 0;
 
@@ -516,18 +516,18 @@ btnLayer.addEventListener('click', function () {
     scheduleKinematics();
 });
 
-// 鑴戞ā鍨嬫樉闅?
+// 脑模型显隐
 btnBrain.addEventListener('click', function () {
     if (slicePane.classList.contains('active')) return;
     if (!brainMesh) return;
     const nextVisible = !brainMesh.visible;
     brainMesh.visible = nextVisible;
     axesGroup.visible = nextVisible;
-    this.textContent = nextVisible ? '妯″瀷鏄剧ず' : '妯″瀷闅愯棌';
+    this.textContent = nextVisible ? '模型显示' : '模型隐藏';
     this.classList.add('active');
 });
 
-// 3D 鍒囩墖骞抽潰寰幆閫夋嫨锛堝啝鐘?鈫?鐭㈢姸 鈫?姘村钩 鈫?鎺㈤拡锛?
+// 3D 切片平面循环选择（冠状 -> 矢状 -> 水平 -> 探针）
 btnSlice3D.addEventListener('click', () => {
     if (slicePane.classList.contains('active')) return;
 
@@ -536,12 +536,12 @@ btnSlice3D.addEventListener('click', () => {
     selectSlice3DState(nextState);
 });
 
-// 绐楀彛缂╂斁
+// 窗口缩放
 window.addEventListener('resize', () => {
     resizeThreeView();
     updateProbeAreaStripSize(brainDict);
     syncSliceViewport();
-    // 2D 鍒囩墖涔熷缁堥噸缁橈紙鍗充娇闅愯棌涔熶笉娴垂鈥斺€斾笅娆″垏鍒?2D 鏃跺凡灏辩华锛?
+    // 2D 切片也始终重绘（即使隐藏也不浪费 -  - 下次切到 2D 时已就绪）
     draw2DFromCurrentCoords(
         lastVoxelAP, lastVoxelML, lastVoxelDV,
         lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL,
@@ -579,17 +579,17 @@ window.addEventListener('sliceEnhancementsReady', (event) => {
     }
 });
 
-// 绔嬩綋瀹氫綅闈㈡澘鎶樺彔/灞曞紑
+// 立体定位面板折叠/展开
 document.getElementById('stereoToggle').addEventListener('click', () => {
     document.getElementById('stereotaxicPanel').classList.toggle('open');
 });
 
-// 鑴戝尯鏉″甫鎶樺彔/灞曞紑
+// 脑区条带折叠/展开
 document.getElementById('probeStripToggle').addEventListener('click', () => {
     document.getElementById('probeStripPanel').classList.toggle('open');
 });
 
-// --- 鍚姩 ---
+// --- 启动 ---
 
 autoLoadDictionary();
 loadBrainModel('50um');
@@ -600,5 +600,5 @@ initSliceViewport(canvasWrapper, canvas2d, {
         redrawSliceOverlay(overlayCtx2d, overlayCanvas2d, ctx2d);
     },
 });
-setContactPointChangeCallback(updateContactPointDisplay);  // 娉ㄥ唽纰版挒妫€娴嬪洖璋?
+setContactPointChangeCallback(updateContactPointDisplay);  // 注册碰撞检测回调
 animate();

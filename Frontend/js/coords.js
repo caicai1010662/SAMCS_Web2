@@ -1,8 +1,8 @@
 // =============================================================================
-// coords.js — Bregma ↔ CCF 坐标变换核心
+// coords.js  -  Bregma <-> CCF 坐标变换核心
 //
 // 变换链 (与后端 core/coord.py 完全一致):
-//   CCF体素 → 平移(-Bregma原点) → 各向异性缩放 → Z轴旋转(+5°) → Bregma mm
+//   CCF体素 -> 平移(-Bregma原点) -> 各向异性缩放 -> Z轴旋转(+5°) -> Bregma mm
 //
 // 关键参数:
 //   BREGMA_CCF  = (520, 44, 570.5)   (10μm分辨率)
@@ -17,7 +17,7 @@ import * as THREE from 'three';
 // Bregma 点在 CCF 体素空间中的坐标 (10μm 分辨率)
 export const BREGMA_CCF = new THREE.Vector3(520, 44, 570.5);
 
-// 各向异性缩放系数 (体素 → mm)，DV 正值=腹侧
+// 各向异性缩放系数 (体素 -> mm)，DV 正值=腹侧
 export const CCF_SCALE_MM = new THREE.Vector3(-1.031 / 100, 0.885 / 100, 0.952 / 100);
 
 // 标准 C57BL/6J 小鼠 Bregma-Lambda 距离 (mm)
@@ -36,10 +36,10 @@ export const PROBE_AXIS_END_MM = PROBE_GUIDE_LENGTH_MM;
 // --- 坐标变换矩阵 ---
 
 /**
- * 构建两个 4×4 变换矩阵，实现 CCF 体素 ↔ Bregma 立体定位坐标的双向转换。
+ * 构建两个 4×4 变换矩阵，实现 CCF 体素 <-> Bregma 立体定位坐标的双向转换。
  *
  * 变换链路:
- *   CCF体素 → 平移(-Bregma原点) → 各向异性缩放(μm→mm, xy翻转) → Z轴微旋转(5°) → Bregma空间
+ *   CCF体素 -> 平移(-Bregma原点) -> 各向异性缩放(μm->mm, xy翻转) -> Z轴微旋转(5°) -> Bregma空间
  *
  * @param {number} bl_distance - 用户实测 Bregma-Lambda 距离 (mm)
  * @returns {{ ccfToBregma: Matrix4, bregmaToCcf: Matrix4 }}
@@ -47,28 +47,28 @@ export const PROBE_AXIS_END_MM = PROBE_GUIDE_LENGTH_MM;
 export function getTransformMatrices(bl_distance) {
     const scaleFactor = bl_distance / STD_BL_DIST;
 
-    // 平移 — Bregma 原点移到世界原点
+    // 平移  -  Bregma 原点移到世界原点
     const matTranslate = new THREE.Matrix4().makeTranslation(
         -BREGMA_CCF.x, -BREGMA_CCF.y, -BREGMA_CCF.z
     );
 
-    // 缩放 — 体素→毫米，含各向异性 + B-L 校正
+    // 缩放  -  体素->毫米，含各向异性 + B-L 校正
     const matScale = new THREE.Matrix4().makeScale(
         (-1.031 / 100) * scaleFactor,
         (0.885 / 100) * scaleFactor,
         (0.952 / 100) * scaleFactor
     );
 
-    // 旋转 — Z 轴 +5° 解剖学偏转角
+    // 旋转  -  Z 轴 +5° 解剖学偏转角
     const matRotate = new THREE.Matrix4().makeRotationZ(THREE.MathUtils.degToRad(5));
 
-    // 组合: CCF→Bregma = R × S × T
+    // 组合: CCF->Bregma = R × S × T
     const ccfToBregma = new THREE.Matrix4()
         .multiply(matRotate)
         .multiply(matScale)
         .multiply(matTranslate);
 
-    // 逆变换: Bregma→CCF
+    // 逆变换: Bregma->CCF
     const bregmaToCcf = new THREE.Matrix4().copy(ccfToBregma).invert();
 
     return { ccfToBregma, bregmaToCcf };

@@ -1,5 +1,5 @@
 # =============================================================================
-# SAMCS 后端服务入口 — 小鼠脑立体定位导航引擎
+# SAMCS 后端服务入口  -  小鼠脑立体定位导航引擎
 #
 # 本文件是 FastAPI 应用的组装与启动入口，职责如下：
 #   1. 创建 FastAPI 实例并配置中间件（CORS、GZip）
@@ -15,7 +15,7 @@
 # 关键参数速查：
 #   BREGMA_CCF  = [520.0, 44.0, 570.5]   10μm 分辨率下的 Bregma 体素坐标
 #   SCALE_MM    = [-1.031/100, 0.885/100, 0.952/100]  各向异性缩放系数
-#   ROTATION_DEG = 5                     CCF → Bregma 的 Z 轴偏转角
+#   ROTATION_DEG = 5                     CCF -> Bregma 的 Z 轴偏转角
 #   PORT        = 8000                   监听端口（仅本地）
 #   PROBE_SHAFT_LENGTH_MM = 3.840         探针杆长 (针尾到针尖)
 #   PROBE_GUIDE_LENGTH_MM = 1.160         引导管长度 (针尖到引导管末端)
@@ -71,9 +71,9 @@ def _bootstrap():
     因此 import main 不会触发 ~4.6 GB 的数据加载。
 
     执行顺序：
-        1. load_atlas_volumes() → 将两份 .npy 体数据全量加载到 RAM
-        2. register_slice_routes() → 挂载 /get_bregma_slice 等 6 个切片端点
-        3. register_region_routes() → 挂载 /get_voxel 和 /get_probe_areas 端点
+        1. load_atlas_volumes() -> 将两份 .npy 体数据全量加载到 RAM
+        2. register_slice_routes() -> 挂载 /get_bregma_slice 等 6 个切片端点
+        3. register_region_routes() -> 挂载 /get_voxel 和 /get_probe_areas 端点
 
     返回:
         (template_volume, annotation_volume): 两份体数据 ndarray，供外部
@@ -88,7 +88,7 @@ def _bootstrap():
 # --- 端口检测工具 ---
 
 def _ensure_port_free(host: str, port: int):
-    """Free the configured HTTP port before uvicorn starts."""
+    """在 uvicorn 启动前释放配置的 HTTP 端口。"""
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.settimeout(1)
     port_in_use = sock.connect_ex((host, port)) == 0

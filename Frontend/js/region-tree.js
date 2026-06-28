@@ -1,5 +1,5 @@
 // =============================================================================
-// region-tree.js — Allen CCF 本体树查询结构
+// region-tree.js  -  Allen CCF 本体树查询结构
 //
 // 将 structure_tree_safe_2017.csv 解析后的 brainDict 转换为适合高频查询的
 // parent/depth 映射，并提供带缓存的 LCA 深度查询。

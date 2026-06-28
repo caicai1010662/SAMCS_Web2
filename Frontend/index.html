@@ -7,15 +7,15 @@
     <title>SAMCS</title>
     <link rel="icon" href="/favicon.ico">
 
-    <!-- ═══════════════════════════════════════════════════════════════════ -->
-    <!-- 样式表 — 单入口，由 styles.css 通过 @import 加载 7 个子模块    -->
-    <!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- -------------------------------------------------------- -->
+    <!-- 样式表  -  单入口，由 styles.css 通过 @import 加载 7 个子模块    -->
+<!-- -------------------------------------------------------- -->
     <link rel="stylesheet" href="./css/styles.css">
 
-    <!-- PapaParse — 前端 CSV 解析库，用于加载 brainDict 脑区字典       -->
+    <!-- PapaParse  -  前端 CSV 解析库，用于加载 brainDict 脑区字典       -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
 
-    <!-- Three.js 导入映射 — 使用 ES Module 方式按需加载 Three.js 模块  -->
+    <!-- Three.js 导入映射  -  使用 ES Module 方式按需加载 Three.js 模块  -->
     <script type="importmap">
       { "imports": {
           "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
@@ -26,15 +26,15 @@
 
 <body>
 
-    <!-- ═══════════════════════════════════════════════════════════════════ -->
-    <!-- 主工作区 — 弹性布局：stage                                     -->
-    <!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- -------------------------------------------------------- -->
+    <!-- 主工作区  -  弹性布局：stage                                     -->
+<!-- -------------------------------------------------------- -->
     <div id="workspace" class="view-3d">
 
-        <!-- ── 舞台区：3D 面板 / 2D 面板互斥切换（通过 .active 类控制）── -->
+        <!-- -- 舞台区：3D 面板 / 2D 面板互斥切换（通过 .active 类控制）-- -->
         <div id="stage">
 
-            <!-- 切面切换按钮 — 左下方横排，独立显示，点击切到对应 2D 大图 -->
+            <!-- 切面切换按钮  -  左下方横排，独立显示，点击切到对应 2D 大图 -->
             <div id="sliceViewBtns">
                 <button data-plane="coronal" class="btn-segmented">冠状切面</button>
                 <button data-plane="sagittal" class="btn-segmented">矢状切面</button>
@@ -42,14 +42,14 @@
                 <button data-plane="probe" class="btn-segmented">探针切面</button>
             </div>
 
-            <!-- 图层切换 + 切面选择 — 右下角，独立样式，3D/2D 始终可见 -->
+            <!-- 图层切换 + 切面选择  -  右下角，独立样式，3D/2D 始终可见 -->
             <div id="overlayToggles">
                 <button id="btnBrain" class="btn-segmented active">模型显示</button>
                 <button id="btnLayer" class="btn-segmented active">灰度模板</button>
                 <button id="btnSlice3D" class="btn-segmented active">3D冠状</button>
             </div>
 
-            <!-- 脑区名称 — 右上角，3D/2D 始终可见 -->
+            <!-- 脑区名称  -  右上角，3D/2D 始终可见 -->
             <div id="regionInfo3d">
                 <div class="region-name-line">
                     <span id="regionAcronym3d">计算中...</span>
@@ -58,9 +58,9 @@
                 <div id="contactPointInfo3d">ContactPoint: --</div>
             </div>
 
-            <!-- 脑立体定位控件 — 右侧可折叠面板，3D/2D 始终可见 -->
+            <!-- 脑立体定位控件  -  右侧可折叠面板，3D/2D 始终可见 -->
             <div id="stereotaxicPanel">
-                <div id="stereoToggle">◀</div>
+                <div id="stereoToggle">&lt;</div>
                 <div id="stereotaxicCtrls">
                     <div class="ctrl-section">
                         <div class="ctrl-section-title">EntryPoint</div>
@@ -97,25 +97,25 @@
                 </div>
             </div>
 
-            <!-- 探针脑区条带 — 模型左侧，可折叠，3D/2D 始终可见 -->
+            <!-- 探针脑区条带  -  模型左侧，可折叠，3D/2D 始终可见 -->
             <div id="probeStripPanel" class="open">
                 <canvas id="probeAreaStrip" width="64" height="300"></canvas>
-                <div id="probeStripToggle">▶</div>
+                <div id="probeStripToggle">&gt;</div>
             </div>
 
-            <!-- ══════════════════════════════════════════════════════════ -->
+<!-- -------------------------------------------------------- -->
             <!-- 3D 面板：Three.js WebGL 渲染 -->
-            <!-- ══════════════════════════════════════════════════════════ -->
+<!-- -------------------------------------------------------- -->
             <div id="threePane" class="glass-pane main-pane active">
 
-                <!-- Three.js 渲染容器 — JS 自动挂载 WebGL canvas -->
+                <!-- Three.js 渲染容器  -  JS 自动挂载 WebGL canvas -->
                 <div id="threejs-container"></div>
 
             </div><!-- /#threePane -->
 
-            <!-- ══════════════════════════════════════════════════════════ -->
+<!-- -------------------------------------------------------- -->
             <!-- 2D 面板：切片 Canvas + 状态提示                          -->
-            <!-- ══════════════════════════════════════════════════════════ -->
+<!-- -------------------------------------------------------- -->
             <div id="slicePane" class="glass-pane main-pane">
                 <div id="slice-row">
                     <div id="canvas-wrapper">
@@ -130,9 +130,9 @@
         </div><!-- /#stage -->
     </div><!-- /#workspace -->
 
-    <!-- ═══════════════════════════════════════════════════════════════════ -->
-    <!-- 应用入口 — ES Module，浏览器自动加载所有 JS 依赖链             -->
-    <!-- ═══════════════════════════════════════════════════════════════════ -->
+<!-- -------------------------------------------------------- -->
+    <!-- 应用入口  -  ES Module，浏览器自动加载所有 JS 依赖链             -->
+<!-- -------------------------------------------------------- -->
     <script type="module" src="./js/app.js"></script>
 
 </body>

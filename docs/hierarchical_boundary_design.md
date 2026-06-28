@@ -1,4 +1,4 @@
-# 层级化脑区轮廓渲染 — 完整实现方案
+# 层级化脑区轮廓渲染  -  完整实现方案
 
 > 目标读者：Codex / AI 编程助手
 > 用途：硕士论文"脑图谱 Web 可视化"章节的核心算法
@@ -10,7 +10,7 @@
 
 ### 1.1 当前问题
 
-当前渲染管线（[slice-boundary.js](../Frontend/js/slice-boundary.js) 的 `buildBoundaryMask8`）对所有脑区交界一视同仁——大脑皮层分区间和小核团间的边界线粗细完全相同。这不符合神经解剖学的层级组织原则。
+当前渲染管线（[slice-boundary.js](../Frontend/js/slice-boundary.js) 的 `buildBoundaryMask8`）对所有脑区交界一视同仁 -  - 大脑皮层分区间和小核团间的边界线粗细完全相同。这不符合神经解剖学的层级组织原则。
 
 ### 1.2 Allen CCF 本体树
 
@@ -23,10 +23,10 @@ depth=2       Cerebrum
 depth=3         Cerebral cortex
 depth=4           Isocortex
 depth=5             Somatomotor areas
-depth=6               SS (primary somatosensory)    ← 同父兄弟 → 最细线
-depth=6               VIS (primary visual)          ← 同父兄弟 → 最细线
-depth=4           Olfactory areas                   ← 不同父 → 粗线
-depth=2       Cerebellum                            ← 完全不同 → 最粗线
+depth=6               SS (primary somatosensory)    <- 同父兄弟 -> 最细线
+depth=6               VIS (primary visual)          <- 同父兄弟 -> 最细线
+depth=4           Olfactory areas                   <- 不同父 -> 粗线
+depth=2       Cerebellum                            <- 完全不同 -> 最粗线
 ```
 
 本体树数据已在 `Data/structure_tree_safe_2017.csv` 中：
@@ -52,24 +52,24 @@ depth=2       Cerebellum                            ← 完全不同 → 最粗�
                     app.js (CSV 加载)
                          │
                          ▼
-              ┌──────────────────────┐
+              ┌----------------------┐
               │  region-tree.js  NEW │  buildRegionTree(brainDict)
-              │  构建树查询结构       │  → { parentMap, depthMap, getLCA() }
-              └──────┬───────────────┘
+              │  构建树查询结构       │  -> { parentMap, depthMap, getLCA() }
+              └------┬---------------┘
                      │
                      ▼ setRegionTree(tree)
-              ┌──────────────────────┐
+              ┌----------------------┐
               │  slice-boundary.js   │  buildHierarchicalBoundaryMasks()
-              │  + buildSurfaceMask  │  → { surface, coarse, medium, fine }
+              │  + buildSurfaceMask  │  -> { surface, coarse, medium, fine }
               │  (保留旧函数不动)     │
-              └──────┬───────────────┘
+              └------┬---------------┘
                      │
                      ▼
-              ┌──────────────────────┐
+              ┌----------------------┐
               │  slice-2d.js         │  Pass 2 替换为三线渲染
               │  import { ...,       │
               │    buildHierarchi... }│
-              └──────────────────────┘
+              └----------------------┘
 ```
 
 **不改动的文件**：`slice-labels.js`、`cache.js`、`probe-area-strip.js`、所有后端文件。
@@ -90,7 +90,7 @@ Frontend/js/region-tree.js
 /**
  * 从 brainDict 构建脑区本体树查询结构。
  *
- * @param {Object} brainDict — { rowIndex: { parent_structure_id, depth, id, ... } }
+ * @param {Object} brainDict  -  { rowIndex: { parent_structure_id, depth, id, ... } }
  *   其中 rowIndex 是 CSV 行号 + 1 的 1-based 标签值，与 annotation 体数据中的值一致。
  *   parent_structure_id 是 Allen CCF 结构 ID (字符串或数字)。
  *   depth 是树深度 (字符串或数字)。
@@ -110,7 +110,7 @@ export function buildRegionTree(brainDict) { ... }
 
 ```javascript
 export function buildRegionTree(brainDict) {
-    // ── Step 1: 构建 structure_id → rowIndex 反向映射 ──
+    // -- Step 1: 构建 structure_id -> rowIndex 反向映射 --
     const structureIdToRowIndex = new Map();
     for (const [rowIdxStr, row] of Object.entries(brainDict)) {
         const rowIndex = Number(rowIdxStr);
@@ -120,9 +120,9 @@ export function buildRegionTree(brainDict) {
         }
     }
 
-    // ── Step 2: 构建 parentMap 和 depthMap ──
-    const parentMap = new Map();   // rowIndex → parentRowIndex | null
-    const depthMap = new Map();    // rowIndex → depth (number)
+    // -- Step 2: 构建 parentMap 和 depthMap --
+    const parentMap = new Map();   // rowIndex -> parentRowIndex | null
+    const depthMap = new Map();    // rowIndex -> depth (number)
 
     for (const [rowIdxStr, row] of Object.entries(brainDict)) {
         const rowIndex = Number(rowIdxStr);
@@ -137,8 +137,8 @@ export function buildRegionTree(brainDict) {
         }
     }
 
-    // ── Step 3: LCA 查询 (带缓存) ──
-    const lcaCache = new Map();  // "minId,maxId" → lcaDepth
+    // -- Step 3: LCA 查询 (带缓存) --
+    const lcaCache = new Map();  // "minId,maxId" -> lcaDepth
 
     function getLCA(rowIdxA, rowIdxB) {
         if (rowIdxA === rowIdxB) return depthMap.get(rowIdxA) ?? -1;
@@ -206,13 +206,13 @@ export function buildRegionTree(brainDict) {
  *
  * 算法：
  *   对每个脑组织像素，检查八邻域。如果邻居属于不同脑区：
- *     - 邻居为背景 (ID ≤ 1) → surface（大脑表面轮廓）
- *     - 邻居为其他脑区 → 查询 LCA 深度，按阈值分 coarse / medium / fine
+ *     - 邻居为背景 (ID ≤ 1) -> surface（大脑表面轮廓）
+ *     - 邻居为其他脑区 -> 查询 LCA 深度，按阈值分 coarse / medium / fine
  *
  * 分级阈值（基于 Allen CCF v3 树深度 0~12）：
- *   LCA depth ≤ COARSE_LCA_MAX  → coarse（不同脑部大区）
- *   LCA depth ≤ MEDIUM_LCA_MAX → medium（同大区不同亚区）
- *   LCA depth >  MEDIUM_LCA_MAX → fine（同亚区不同小核团，单像素边线）
+ *   LCA depth ≤ COARSE_LCA_MAX  -> coarse（不同脑部大区）
+ *   LCA depth ≤ MEDIUM_LCA_MAX -> medium（同大区不同亚区）
+ *   LCA depth >  MEDIUM_LCA_MAX -> fine（同亚区不同小核团，单像素边线）
  *
  * @param {Uint8Array|Uint16Array|Uint32Array} annotationData - 标注数据
  * @param {number} W - 图像宽度 (px)
@@ -221,10 +221,10 @@ export function buildRegionTree(brainDict) {
  * @returns {{ surface: Uint8Array, coarse: Uint8Array, medium: Uint8Array }}
  */
 export function buildHierarchicalBoundaryMasks(annotationData, W, H, regionTree) {
-    // 分级阈值 — 论文核心参数
-    const COARSE_LCA_MAX = 2;    // LCA depth ≤ 2 → 粗边界
-    const MEDIUM_LCA_MAX = 5;    // LCA depth 3~5 → 中边界
-                                  // LCA depth ≥ 6 → 细边界（单像素绘制）
+    // 分级阈值  -  论文核心参数
+    const COARSE_LCA_MAX = 2;    // LCA depth ≤ 2 -> 粗边界
+    const MEDIUM_LCA_MAX = 5;    // LCA depth 3~5 -> 中边界
+                                  // LCA depth ≥ 6 -> 细边界（单像素绘制）
 
     const total = annotationData.length;
     const surface = new Uint8Array(total);
@@ -270,7 +270,7 @@ export function buildHierarchicalBoundaryMasks(annotationData, W, H, regionTree)
             }
         }
 
-        // ── 按优先级分级：surface > coarse > medium > fine ──
+        // -- 按优先级分级：surface > coarse > medium > fine --
         if (isSurface) {
             surface[i] = 1;
         } else if (minLcaDepth <= COARSE_LCA_MAX) {
@@ -361,7 +361,7 @@ import {
 在 `slice-2d.js` 顶部（约 line 27 附近，状态区之后）添加：
 
 ```javascript
-// ── 层级化边界渲染 ──
+// -- 层级化边界渲染 --
 let _regionTree = null;
 
 /**
@@ -377,31 +377,31 @@ export function setRegionTree(tree) {
 ### 5.3 Pass 2 替换 (line 169-176)
 
 ```javascript
-// ══════ 旧代码 — 删除 ══════
+// ------ 旧代码  -  删除 ------
 // if (currentAnnotationData) {
 //     const boundaryMask = buildBoundaryMask8(currentAnnotationData, W, H);
 //     drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 1);
 // }
 
-// ══════ 新代码 ══════
+// ------ 新代码 ------
 if (currentAnnotationData) {
     if (_regionTree) {
-        // ── 层级化三层轮廓描边 ──
+        // -- 层级化三层轮廓描边 --
         const { surface, coarse, medium, fine } = buildHierarchicalBoundaryMasks(
             currentAnnotationData, W, H, _regionTree
         );
 
-        // 🔧可调: 小脑区细边界 (fine) — 原始单像素黑线
+        // [可调]可调: 小脑区细边界 (fine)  -  原始单像素黑线
         drawBoundaryPixels(imgData, fine, [0, 0, 0], 1);
-        // 🔧可调: 跨亚区边界 (medium) — 原始单像素黑线
+        // [可调]可调: 跨亚区边界 (medium)  -  原始单像素黑线
         drawBoundaryPixels(imgData, medium, [0, 0, 0], 1);
-        // 🔧可调: 跨大区边界 (coarse) — radius=1 黑线
+        // [可调]可调: 跨大区边界 (coarse)  -  radius=1 黑线
         drawDilatedBoundary(imgData, coarse,  W, H, 1, [0, 0, 0], 1);
-        // 🔧可调: 大脑表面 — radius=2 黑线
+        // [可调]可调: 大脑表面  -  radius=2 黑线
         drawDilatedBoundary(imgData, surface, W, H, 2, [0, 0, 0], 1);
 
     } else {
-        // ── 回退：均匀边界模式 ──
+        // -- 回退：均匀边界模式 --
         const boundaryMask = buildBoundaryMask8(currentAnnotationData, W, H);
         drawDilatedBoundary(imgData, boundaryMask, W, H, 1, [0, 0, 0], 1);
     }
@@ -468,7 +468,7 @@ complete: function (results) {
     });
     console.log('Brain dictionary loaded:', Object.keys(brainDict).length, 'records');
 
-    // ══ NEW: 构建本体树并注入渲染管线 ══
+    // -- NEW: 构建本体树并注入渲染管线 --
     const regionTree = buildRegionTree(brainDict);
     setRegionTree(regionTree);
     console.log('Region tree built:', regionTree.parentMap.size, 'nodes');
@@ -491,8 +491,8 @@ complete: function (results) {
 
 | 常量 | 位置 | 建议值 | 含义 |
 |------|------|--------|------|
-| `COARSE_LCA_MAX` | `slice-boundary.js`:`buildHierarchicalBoundaryMasks` | **2** | LCA depth ≤ 2 → 粗边界 |
-| `MEDIUM_LCA_MAX` | 同上 | **5** | LCA depth 3~5 → 中边界 |
+| `COARSE_LCA_MAX` | `slice-boundary.js`:`buildHierarchicalBoundaryMasks` | **2** | LCA depth ≤ 2 -> 粗边界 |
+| `MEDIUM_LCA_MAX` | 同上 | **5** | LCA depth 3~5 -> 中边界 |
 
 论文参数选取依据：
 - Allen CCF v3 的深度 0~2 对应"basic cell groups / cerebrum / cerebellum"等脑部大区
@@ -503,17 +503,17 @@ complete: function (results) {
 
 | 层级 | 绘制方式 | color | alpha | 视觉 |
 |------|--------|-------|-------|------|
-| `surface` | radius=2 | `[0,0,0]` | 1 | 大脑外轮廓 — 最粗黑线 |
-| `coarse` | radius=1 | `[0,0,0]` | 1 | 跨大区 — 中等黑线 |
-| `medium` | 原始边界像素 | `[0,0,0]` | 1 | 跨亚区 — 单像素黑线 |
-| `fine` | 原始边界像素 | `[0,0,0]` | 1 | 小脑区 — 单像素黑线 |
+| `surface` | radius=2 | `[0,0,0]` | 1 | 大脑外轮廓  -  最粗黑线 |
+| `coarse` | radius=1 | `[0,0,0]` | 1 | 跨大区  -  中等黑线 |
+| `medium` | 原始边界像素 | `[0,0,0]` | 1 | 跨亚区  -  单像素黑线 |
+| `fine` | 原始边界像素 | `[0,0,0]` | 1 | 小脑区  -  单像素黑线 |
 
 ### 7.3 论文可自行调节的 knob
 
 所有参数集中在一处，方便调参实验和论文截图对比：
 
-- `COARSE_LCA_MAX`：增大 → 更多粗线，减小 → 更少粗线
-- `MEDIUM_LCA_MAX`：增大 → 更多中线，减小 → 更多 fine（单像素细线）
+- `COARSE_LCA_MAX`：增大 -> 更多粗线，减小 -> 更少粗线
+- `MEDIUM_LCA_MAX`：增大 -> 更多中线，减小 -> 更多 fine（单像素细线）
 - 每层的绘制方式 / `radius`：独立控制视觉权重；颜色统一为不透明黑色
 
 ---
@@ -521,7 +521,7 @@ complete: function (results) {
 ## 八、数据流
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
+┌-----------------------------------------------------------------┐
 │ 启动时（一次）                                                    │
 │                                                                   │
 │   PapaParse 加载 CSV                                              │
@@ -533,31 +533,31 @@ complete: function (results) {
 │        ▼                                                          │
 │   buildRegionTree(brainDict)                                      │
 │        │                                                          │
-│        ├─ structureIdToRowIndex: Map<AllenID, rowIndex>           │
-│        ├─ parentMap: Map<rowIndex, parentRowIndex|null>           │
-│        ├─ depthMap:  Map<rowIndex, depth>                         │
-│        └─ getLCA(rowIdxA, rowIdxB) → lcaDepth                    │
+│        ├- structureIdToRowIndex: Map<AllenID, rowIndex>           │
+│        ├- parentMap: Map<rowIndex, parentRowIndex|null>           │
+│        ├- depthMap:  Map<rowIndex, depth>                         │
+│        └- getLCA(rowIdxA, rowIdxB) -> lcaDepth                    │
 │        │                                                          │
 │        ▼                                                          │
-│   setRegionTree(regionTree)  → 存入 slice-2d.js 模块变量          │
+│   setRegionTree(regionTree)  -> 存入 slice-2d.js 模块变量          │
 │                                                                   │
-├─────────────────────────────────────────────────────────────────┤
+├-----------------------------------------------------------------┤
 │ 每次切片渲染（高频）                                               │
 │                                                                   │
 │   draw2DCanvas()                                                  │
 │        │                                                          │
-│        ├─ Pass 1: 灰度底图 + 脑区着色（不变）                      │
+│        ├- Pass 1: 灰度底图 + 脑区着色（不变）                      │
 │        │                                                          │
-│        ├─ Pass 2:                                                 │
+│        ├- Pass 2:                                                 │
 │        │    if _regionTree:                                       │
 │        │      {surface, coarse, medium, fine} =                   │
 │        │        buildHierarchicalBoundaryMasks(annData, W, H, tree)│
 │        │         │                                                │
 │        │         │ 对每个像素:                                     │
 │        │         │   遍历八邻域                                    │
-│        │         │     if 邻背景 → surface                        │
-│        │         │     if 邻不同脑区 + ri>rj → getLCA(ri, rj)     │
-│        │         │        → 按阈值分 coarse/medium/fine           │
+│        │         │     if 邻背景 -> surface                        │
+│        │         │     if 邻不同脑区 + ri>rj -> getLCA(ri, rj)     │
+│        │         │        -> 按阈值分 coarse/medium/fine           │
 │        │         │                                                │
 │        │      drawBoundaryPixels(fine)                            │
 │        │      drawBoundaryPixels(medium)                          │
@@ -567,15 +567,15 @@ complete: function (results) {
 │        │    else:                                                 │
 │        │      旧均匀边界（回退）                                   │
 │        │                                                          │
-│        └─ Pass 3: 标注 + 十字线 + 探针叠加（不变）                │
-└─────────────────────────────────────────────────────────────────┘
+│        └- Pass 3: 标注 + 十字线 + 探针叠加（不变）                │
+└-----------------------------------------------------------------┘
 ```
 
 ---
 
 ## 九、实现检查清单
 
-按顺序逐项完成，每项完成后打 ✓：
+按顺序逐项完成，每项完成后打 [完成]：
 
 ### Phase 1：新建 region-tree.js
 
@@ -613,7 +613,7 @@ complete: function (results) {
 
 - [ ] import `buildRegionTree` from `region-tree.js`
 - [ ] import `setRegionTree` from `slice-2d.js`
-- [ ] 在 CSV `complete` 回调中：`brainDict` 构建完成 → 调用 `buildRegionTree` → 调用 `setRegionTree`
+- [ ] 在 CSV `complete` 回调中：`brainDict` 构建完成 -> 调用 `buildRegionTree` -> 调用 `setRegionTree`
 - [ ] `node --check Frontend/js/app.js` 通过
 
 ### Phase 5：验证
@@ -683,7 +683,7 @@ complete: function (results) {
 
 ```javascript
 brainDict = {
-    0: {                          // ← CSV 行号 = annotation 体数据中的值
+    0: {                          // <- CSV 行号 = annotation 体数据中的值
         id: "997",                // Allen CCF 结构 ID
         parent_structure_id: "500",
         depth: "6",
@@ -700,8 +700,8 @@ brainDict = {
 
 ```javascript
 regionTree = {
-    parentMap: Map { 0→null, 1→0, 2→0, 3→1, ... },
-    depthMap:  Map { 0→0, 1→1, 2→1, 3→2, ... },
+    parentMap: Map { 0->null, 1->0, 2->0, 3->1, ... },
+    depthMap:  Map { 0->0, 1->1, 2->1, 3->2, ... },
     getLCA: (rowA, rowB) => lcaDepth,
 }
 ```
@@ -712,22 +712,22 @@ regionTree = {
 
 ```
 app.js: loadBrainDictionary()
-  → PapaParse complete: brainDict[index] = row
-  → buildRegionTree(brainDict)               ← NEW
-  → setRegionTree(regionTree)                ← NEW
-  → invalidateBaseLayer()
-  → updateKinematics()
-       → computeProbeState()
-       → fetchSlice2D()
-            → useSliceData()
-       → drawSliceForPlane()
-            → draw2DCanvas()
-                 → buildAlphaMask()
-                 → Pass 1: 灰度模板或脑区着色
-                 → Pass 2: buildHierarchicalBoundaryMasks() ← NEW
-                       → drawBoundaryPixels(fine)
-                       → drawBoundaryPixels(medium)
-                       → drawDilatedBoundary(coarse)
-                       → drawDilatedBoundary(surface)
-                 → Pass 3: labels + crosshair + probe
+  -> PapaParse complete: brainDict[index] = row
+  -> buildRegionTree(brainDict)               <- NEW
+  -> setRegionTree(regionTree)                <- NEW
+  -> invalidateBaseLayer()
+  -> updateKinematics()
+       -> computeProbeState()
+       -> fetchSlice2D()
+            -> useSliceData()
+       -> drawSliceForPlane()
+            -> draw2DCanvas()
+                 -> buildAlphaMask()
+                 -> Pass 1: 灰度模板或脑区着色
+                 -> Pass 2: buildHierarchicalBoundaryMasks() <- NEW
+                       -> drawBoundaryPixels(fine)
+                       -> drawBoundaryPixels(medium)
+                       -> drawDilatedBoundary(coarse)
+                       -> drawDilatedBoundary(surface)
+                 -> Pass 3: labels + crosshair + probe
 ```

@@ -1,5 +1,5 @@
 // =============================================================================
-// collision-detect.js — 探针-脑表面碰撞检测（体数据直查法）
+// collision-detect.js  -  探针-脑表面碰撞检测（体数据直查法）
 //
 // 本模块负责：
 //   - 通过后端 API 沿进针方向在标注矩阵中查找脑表面接触点
@@ -19,9 +19,9 @@ import { scene } from './three-scene.js';
 import { setLruCache, getLruCache } from './cache.js';
 import { PROBE_RENDER_ORDER } from './probe-model.js';
 
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 // 接触点状态（对外暴露）
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 
 /** 接触点完整状态 */
 export const contactPoint = {
@@ -32,9 +32,9 @@ export const contactPoint = {
     hasContact: false,               // 是否有有效接触
 };
 
-// ═══════════════════════════════════════════════════════════════════════════
-// 可视化标记 — 发光小球
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
+// 可视化标记  -  发光小球
+// ----------------------------------------------------------
 
 const markerGeom = new THREE.SphereGeometry(0.08, 12, 12);
 const markerMat = new THREE.MeshStandardMaterial({
@@ -72,15 +72,15 @@ contactLine.renderOrder = PROBE_RENDER_ORDER;
 contactLine.visible = false;
 scene.add(contactLine);
 
-// ═══════════════════════════════════════════════════════════════════════════
-// LRU 缓存 — 接触点查询结果
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
+// LRU 缓存  -  接触点查询结果
+// ----------------------------------------------------------
 
 const contactCache = new Map();
 const CONTACT_CACHE_LIMIT = 50;
 const CONTACT_REQUEST_DELAY_MS = 120;
 
-/** ContactPoint 搜索最大深度 (mm) — 覆盖整个脑体积，确保不会遗漏脑表面接触点 */
+/** ContactPoint 搜索最大深度 (mm)  -  覆盖整个脑体积，确保不会遗漏脑表面接触点 */
 const CONTACT_SEARCH_DEPTH_MM = 20;
 
 /**
@@ -95,9 +95,9 @@ function _contactKey(ap, ml, dv, pitch, rot, bl) {
     ].join('|');
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 // 状态变更回调（由 app.js 注册，数据到达后刷新 UI）
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 
 let _onChangeCallback = null;
 
@@ -115,9 +115,9 @@ function _notifyChange() {
     if (_onChangeCallback) _onChangeCallback();
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 // 核心入口
-// ═══════════════════════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 
 /** 保存当前请求参数，供 buildRequest 使用 */
 let _pendingRequest = null;
@@ -135,14 +135,14 @@ let _latestCacheKey = null;
  * 沿探针模型自身的轴线方向查找脑表面接触点：
  *   1. 以 entryPoint 作为轴线的基准参考点（定义轴线的空间位置）
  *   2. 将搜索起点从 tipPoint 后退 10 mm，确保搜索一定从脑外开始
- *   3. 沿进针方向推进，查找首个脑组织体素 → 即轴线与脑表面的交点
+ *   3. 沿进针方向推进，查找首个脑组织体素 -> 即轴线与脑表面的交点
  *
  * 这样无论探针尖端在脑内还是脑外，找到的都是轴线第一次
- * 接触脑表面的位置——这是轴线和脑表面的几何属性。
+ * 接触脑表面的位置 -  - 这是轴线和脑表面的几何属性。
  *
  * 内置 LRU 缓存 + AbortController 去重。
  * 缓存键基于轴线的空间参数（entryPoint + pitch/rot + bl），
- * 与 Depth 无关 —— 同一条轴线上的接触点始终相同。
+ * 与 Depth 无关  -  -  同一条轴线上的接触点始终相同。
  *
  * @param {THREE.Vector3} tipPoint - 探针尖端世界坐标，仅用于计算搜索起点
  * @param {THREE.Vector3} entryPoint - 轴线基准点世界坐标 (ap, -dv, ml)
@@ -176,7 +176,7 @@ export function updateCollisionDetection(tipPoint, entryPoint, direction, bl, pi
         return;
     }
 
-    // ── LRU 缓存命中 ──
+    // -- LRU 缓存命中 --
     const axisChanged = cacheKey !== _latestCacheKey;
     _latestCacheKey = cacheKey;
     _latestTipPoint.copy(tipPoint);
@@ -194,7 +194,7 @@ export function updateCollisionDetection(tipPoint, entryPoint, direction, bl, pi
         return;
     }
 
-    // ── 发起网络请求 ──
+    // -- 发起网络请求 --
     const url = `/get_surface_contact?ap=${searchAP.toFixed(4)}&ml=${searchML.toFixed(4)}&dv=${searchDV.toFixed(4)}&pitch=${pitch}&rot=${rot}&bl=${bl}&depth=${CONTACT_SEARCH_DEPTH_MM}`;
 
     _scheduleFetch(url, cacheKey);

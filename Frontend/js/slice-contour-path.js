@@ -1,6 +1,6 @@
-// Build continuous contour paths from atlas-space boundary segments.
-// The input remains semantic atlas boundaries; this module only improves
-// geometry for high-DPI overlay drawing.
+// 从图谱空间边界线段构建连续轮廓路径。
+// 输入保持为语义级图谱边界；本模块仅改善几何精度，
+// 以适配高 DPI 叠加绘制。
 
 const pathCache = new WeakMap();
 

@@ -1,12 +1,12 @@
 // =============================================================================
-// slice-2d.js — 2D 切片渲染管线
+// slice-2d.js  -  2D 切片渲染管线
 //
 // 绘制内容 (按图层顺序):
 //   1. 灰度底图 (Nissl 模板)
 //   2. 彩色脑区填充 + 均匀轮廓描边（覆盖层黑色细线，详见 docs/boundary_current_state.md）
 //   3. 蓝色十字线定位 + 探针覆盖层（蓝色杆+ContactPoint，红色引导虚线）
 //
-// 🔧可调: Nissl亮度系数(0.5) / 覆盖层透明度(0.9) / 轮廓颜色/半径
+// [可调]可调: Nissl亮度系数(0.5) / 覆盖层透明度(0.9) / 轮廓颜色/半径
 // =============================================================================
 
 import { getSliceGeometry } from './coords.js';
@@ -16,9 +16,9 @@ import { buildContourPathLayers } from './slice-contour-path.js';
 import { computeSliceLabels } from './slice-labels.js';
 import { getSliceViewportState, sliceToScreenPoint } from './slice-viewport.js';
 
-// ══════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 // 状态
-// ══════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 
 export let currentSliceData = null;
 export let currentAnnotationData = null;
@@ -52,9 +52,9 @@ export function setRegionTree(tree) {
     invalidateBaseLayer();
 }
 
-// ══════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 // 切片缓存管理
-// ══════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 
 export function invalidateBaseLayer() {
     currentBaseImageKey = '';
@@ -124,9 +124,9 @@ export function applySliceEnhancements(cacheKey, enhancements = {}) {
     return true;
 }
 
-// ══════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 // 绘制调度
-// ══════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 
 let pendingDrawFrame = 0;
 let pendingDrawArgs = null;
@@ -658,9 +658,9 @@ export function draw2DFromCurrentCoords(lastVoxelAP, lastVoxelML, lastVoxelDV,
     requestDrawSlice(lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL, drawFn, sliceKey);
 }
 
-// ══════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 // 2D Canvas 渲染
-// ══════════════════════════════════════════════════════════
+// ----------------------------------------------------------
 
 /**
  * 主渲染函数: 将当前切片数据绘制到 2D Canvas。

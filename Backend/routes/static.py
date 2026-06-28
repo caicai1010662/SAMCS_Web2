@@ -22,9 +22,9 @@ def register_static_routes(app: FastAPI):
     挂载前端静态资源目录并注册入口路由。
 
     StaticFiles 挂载（自动处理子路径）：
-        /models → Data/         脑模型 GLB 文件（brain_10um.glb 等）
-        /css    → Frontend/css/ 样式文件
-        /js     → Frontend/js/  JavaScript 模块
+        /models -> Data/         脑模型 GLB 文件（brain_10um.glb 等）
+        /css    -> Frontend/css/ 样式文件
+        /js     -> Frontend/js/  JavaScript 模块
 
     显式路由（仅匹配精确路径，优先级高于 StaticFiles）：
         GET /           返回 index.html 主页面
@@ -36,7 +36,7 @@ def register_static_routes(app: FastAPI):
 
     @app.get("/")
     def serve_frontend():
-        """SAMCS 脑立体定位导航系统 — 主页面入口"""
+        """SAMCS 脑立体定位导航系统  -  主页面入口"""
         return FileResponse(FRONTEND_DIR / "index.html")
 
     @app.get("/favicon.ico")

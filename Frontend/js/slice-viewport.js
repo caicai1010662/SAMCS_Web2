@@ -1,8 +1,8 @@
 // =============================================================================
-// slice-viewport.js — 2D slice canvas zoom/pan viewport
+// slice-viewport.js  -  2D slice canvas zoom/pan viewport
 //
-// Provides view-level zooming and panning for #sliceCanvas without changing the
-// underlying canvas pixels or slice coordinate logic.
+// 在不改变底层画布像素和切片坐标逻辑的前提下，
+// 为 #sliceCanvas 提供视图级缩放与平移。
 // =============================================================================
 
 const MIN_ZOOM = 1;
