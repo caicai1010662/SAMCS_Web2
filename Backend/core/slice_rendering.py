@@ -1,3 +1,14 @@
+"""
+切片 RGBA 渲染与脑区轮廓路径提取。
+
+本模块从标注切片生成最终的前端显示数据，包含三个独立管线：
+    1. RGBA 渲染：灰度模板或脑区着色图像，含 alpha 蒙版
+    2. 层级化轮廓：按 LCA 深度将边界分为 surface/coarse/medium/fine 四层
+    3. 连通域标签：提取每个脑区的连通分量及其质心锚点
+
+所有函数均为纯算法实现，不依赖 HTTP 框架。
+"""
+
 import csv
 from collections import defaultdict
 
@@ -5,20 +16,33 @@ import numpy as np
 
 from core.config import DATA_DIR
 
+# 轮廓层级定义：按边界两侧脑区的 LCA 深度从低到高分为四层
+#   surface - 脑组织与脑外交界（大脑外表面）
+#   coarse  - 跨大区的边界（LCA 深度 <= 2）
+#   medium  - 跨亚区的边界（LCA 深度 <= 5）
+#   fine    - 同一亚区内的细微边界
 BOUNDARY_LAYERS = ("fine", "medium", "coarse", "surface")
 BOUNDARY_COARSE_LCA_MAX = 2
 BOUNDARY_MEDIUM_LCA_MAX = 5
-BOUNDARY_PATH_TOLERANCE_ATLAS = 0.5
+BOUNDARY_PATH_TOLERANCE_ATLAS = 0.5  # 轮廓简化容差（体素单位）
 
-_BRAIN_DICT = None
-_STRUCTURE_TO_ROW = None
-_PARENT_MAP = None
-_DEPTH_MAP = None
-_LCA_CACHE = {}
-_ANCESTOR_CACHE = {}
+# 模块级缓存：CSV 仅解析一次，后续调用复用内存中的数据
+_BRAIN_DICT = None          # {row_index: {id, name, acronym, color_hex_triplet, depth, ...}}
+_STRUCTURE_TO_ROW = None    # {structure_id: row_index}
+_PARENT_MAP = None          # {row_index: parent_row_index}
+_DEPTH_MAP = None           # {row_index: depth}
+_LCA_CACHE = {}             # {(a, b): lca_depth}
+_ANCESTOR_CACHE = {}        # {row_index: set(ancestor_row_indices)}
 
 
 def _load_brain_tree():
+    """
+    从 CSV 加载 Allen CCF v3 脑区结构树，构建父子关系与深度映射。
+
+    仅在首次调用时执行 I/O，后续调用直接返回（幂等）。
+    解析结果存入模块级全局变量，由 _rgb_table、_ancestor_set、
+    _lca_depth 等函数共享。
+    """
     global _BRAIN_DICT, _STRUCTURE_TO_ROW, _PARENT_MAP, _DEPTH_MAP
     if _BRAIN_DICT is not None:
         return
@@ -56,6 +80,13 @@ def _load_brain_tree():
 
 
 def _rgb_table():
+    """
+    构建脑区 ID 到 RGB 颜色的查询表。
+
+    返回:
+        np.ndarray, shape=(max_id+1, 3), dtype=uint8。
+        索引为脑区 row_index，值为 [R, G, B] 三元组。
+    """
     _load_brain_tree()
     max_index = max(_BRAIN_DICT.keys()) if _BRAIN_DICT else 1
     table = np.zeros((max_index + 1, 3), dtype=np.uint8)
@@ -74,6 +105,12 @@ def _rgb_table():
 
 
 def _ancestor_set(row_index):
+    """
+    返回指定脑区在结构树中的所有祖先节点集合（含自身）。
+
+    沿 parent_map 向上遍历至根节点，结果缓存于 _ANCESTOR_CACHE。
+    遍历上限 50 层，防止 CSV 数据异常导致的无限循环。
+    """
     _load_brain_tree()
     row_index = int(row_index)
     if row_index in _ANCESTOR_CACHE:
@@ -92,6 +129,15 @@ def _ancestor_set(row_index):
 
 
 def _lca_depth(a, b):
+    """
+    计算两个脑区在结构树中的最近公共祖先 (LCA) 深度。
+
+    深度值越小表示两个脑区在越靠近树根的位置分叉，
+    即属于越远的大区关系。结果缓存于 _LCA_CACHE。
+
+    返回:
+        int: LCA 的 depth 值，未找到或异常时返回 -1
+    """
     _load_brain_tree()
     a = int(a)
     b = int(b)
@@ -120,6 +166,20 @@ def _lca_depth(a, b):
 
 
 def build_alpha_mask(annotation_slice, dilate_radius=1):
+    """
+    从标注切片构建脑组织 alpha 蒙版。
+
+    1. 提取脑组织区域 (annotation_id > 1)
+    2. 在四邻域方向检测脑组织边界
+    3. 将边界向外膨胀 dilate_radius 体素，生成抗锯齿过渡带
+
+    参数:
+        annotation_slice: 2D int 数组，标注切片
+        dilate_radius: 膨胀半径（体素），默认 1
+
+    返回:
+        2D bool 数组，True 表示该像素应显示（脑组织或过渡带）
+    """
     brain = annotation_slice > 1
     h, w = brain.shape
     boundary = np.zeros_like(brain, dtype=bool)
@@ -150,6 +210,18 @@ def build_alpha_mask(annotation_slice, dilate_radius=1):
 
 
 def render_slice_rgba(template_slice, annotation_slice, mode):
+    """
+    将灰度模板和标注切片合成为 RGBA 图像。
+
+    参数:
+        template_slice: Nissl 灰度切片 (uint16)
+        annotation_slice: 脑区标注切片 (int16)
+        mode: "template" 输出灰度图，"annotation" 输出脑区着色图
+
+    返回:
+        np.ndarray, shape=(H, W, 4), dtype=uint8, 内存连续 (C-contiguous)，
+        可直接序列化传输。alpha 通道由 build_alpha_mask 决定。
+    """
     h, w = template_slice.shape
     rgba = np.zeros((h, w, 4), dtype=np.uint8)
     alpha = build_alpha_mask(annotation_slice, 1)
@@ -172,6 +244,19 @@ def render_slice_rgba(template_slice, annotation_slice, mode):
 
 
 def _boundary_layer_for_pair(a, b):
+    """
+    判定相邻两体素所属脑区之间边界的层级。
+
+    分类规则：
+        - 两侧均为脑外 (<=1)        -> 无边界
+        - 一侧脑外，一侧脑内        -> surface（大脑外表面）
+        - LCA 深度 <= 2             -> coarse（跨大区边界）
+        - LCA 深度 <= 5             -> medium（跨亚区边界）
+        - 其余                      -> fine（亚区内细微边界）
+
+    返回:
+        str | None: 层级名称，无边界时返回 None
+    """
     if a == b or (a <= 1 and b <= 1):
         return None
     if a <= 1 or b <= 1:
@@ -187,6 +272,16 @@ def _boundary_layer_for_pair(a, b):
 
 
 def build_boundary_segments(annotation_slice):
+    """
+    扫描标注切片，提取所有相邻体素间的边界线段。
+
+    遍历每个体素的右侧和下侧邻接关系，按 _boundary_layer_for_pair
+    将边界线段分类存入 surface/coarse/medium/fine 四个桶。
+    每条线段表示为 (x1, y1, x2, y2) 的体素坐标。
+
+    返回:
+        dict[str, list[tuple]]: {层级名: [(x1,y1,x2,y2), ...]}
+    """
     h, w = annotation_slice.shape
     buckets = {layer: [] for layer in BOUNDARY_LAYERS}
     anno = annotation_slice
@@ -216,6 +311,7 @@ def build_boundary_segments(annotation_slice):
 
 
 def _dist_sq_to_segment(p, a, b):
+    """计算点 p 到线段 ab 的最短平方距离。用于 Ramer-Douglas-Peucker 简化算法。"""
     px, py = p
     ax, ay = a
     bx, by = b
@@ -234,6 +330,15 @@ def _dist_sq_to_segment(p, a, b):
 
 
 def _simplify(points, tolerance=BOUNDARY_PATH_TOLERANCE_ATLAS):
+    """
+    Ramer-Douglas-Peucker 路径简化算法。
+
+    递归地将路径中与近似线段距离超过 tolerance 的点保留为关键点，
+    去除共线或近乎共线的冗余点。
+
+    返回:
+        list[tuple]: 简化后的点序列，首尾点保持不变
+    """
     if len(points) <= 2 or tolerance <= 0:
         return points
     keep = [False] * len(points)
@@ -260,6 +365,15 @@ def _simplify(points, tolerance=BOUNDARY_PATH_TOLERANCE_ATLAS):
 
 
 def _paths_from_segments(segments):
+    """
+    将无序边界线段拼接为连续轮廓路径。
+
+    构建线段端点邻接表，通过贪心追踪将共端点的线段串成路径。
+    自动处理开放路径和闭合环，简化后输出标准化格式。
+
+    返回:
+        list[dict]: 每条路径为 {"closed": bool, "points": [x1,y1,x2,y2,...]}
+    """
     if not segments:
         return []
 
@@ -347,11 +461,35 @@ def _paths_from_segments(segments):
 
 
 def build_contour_paths(annotation_slice):
+    """
+    一站式轮廓路径提取入口。
+
+    汇总 build_boundary_segments 和 _paths_from_segments 两步，
+    返回按层级分组的轮廓路径。
+
+    返回:
+        dict[str, list[dict]]: {层级名: [{"closed": bool, "points": [...]}, ...]}
+    """
     segments = build_boundary_segments(annotation_slice)
     return {layer: _paths_from_segments(segments[layer]) for layer in BOUNDARY_LAYERS}
 
 
 def label_components(annotation_slice, min_area=80):
+    """
+    连通域分析与标签锚点提取。
+
+    使用八邻域 BFS 扫描标注切片，提取每个脑区的连通分量，
+    过滤面积小于 min_area 的噪点分量，计算质心并选取
+    最接近质心的体素作为标签锚点。
+
+    参数:
+        annotation_slice: 2D int 数组，标注切片
+        min_area: 最小连通域面积（体素数），默认 80
+
+    返回:
+        list[dict]: 每个元素包含 regionId, area, anchorX, anchorY,
+                    minX/maxX/minY/maxY 等字段
+    """
     h, w = annotation_slice.shape
     total = h * w
     flat = annotation_slice.ravel()
