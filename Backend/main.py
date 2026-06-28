@@ -1,5 +1,5 @@
 # =============================================================================
-# SAMCS 后端服务入口
+# SAMCS 后端服务入口 - 小鼠脑立体定位导航引擎
 #
 # 本文件是 FastAPI 应用的组装与启动入口，职责如下：
 #   1. 创建 FastAPI 实例并配置中间件（CORS、GZip）
@@ -120,12 +120,14 @@ def _ensure_port_free(host: str, port: int):
 
 
 def _find_listening_pids(port: int) -> set[int]:
+    """查找占用指定端口的进程 PID 集合，自动适配 Windows / Unix。"""
     if platform.system().lower().startswith("win"):
         return _find_windows_listening_pids(port)
     return _find_unix_listening_pids(port)
 
 
 def _find_windows_listening_pids(port: int) -> set[int]:
+    """通过 netstat 命令查找 Windows 上监听指定端口的进程 PID。"""
     try:
         output = subprocess.check_output(
             ["netstat", "-ano", "-p", "tcp"],
@@ -152,6 +154,7 @@ def _find_windows_listening_pids(port: int) -> set[int]:
 
 
 def _find_unix_listening_pids(port: int) -> set[int]:
+    """通过 lsof 命令查找 Unix/Linux 上监听指定端口的进程 PID。"""
     try:
         output = subprocess.check_output(
             ["lsof", "-ti", f"tcp:{port}", "-sTCP:LISTEN"],
@@ -166,6 +169,7 @@ def _find_unix_listening_pids(port: int) -> set[int]:
 
 
 def _kill_process(pid: int):
+    """强制结束指定 PID 的进程，自动适配 Windows (taskkill) / Unix (kill)。"""
     if platform.system().lower().startswith("win"):
         cmd = ["taskkill", "/PID", str(pid), "/F"]
     else:
