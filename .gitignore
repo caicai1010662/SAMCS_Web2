@@ -30,7 +30,8 @@ ENV/
 # 每个人的编辑器配置不同，上传了反而容易冲突
 .vscode/
 .idea/
-.claude/
+.claude/*
+!.claude/settings.local.json
 .agents/
 .codex/
 
@@ -38,6 +39,12 @@ ENV/
 .DS_Store              # macOS 访达生成的隐藏文件
 Thumbs.db              # Windows 缩略图缓存
 Desktop.ini            # Windows 桌面配置
+
+# ---- 编辑器：临时文件和备份 ----
+*.swp                  # Vim 临时文件
+*.swo
+*.bak                  # 通用备份文件
+*.orig                 # Merge 冲突备份
 
 # ---- 前端：Node.js 依赖包 ----
 # node_modules 通常有几万个文件、几百 MB，绝对不要上传

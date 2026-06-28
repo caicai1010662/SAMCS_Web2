@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git *)",
+      "Bash(python Backend/main.py)",
+      "Bash(python -m py_compile *)",
+      "Bash(python -c *)",
+      "Bash(python Backend/make_3d_model.py)",
+      "Bash(node --check *)",
+      "Bash(curl *)",
+      "Bash(date *)",
+      "Bash(rm *)",
+      "Bash(find *)",
+      "Bash(ls *)",
+      "Bash(head *)",
+      "Bash(mkdir *)",
+      "Bash(cd *)"
+    ]
+  }
+}
