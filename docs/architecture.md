@@ -21,7 +21,7 @@ FastAPI (uvicorn)
     core/volumes.py            体数据加载
     core/slice_rendering.py    切片渲染 + 轮廓提取
     core/config.py             路径与端口配置
-```text
+```
 
 ## 2. 后端模块
 
@@ -62,7 +62,7 @@ app.js (编排入口 - 事件绑定 + 运动学主循环)
   +-- brain-model.js       GLB 脑模型加载 + B-L 缩放
   +-- probe-model.js       3D 探针模型
   +-- three-scene.js       Three.js 场景/相机/光照/坐标轴
-```text
+```
 
 设计原则：ES Module、纯函数优先、LRU+AbortController 去重、异步隔离（ContactPoint 失败不阻断其他模块）。
 
@@ -82,7 +82,7 @@ app.js (编排入口 - 事件绑定 + 运动学主循环)
   -> refreshSlice3D()                  [slice-3d.js]
   -> drawSliceForPlane()               [slice-2d.js]
   -> updateRegionInfo()                [data-fetch.js]
-```text
+```
 
 ### 4.2 ContactPoint 检测链路
 
@@ -93,7 +93,7 @@ updateCollisionDetection(targetPoint, entryPoint, direction, bl, pitch, rot)
   -> find_surface_contact(annotation, ...)         [probe_sampling.py]
   -> cacheKey 校验 -> 3D 红点 + 红色虚线标记       [collision-detect.js]
   -> updateContactPointText()                      [ui-state.js]
-```text
+```
 
 ## 5. 关键设计决策
 
