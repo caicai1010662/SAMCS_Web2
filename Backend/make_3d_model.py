@@ -123,7 +123,8 @@ print(">>> SAMCS 多精度脑模型批量生成（GLB + Draco）")
 print(f">>> 数据源: {ANNOTATION_PATH}")
 print("=" * 60)
 
-# 只读内存映射  -  仅加载需要的体素页，不占满 RAM
+# 以只读内存映射模式加载，操作系统按需分页读取体素，
+# 避免将完整标注矩阵 (~2.3 GB) 全量驻留物理内存
 av = np.load(ANNOTATION_PATH, mmap_mode='r')
 print(f">>> 图谱维度: {av.shape}  (AP={av.shape[0]} × DV={av.shape[1]} × ML={av.shape[2]})")
 
@@ -138,7 +139,7 @@ skipped_count = 0
 for step, label in RESOLUTIONS:
     glb_path = os.path.join(DATA_DIR, f"brain_{label}.glb")
 
-    # 增量生成：已存在的文件直接跳过
+    # 增量生成：已生成完毕的精度档位直接跳过，支持中断后继续
     if os.path.exists(glb_path):
         print(f">>> [{label}] GLB 已存在，跳过")
         skipped_count += 1
@@ -148,8 +149,9 @@ for step, label in RESOLUTIONS:
     print(f"\n{'-' * 40}")
     print(f">>> [{label}] 等效分辨率 {step * 10} μm  |  降采样步长 step={step}")
 
-    # -- 降采样 + 二值化 --
-    # av > 1: 过滤背景(0)和非脑组织(1)，保留真正的脑区标签
+    # -- 降采样与前景二值化 --
+    # 标注矩阵值域：0=背景(脑外)，1=非脑组织(纤维束等)，>=2=脑区
+    # > 1 筛选出脑组织体素，转为 0/1 二值掩膜
     try:
         mask = (av[::step, ::step, ::step] > 1).astype(np.uint8)
     except MemoryError:
@@ -166,20 +168,23 @@ for step, label in RESOLUTIONS:
           f"前景体素: {np.count_nonzero(mask):,}")
 
     # -- 形态学平滑 --
-    # 闭运算填充内部空洞，开运算去除孤立噪点
+    # 闭运算（先膨胀后腐蚀）：填充脑组织内部的微小空洞，消除二值化产生的锯齿
+    # 开运算（先腐蚀后膨胀）：去除孤立的前景噪点，断开细窄的伪连接
     print(f">>> [{label}] 正在形态学平滑...")
     selem = ball(1)  # 半径=1 的结构元素（3×3×3 球）
     mask = binary_closing(mask, selem)
     mask = binary_opening(mask, selem)
     mask = mask.astype(np.uint8)
 
-    # -- 包裹边界 --
-    # 将 mask 边界外扩 1 体素（填充 0），
-    # 确保 Marching Cubes 在 mask 边缘产生封闭表面
+    # -- 零填充边界扩展 --
+    # 在掩膜六个面各填充一层背景体素 (值=0)，
+    # 使脑组织在所有方向均被背景包围，
+    # 确保 Marching Cubes 提取的表面网格为封闭流形
     mask_padded = np.pad(mask, pad_width=1, mode='constant', constant_values=0)
 
-    # -- Marching Cubes 等值面提取 --
-    # level=0.5: 在 0/1 二值 mask 上提取 0.5 等值面
+    # -- Marching Cubes 表面重建 --
+    # 在二值掩膜上以 level=0.5 提取等值面（即 0 与 1 的中点），
+    # 该等值面恰穿过脑组织的外表面。
     # 返回顶点坐标为 mask_padded 的体素索引（含 padding 偏移）
     print(f">>> [{label}] 正在计算表面网格...")
     try:
@@ -189,8 +194,9 @@ for step, label in RESOLUTIONS:
         skipped_count += 1
         continue
 
-    # -- 坐标还原 --
-    # (verts - 1) 抵消 padding 偏移，乘 step 恢复到全分辨率 CCF 体素坐标
+    # -- 坐标恢复至原始分辨率 --
+    # (verts - 1)：扣除 padding 引入的 1 体素偏移
+    # 乘 step：将降采样坐标恢复至 10 μm 全分辨率 CCF 体素空间
     verts_voxel = (verts_voxel - 1) * step
 
     # -- 坐标预变换：CCF 体素 -> Bregma 毫米 --
@@ -210,9 +216,9 @@ for step, label in RESOLUTIONS:
     mesh.export(raw_path, file_type='glb')
     pre_draco_mb = os.path.getsize(raw_path) / (1024 * 1024)
 
-    # -- Draco 压缩 --
-    # 使用 @gltf-transform/cli 进行几何压缩，
-    # 通常可获得 5~15× 的体积缩减
+    # -- Draco 几何压缩 --
+    # Google Draco 算法通过顶点量化与熵编码
+    # 将三角形网格压缩 5~15 倍，大幅减少前端网络传输体积
     print(f">>> [{label}] 正在 Draco 压缩...")
     draco_failed = False
     try:
@@ -231,7 +237,8 @@ for step, label in RESOLUTIONS:
     except subprocess.TimeoutExpired:
         draco_failed = True
     if draco_failed:
-        # Draco 失败（npx 未安装、超时或其他错误）则保留未压缩版
+        # Draco 压缩失败（npx 不可用、超时或返回非零退出码）时，
+        # 保留未压缩 GLB 作为降级输出，确保构建流程不中断
         if os.path.exists(raw_path):
             os.rename(raw_path, glb_path)
         draco_mb = pre_draco_mb
@@ -247,7 +254,7 @@ for step, label in RESOLUTIONS:
           f"耗时: {elapsed:.1f}s")
 
 # =============================================================================
-# 汇总
+# 生成结果汇总
 # =============================================================================
 
 total_elapsed = time.time() - total_start
