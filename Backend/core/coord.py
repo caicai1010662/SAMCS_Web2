@@ -220,6 +220,10 @@ def bregma_slice_grid(plane: str, ap_mm: float, ml_mm: float, dv_mm: float, bl_m
         包含每个像素对应的 CCF 体素坐标（整数）
     """
     bounds = bregma_volume_bounds(bl_mm)
+    # AP 轴采用降序 (ap_max -> ap_min)，使图像左侧对应前侧 (anterior)。
+    # Allen CCF 中 AP=0 为最后端，AP=max 为最前端；
+    # Bregma 空间中 ap_max 为前侧正值，ap_min 为后侧负值，
+    # 降序遍历使矢状面/水平面图像左侧为前侧，符合神经解剖学惯例。
     ap_axis = _axis_values(bounds["ap_max"], bounds["ap_min"], AP_SIZE)
     dv_axis = _axis_values(bounds["dv_min"], bounds["dv_max"], DV_SIZE)
     ml_axis = _axis_values(bounds["ml_min"], bounds["ml_max"], ML_SIZE)
