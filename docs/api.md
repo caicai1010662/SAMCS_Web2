@@ -62,6 +62,64 @@ Bregma 对齐标注切片（脑区标签，`int16` 原始字节）。参数同�
 
 探针对齐标注切片。参数同上。
 
+### GET /get_rendered_slice
+
+Bregma 对齐预渲染 RGBA 切片，由后端 `slice_rendering.py` 合成，可直接用作 3D 纹理。
+
+| 参数 | 类型 | 默认 | 说明 |
+|------|------|------|------|
+| `plane` | string | `coronal` | 切面类型 |
+| `ap` | float | `0` | Bregma AP 坐标 (mm) |
+| `ml` | float | `0` | Bregma ML 坐标 (mm) |
+| `dv` | float | `0` | Bregma DV 坐标 (mm) |
+| `bl` | float | `4.1` | B-L 距离 (mm) |
+| `mode` | string | `template` | `template` 灰度 / `annotation` 脑区着色 |
+
+返回：RGBA uint8 字节数组。
+
+### GET /get_slice_contours
+
+Bregma 对齐切片的层级化脑区轮廓路径。
+
+| 参数 | 类型 | 默认 | 说明 |
+|------|------|------|------|
+| `plane` | string | `coronal` | 切面类型 |
+| `ap` | float | `0` | Bregma AP 坐标 (mm) |
+| `ml` | float | `0` | Bregma ML 坐标 (mm) |
+| `dv` | float | `0` | Bregma DV 坐标 (mm) |
+| `bl` | float | `4.1` | B-L 距离 (mm) |
+
+返回：`{ surface: [...], coarse: [...], medium: [...], fine: [...] }`，每层为路径列表。
+
+### GET /get_slice_label_components
+
+Bregma 对齐切片的连通域标签锚点。
+
+| 参数 | 类型 | 默认 | 说明 |
+|------|------|------|------|
+| `plane` | string | `coronal` | 切面类型 |
+| `ap` | float | `0` | Bregma AP 坐标 (mm) |
+| `ml` | float | `0` | Bregma ML 坐标 (mm) |
+| `dv` | float | `0` | Bregma DV 坐标 (mm) |
+| `bl` | float | `4.1` | B-L 距离 (mm) |
+| `min_area` | int | `80` | 最小连通域面积 (体素) |
+
+返回：`{ components: [{ regionId, area, anchorX, anchorY, ... }] }`
+
+---
+
+### GET /get_rendered_probe_slice
+
+探针对齐预渲染 RGBA 切片。参数同 `/get_probe_slice`，增加 `mode` 参数。
+
+### GET /get_probe_slice_contours
+
+探针对齐切片的轮廓路径。参数同 `/get_probe_slice`。
+
+### GET /get_probe_slice_label_components
+
+探针对齐切片的标签锚点。参数同 `/get_probe_slice`，增加 `min_area` 参数。
+
 ---
 
 ## 4. 原始 CCF 切片
@@ -105,7 +163,7 @@ Bregma 对齐标注切片（脑区标签，`int16` 原始字节）。参数同�
 
 ### GET /get_probe_areas
 
-探针轨迹脑区采样。沿进针方向以 0.01 mm 步长采样，返回游程压缩后的脑区分段。
+探针轨迹脑区采样。沿探针轴线以 0.001 mm 步长采样，返回游程压缩后的脑区分段。
 
 | 参数 | 类型 | 默认 | 说明 |
 |------|------|------|------|
@@ -115,7 +173,9 @@ Bregma 对齐标注切片（脑区标签，`int16` 原始字节）。参数同�
 | `pitch` | float | `90` | 进针俯仰角 (度) |
 | `rot` | float | `0` | 进针旋转角 (度) |
 | `bl` | float | `4.1` | B-L 距离 (mm) |
-| `depth` | float | `2.0` | 采样总深度 (mm) |
+| `depth` | float | `null` | 采样深度 (mm)，为 null 时使用 axis_start/axis_end |
+| `axis_start` | float | `-3.84` | 采样轴起点 (mm)，负值=针尾方向 |
+| `axis_end` | float | `1.16` | 采样轴终点 (mm)，正值=进针方向 |
 
 返回：
 ```json
@@ -125,26 +185,25 @@ Bregma 对齐标注切片（脑区标签，`int16` 原始字节）。参数同�
             "depth_start": 0.0,
             "depth_end": 0.15,
             "region_id": 315
-        },
-        {
-            "depth_start": 0.15,
-            "depth_end": 0.32,
-            "region_id": 453
         }
     ],
     "insertion_depth": 0.05,
-    "max_depth": 2.0
+    "max_depth": 1.16,
+    "axis_start": -3.84,
+    "axis_end": 1.16
 }
 ```
 
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | `segments` | array | 脑区分段列表 |
-| `segments[].depth_start` | float | 分段起始深度 (mm)，从入脑点起算 |
+| `segments[].depth_start` | float | 分段起始深度 (mm) |
 | `segments[].depth_end` | float | 分段终止深度 (mm) |
 | `segments[].region_id` | int | Allen CCF v3 脑区 ID |
 | `insertion_depth` | float | 从针尖到首次进入脑组织的深度 (mm) |
-| `max_depth` | float | 本次采样的总深度 (mm) |
+| `max_depth` | float | 采样轴终点 |
+| `axis_start` | float | 采样轴起点 |
+| `axis_end` | float | 采样轴终点 |
 
 ### GET /get_surface_contact
 

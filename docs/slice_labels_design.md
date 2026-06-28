@@ -58,14 +58,13 @@ computeSliceLabels(annotationData, W, H, brainDict, ctx)
   │    记录: regionId, area, sumX/sumY, minX/maxX/minY/maxY, anchorX/anchorY
   │
   ├- Step 2: 组件过滤 + 字号适配
-  │    面积 < LABEL_MIN_AREA_PX (140px) -> 丢弃
-  │    四档自适应字号:
-  │      - 14px: area ≥ 700
-  │      - 12px: area ≥ 360
-  │      - 10px: area ≥ 220
-  │      -  9px: area ≥ 140
-  │    每档检查: 文本宽度 + 余量 ≤ bbox 宽度
-  │             行高 ≤ bbox 高度
+  │    面积 < LABEL_MIN_AREA_PX (900px) -> 丢弃
+  │    三档自适应字号:
+  │      - 14px: area >= 3200
+  │      - 12px: area >= 1800
+  │      - 10px: area >= 900
+  │    每档检查: 文本宽度 + 余量 <= bbox 宽度
+  │             行高 <= bbox 高度
   │    不满足 -> 尝试下一档 -> 全部不满足 -> 丢弃
   │
   ├- Step 3: 锚点选择 (chooseAnchorForLabel)
@@ -76,7 +75,7 @@ computeSliceLabels(annotationData, W, H, brainDict, ctx)
   ├- Step 4: 碰撞检测
   │    按 font-size 降序 > area 降序 排序
   │    贪心放置: 与已放置标签不重叠 -> 加入; 重叠 -> 跳过
-  │    上限: LABEL_MAX_COUNT = 260
+  │    上限: LABEL_MAX_COUNT = 56
   │
   └- 缓存: WeakMap<annotationData, Map<cacheKey, labels[]>>
 ```
@@ -131,7 +130,7 @@ drawSliceLabels(ctx, labels, options)
 
 ### 2.5 缓存 Key 未关联层级信息
 
-当前 cacheKey = `WxH|white-anchor-v3|brainDictSize`，不包含 `regionTree` 信息。如果层级化标签方案引入（根据 LCA 深度决定标签样式），需要更新缓存策略。
+当前 cacheKey = `WxH|sparse-acronym-v2|brainDictSize`，不包含 `regionTree` 信息。如果层级化标签方案引入（根据 LCA 深度决定标签样式），需要更新缓存策略。
 
 ---
 
@@ -236,4 +235,4 @@ depth=6+          Leaf              <- 叶节点 (核团、亚区)
 | 标签调用点 | [slice-2d.js:334](../Frontend/js/slice-2d.js#L334) |
 | 层级化边界检测 | [slice-boundary.js:83](../Frontend/js/slice-boundary.js#L83) `buildHierarchicalBoundaryMasks()` |
 | LCA 树查询 | [region-tree.js](../Frontend/js/region-tree.js) `buildRegionTree()` / `getLCA()` |
-| 脑区字典结构 | 后端 `/get_brain_dict` -> `{ id: { acronym, name, rgb, depth?, parentId? } }` |
+| 脑区字典结构 | 前端 `app.js` 通过 PapaParse 解析 `/models/structure_tree_safe_2017.csv`，构建 `brainDict: { index: { acronym, name, rgb, depth } }` |

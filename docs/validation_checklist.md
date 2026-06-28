@@ -132,7 +132,7 @@
 - [ ] 11.1 `python -m py_compile Backend/main.py` 通过
 - [ ] 11.2 `python -m py_compile Backend/core/*.py` 全部通过
 - [ ] 11.3 `python -m py_compile Backend/routes/*.py` 全部通过
-- [ ] 11.4 `node --check Frontend/js/*.js` 全部通过（16 个文件）
+- [ ] 11.4 `node --check Frontend/js/*.js` 全部通过（19 个文件）
 - [ ] 11.5 `git diff --check` 无空白错误
 - [ ] 11.6 无真实乱码（`rg "鈥|灏|..."` 仅在 CLAUDE.md 中命中自身）
 

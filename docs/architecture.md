@@ -16,10 +16,11 @@ FastAPI (uvicorn)
   └-- routes/regions.py     脑区查询 API
         │
         ▼
-    core/coord.py          坐标变换 (Bregma <-> CCF)
-    core/probe_sampling.py  探针脑区采样 + ContactPoint 搜索
-    core/volumes.py         体数据加载 (全量 RAM)
-    core/config.py          路径与端口配置
+    core/coord.py              坐标变换 (Bregma <-> CCF)
+    core/probe_sampling.py      探针脑区采样 + ContactPoint 搜索
+    core/volumes.py             体数据加载 (全量 RAM)
+    core/slice_rendering.py     切片 RGBA 渲染 + 轮廓提取
+    core/config.py              路径与端口配置
 ```
 
 ## 2. 后端模块
@@ -73,14 +74,14 @@ FastAPI (uvicorn)
 - `find_surface_contact()`  -  沿探针方向查找脑表面第一个接触点
 - `_compute_probe_direction()`  -  方向向量计算（内部辅助函数）
 
-采样参数：`PROBE_MAX_DEPTH_MM = 2.0`, `PROBE_STEP_MM = 0.01`（201 个采样点）。
+采样参数：`PROBE_MAX_DEPTH_MM = 1.16`, `PROBE_STEP_MM = 0.001`（约 5000 个采样点）。
 
 ### 2.6 routes/  -  路由层
 
 | 模块 | 端点 | 依赖 |
 |------|------|------|
-| `static.py` | `GET /`, `/models/*`, `/css/*`, `/js/*` | 无 |
-| `slices.py` | `/get_bregma_slice`, `/get_bregma_annotation_slice`, `/get_probe_slice`, `/get_probe_annotation_slice`, `/get_slice`, `/get_annotation_slice` | template + annotation |
+| `static.py` | `GET /`, `/favicon.ico`, `/models/*`, `/css/*`, `/js/*` | 无 |
+| `slices.py` | 12 个切片端点（Bregma/探针/CCF 三组，含渲染、轮廓、标签） | template + annotation |
 | `regions.py` | `/get_voxel`, `/get_probe_areas`, `/get_surface_contact` | annotation |
 
 **设计原则：**
@@ -106,7 +107,9 @@ app.js (orchestrator  -  事件绑定 + 运动学主循环)
   ├-- region-tree.js        Allen CCF 本体树查询 (parent/depth/LCA 缓存)
   ├-- slice-2d.js           2D 切片 Canvas 渲染
   │     ├-- slice-boundary.js    层级化边界检测 + 膨胀轮廓 + 透明度蒙版
-  │     └-- slice-labels.js      脑区标签放置 (连通组件 + 碰撞避免)
+  │     ├-- slice-contour-path.js 轮廓路径简化 + 连续路径构建
+  │     ├-- slice-labels.js      脑区标签放置 (连通组件 + 碰撞避免)
+  │     └-- slice-viewport.js    2D Canvas 缩放/平移视口
   ├-- slice-3d.js           3D 切片平面 (Canvas -> Texture -> Plane Mesh)
   ├-- brain-model.js        GLB 脑模型加载 (Draco) + B-L 缩放
   ├-- probe-model.js        3D 探针模型 (蓝色杆 + 红色引导虚线)
@@ -170,36 +173,39 @@ app.js: updateCollisionDetection(targetPoint, entryPoint, direction, bl, pitch, 
 ## 6. 文件清单
 
 ```text
-Backend/ (10 个 Python 文件)
-  main.py              199 行  -  启动入口
-  core/__init__.py      76 行  -  包导出
+Backend/ (11 个 Python 文件)
+  main.py              197 行  -  启动入口
+  core/__init__.py      84 行  -  包导出
   core/config.py        38 行  -  路径配置
-  core/coord.py        365 行  -  坐标变换
-  core/probe_sampling.py ~295 行  -  探针采样
+  core/coord.py        361 行  -  坐标变换
+  core/probe_sampling.py 286 行  -  探针采样
+  core/slice_rendering.py 576 行  -  切片 RGBA 渲染+轮廓提取
   core/volumes.py        62 行  -  体数据加载
   routes/__init__.py     24 行  -  包导出
   routes/static.py       46 行  -  静态资源
-  routes/slices.py      203 行  -  切片路由
-  routes/regions.py     127 行  -  脑区路由
+  routes/slices.py      344 行  -  切片路由
+  routes/regions.py     132 行  -  脑区路由
 
-Frontend/ (17 个 JS + 8 个 CSS + 1 个 HTML)
-  index.html           135 行  -  页面骨架
+Frontend/ (19 个 JS + 8 个 CSS + 1 个 HTML)
+  index.html           140 行  -  页面骨架
   css/*.css              8 个  -  样式（tokens -> base -> layout -> controls -> views -> probe）
-  js/app.js            ~518 行  -  编排入口
+  js/app.js            604 行  -  编排入口
   js/probe-state.js     170 行  -  探针状态计算
   js/ui-state.js        110 行  -  UI 文本更新
   js/coords.js          243 行  -  坐标变换
-  js/data-fetch.js      292 行  -  数据获取
+  js/data-fetch.js      406 行  -  数据获取
   js/cache.js           175 行  -  缓存基础设施
-  js/region-tree.js      82 行  -  Allen CCF 本体树查询
+  js/region-tree.js      96 行  -  Allen CCF 本体树查询
   js/collision-detect.js 346 行  -  ContactPoint 前端
-  js/slice-2d.js        272 行  -  2D 切片渲染
+  js/slice-2d.js        953 行  -  2D 切片渲染
   js/slice-3d.js        153 行  -  3D 切片平面
   js/slice-boundary.js  268 行  -  层级化边界检测+轮廓
-  js/slice-labels.js    325 行  -  脑区标签
-  js/brain-model.js     104 行  -  脑模型加载
-  js/probe-model.js     116 行  -  探针 3D 模型
-  js/probe-areas.js     147 行  -  脑区条带获取
-  js/probe-area-strip.js 170 行  -  条带渲染
+  js/slice-contour-path.js 206 行  -  轮廓路径简化
+  js/slice-labels.js    456 行  -  脑区标签
+  js/slice-viewport.js  236 行  -  2D Canvas 缩放/平移视口
+  js/brain-model.js     103 行  -  脑模型加载
+  js/probe-model.js     109 行  -  探针 3D 模型
+  js/probe-areas.js     138 行  -  脑区条带获取
+  js/probe-area-strip.js 209 行  -  条带渲染
   js/three-scene.js     114 行  -  场景基础设施
 ```

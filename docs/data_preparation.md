@@ -20,7 +20,7 @@
 | 脑模型 | `Data/brain_10um.glb` | ~12.3 MB | 最高精度 3D 脑表面模型（Draco 压缩） |
 | 脑模型 | `Data/brain_20um.glb` ~ `brain_100um.glb` | 0.1~3.4 MB | 多级 LOD（前端可切换精度） |
 | 脑区字典 | `Data/structure_tree_safe_2017.csv` | 221 KB | Allen CCF v3 脑区行号、ID、缩写、名称和颜色映射 |
-| 网站图标 | `Data/BlackCatSheriff.ico` | 4 KB | favicon |
+| 网站图标 | `Frontend/BlackCatSheriff.ico` | 4 KB | favicon |
 
 ### 1.3 参考文件（非必需）
 
