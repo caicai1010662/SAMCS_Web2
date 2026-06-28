@@ -36,7 +36,7 @@ def register_static_routes(app: FastAPI):
 
     @app.get("/")
     def serve_frontend():
-        """SAMCS 脑立体定位导航系统  -  主页面入口"""
+        """SAMCS 脑立体定位导航系统 - 主页面入口"""
         return FileResponse(FRONTEND_DIR / "index.html")
 
     @app.get("/favicon.ico")

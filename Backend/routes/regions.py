@@ -1,11 +1,13 @@
 # =============================================================================
 # routes/regions.py  -  脑区查询 API 路由
 #
-# 本模块提供两组脑区查询 HTTP 端点：
+# 本模块提供 3 个脑区查询 HTTP 端点：
 #
-#   GET /get_voxel        -  单点查询：输入 CCF 体素坐标，返回该点脑区 ID
-#   GET /get_probe_areas  -  探针轨迹采样：输入针尖 Bregma 坐标 + 角度，
-#                          沿虚拟电极方向采样，返回压缩后的脑区分段列表
+#   GET /get_voxel           - 单点查询：输入 CCF 体素坐标，返回该点脑区 ID
+#   GET /get_probe_areas     - 探针轨迹采样：输入针尖 Bregma 坐标与角度，
+#                             沿探针轴线采样，返回压缩后的脑区分段列表
+#   GET /get_surface_contact - 脑表面接触点检测：沿进针方向搜索首个脑组织体素，
+#                             返回 ContactPoint 的 Bregma 与 CCF 坐标
 #
 # 关键采样参数（定义在 core/probe_sampling.py）：
 #   详见 core/probe_sampling.py 模块头部坐标系统说明
@@ -70,8 +72,8 @@ def register_region_routes(app, annotation_volume):
         """
         探针轨迹脑区采样。
 
-        沿虚拟电极植入方向等距采样，在标注矩阵中
-        查询每个点的脑区 ID，然后将连续相同脑区合并为分段。
+        沿探针轴线等距采样，在标注矩阵中查询每个点的
+        脑区 ID，然后将连续相同脑区合并为分段。
 
         查询参数:
             ap:    针尖 Bregma AP 坐标 (mm)

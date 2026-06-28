@@ -3,17 +3,25 @@ from collections import OrderedDict
 # =============================================================================
 # routes/slices.py  -  切片 API 路由
 #
-# 本模块提供四组切面 HTTP 端点，均返回原始二进制体素数据
-# (application/octet-stream)，由前端 Canvas 2D / Three.js 纹理
-# 自行解析渲染。
+# 本模块提供 12 个切片相关 HTTP 端点，分为三组坐标系：
 #
-#   Bregma 对齐切片（坐标系用户友好）：
-#     GET /get_bregma_slice            灰度切片 (Nissl 模板 uint16)
-#     GET /get_bregma_annotation_slice 标注切片 (脑区标签 int16)
+#   Bregma 对齐切片（用户坐标系，含渲染与轮廓增强）：
+#     GET /get_bregma_slice             灰度切片 (Nissl 模板 uint16)
+#     GET /get_bregma_annotation_slice  标注切片 (脑区标签 int16)
+#     GET /get_rendered_slice           预渲染 RGBA 切片
+#     GET /get_slice_contours           脑区轮廓路径 (JSON)
+#     GET /get_slice_label_components   连通域标签锚点 (JSON)
 #
-#   CCF 原始切片（坐标系与 .npy 文件一致，性能最优）：
-#     GET /get_slice                   灰度切片
-#     GET /get_annotation_slice        标注切片
+#   探针对齐切片（斜切面，沿电极轴线展开）：
+#     GET /get_probe_slice              灰度切片
+#     GET /get_probe_annotation_slice   标注切片
+#     GET /get_rendered_probe_slice     预渲染 RGBA
+#     GET /get_probe_slice_contours     轮廓路径 (JSON)
+#     GET /get_probe_slice_label_components 标签锚点 (JSON)
+#
+#   CCF 原始切片（体素坐标系，零变换，性能最优）：
+#     GET /get_slice                    灰度切片
+#     GET /get_annotation_slice         标注切片
 #
 # 架构说明：
 #   - 使用闭包注入模式：register_slice_routes(app, volume, volume)
