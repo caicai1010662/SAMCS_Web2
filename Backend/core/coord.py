@@ -117,7 +117,7 @@ def ccf_to_bregma(ccf_ap, ccf_dv, ccf_ml, bl_mm=4.1):
     CCF 体素坐标 -> Bregma 毫米坐标（正向变换）。
 
     用于计算整个 CCF 体积在 Bregma 空间中的边界，
-    以及脑模型生成时的坐标烘焙。
+    以及脑模型生成时的坐标预变换。
 
     参数:
         ccf_ap, ccf_dv, ccf_ml: CCF 体素索引（可为数组或标量）
@@ -242,8 +242,10 @@ def bregma_slice_grid(plane: str, ap_mm: float, ml_mm: float, dv_mm: float, bl_m
 
 def _probe_horizontal_axis(pitch_deg: float, rot_deg: float):
     """
-    Return the probe direction projected onto the Bregma AP/ML plane.
-    The formula intentionally matches the frontend probe direction convention.
+    计算探针方向在 Bregma AP/ML 平面上的水平投影。
+
+    公式与前端 computeProbeDirection() 完全一致，
+    确保前后端生成的探针轴线和切片平面几何匹配。
     """
     pitch = math.radians(pitch_deg)
     rot = math.radians(rot_deg)
@@ -257,12 +259,12 @@ def _probe_horizontal_axis(pitch_deg: float, rot_deg: float):
 
 def _probe_slice_width(x_ap: float, x_ml: float):
     """
-    Return the pixel width for a probe-aligned slice.
+    计算探针对齐切片的像素宽度。
 
-    The width follows the projected AP/ML span in voxel units. This keeps
-    degenerate probe planes identical to their canonical planes:
-    vertical pitch -> coronal width (ML_SIZE), rot=0 horizontal -> sagittal
-    width (AP_SIZE).
+    宽度取投影 AP/ML 跨度的体素单位总和，使得退化情况下
+    探针平面与标准正交平面一致：
+        pitch=90（垂直）-> 冠状面宽度 (ML_SIZE)
+        pitch=0, rot=0（水平向前）-> 矢状面宽度 (AP_SIZE)
     """
     return int(math.ceil(abs(x_ap) * (AP_SIZE - 1) + abs(x_ml) * (ML_SIZE - 1))) + 1
 
@@ -270,12 +272,12 @@ def _probe_slice_width(x_ap: float, x_ml: float):
 def probe_aligned_slice_grid(ap_mm: float, ml_mm: float, dv_mm: float,
                              pitch_deg: float, rot_deg: float, bl_mm: float):
     """
-    Build a probe-aligned oblique slice in Bregma space.
+    在 Bregma 空间中构建探针对齐的斜切面网格。
 
-    X axis: horizontal projection of the probe direction on AP/ML.
-    Y axis: Bregma DV, spanning the whole brain DV range.
-    Center: current TargetPoint. The AP/ML span is chosen by projecting the
-    Bregma volume bounding box onto the X axis, so the slice covers the brain.
+    X 轴：探针方向在 AP/ML 平面上的水平投影。
+    Y 轴：Bregma DV 轴，覆盖整个脑体积的背腹范围。
+    中心：当前 TargetPoint。AP/ML 跨度通过将 Bregma 体积包围盒
+    投影到 X 轴来确定，确保切片覆盖全脑范围。
     """
     bounds = bregma_volume_bounds(bl_mm)
     x_ap, x_ml = _probe_horizontal_axis(pitch_deg, rot_deg)
@@ -346,9 +348,10 @@ def get_bregma_aligned_slice(volume, plane: str, ap: float, ml: float, dv: float
 def get_probe_aligned_slice(volume, ap: float, ml: float, dv: float,
                             pitch: float, rot: float, bl: float):
     """
-    One-stop sampler for the probe-aligned 2D slice.
-    Output width follows the projected AP/ML axis, matching the frontend
-    probe geometry. For pitch=90 this is identical to a coronal slice.
+    一站式探针对齐切片采样接口。
+
+    输出宽度跟随投影 AP/ML 轴，与前端探针几何一致。
+    当 pitch=90° 时结果与冠状切片完全一致，可作为交叉验证。
     """
     ccf_ap, ccf_dv, ccf_ml = probe_aligned_slice_grid(ap, ml, dv, pitch, rot, bl)
     return sample_volume_nearest(volume, ccf_ap, ccf_dv, ccf_ml)
