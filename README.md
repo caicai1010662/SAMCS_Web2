@@ -135,35 +135,75 @@ ContactPoint 表示探针轴线首次进入脑表面的点。当前显示规则�
 
 ```text
 SAMCS_Web2/
-  Backend/
-    main.py                  后端入口，FastAPI app 初始化和启动
-    core/
-      config.py              路径、HOST、PORT 配置
-      volumes.py             体数据加载
-      coord.py               Bregma/CCF 坐标变换与切片采样
-      probe_sampling.py      探针脑区采样与 ContactPoint 搜索
-    routes/
-      static.py              前端与静态资源路由
-      slices.py              切片 API
-      regions.py             脑区、探针轨迹和 ContactPoint API
-
-  Frontend/
-    index.html               前端页面骨架
-    css/                     样式模块
-    js/
-      app.js                 应用编排入口
-      probe-state.js         探针状态读取与派生计算
-      ui-state.js            UI 文本显示更新
-      coords.js              前端坐标变换
-      data-fetch.js          切片和体素数据请求
-      collision-detect.js    ContactPoint 前端逻辑
-      slice-2d.js            2D Canvas 渲染
-      slice-3d.js            3D 切片平面渲染
-
-  Data/                      CSV、GLB 和原始数据副本
-  docs/                      架构、坐标、API、数据和验收文档
-  requirements.txt           Python 依赖
-  CLAUDE.md                  AI 编程助手规则
+├── CLAUDE.md                         # AI 编程助手指南
+├── README.md
+├── requirements.txt                  # Python 依赖
+├── .gitignore
+├── .vscode/settings.json
+│
+├── Backend/                          # 后端 (FastAPI + numpy)
+│   ├── main.py                       # 启动入口、端口管理、uvicorn
+│   ├── make_3d_model.py              # 脑模型 GLB 离线生成工具
+│   ├── core/
+│   │   ├── __init__.py               # 包导出与模块说明
+│   │   ├── config.py                 # 路径与运行参数配置
+│   │   ├── volumes.py                # 体数据全量加载到 RAM
+│   │   ├── coord.py                  # Bregma/CCF 坐标变换与切片网格采样
+│   │   ├── probe_sampling.py         # 探针轨迹脑区采样与 ContactPoint 搜索
+│   │   └── slice_rendering.py        # 切片 RGBA 渲染与脑区轮廓提取
+│   └── routes/
+│       ├── __init__.py               # FastAPI 路由注册入口
+│       ├── static.py                 # 前端静态资源与主页面入口
+│       ├── slices.py                 # 切片 API (6 个端点)
+│       └── regions.py                # 脑区查询 API (体素/探针条带/ContactPoint)
+│
+├── Frontend/                         # 前端
+│   ├── index.html                    # 应用页面骨架
+│   ├── BlackCatSheriff.ico           # 网站图标
+│   ├── css/                          # 样式模块 (9 个)
+│   │   ├── styles.css                # CSS 入口，通过 @import 加载子模块
+│   │   ├── base.css                  # 基础重置与排版
+│   │   ├── layout.css                # 布局容器与面板定位
+│   │   ├── tokens.css                # 设计令牌 (颜色/圆角/阴影/过渡)
+│   │   ├── controls.css              # 滑块、按钮与滚动条样式
+│   │   ├── views-3d.css              # 3D 视图与脑区/ContactPoint 覆盖层
+│   │   ├── views-2d.css              # 2D 切片视图与 Canvas 布局
+│   │   └── probe-strip.css           # 探针脑区条带可折叠面板
+│   └── js/                           # JavaScript 模块 (18 个)
+│       ├── app.js                    # 应用编排、事件绑定与启动入口
+│       ├── three-scene.js            # Three.js 场景、相机、光照、坐标轴
+│       ├── brain-model.js            # GLB 脑模型加载与 B-L 个体缩放
+│       ├── probe-model.js            # 3D 探针杆、引导线与分段着色容器
+│       ├── probe-state.js            # 探针滑块读取与位姿派生计算
+│       ├── ui-state.js               # UI 滑块数值与 TargetPoint 显示更新
+│       ├── coords.js                 # 前端 Bregma/CCF 坐标变换核心
+│       ├── data-fetch.js             # 切片与体素数据请求编排
+│       ├── cache.js                  # LRU 缓存与 AbortController 去重
+│       ├── collision-detect.js       # 探针-脑表面 ContactPoint 检测
+│       ├── slice-2d.js               # 2D Canvas 切片渲染管线 (图像+叠加)
+│       ├── slice-3d.js               # 3D 切片平面渲染 (Canvas -> Texture)
+│       ├── slice-boundary.js         # 层级化脑区边界检测与轮廓描边
+│       ├── slice-contour-path.js     # 边界线段 -> 连续轮廓路径构建
+│       ├── slice-labels.js           # 2D 切片脑区缩写标签放置
+│       ├── slice-viewport.js         # 2D Canvas 视图缩放与平移
+│       ├── region-tree.js            # Allen CCF 本体树 LCA 最近公共祖先查询
+│       ├── probe-areas.js            # 探针脑区数据缓存请求
+│       └── probe-area-strip.js       # 探针脑区条带 Canvas 深度渲染
+│
+├── docs/                             # 项目文档 (8 个)
+│   ├── architecture.md               # 项目架构与模块职责
+│   ├── coordinate_system.md          # 坐标体系与变换公式
+│   ├── api.md                        # 全部 API 端点文档
+│   ├── data_preparation.md           # 数据来源与加载模式
+│   ├── hierarchical_boundary_design.md # 层级化脑区轮廓渲染实现方案
+│   ├── slice_labels_design.md        # 切片脑区标签放置设计
+│   ├── boundary_current_state.md     # 边界检测当前状态与规则表
+│   └── validation_checklist.md       # 手动验收清单 (55+ 项)
+│
+├── Data/                             # CSV、GLB 和原始数据副本
+├── models/                           # 前端引用模型 (structure_tree CSV)
+└── scripts/
+    └── check.ps1                     # 项目语法与乱码扫描脚本
 ```
 
 更详细的模块说明见 [docs/architecture.md](docs/architecture.md)。
