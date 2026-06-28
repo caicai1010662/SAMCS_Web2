@@ -30,7 +30,7 @@
 ### 2.3 脑区查询
 
 - [ ] 2.3.1 `GET /get_probe_areas?ap=0&ml=0&dv=0&pitch=90&rot=0&bl=4.1&depth=2.0` 返回 `segments` 列表
-- [ ] 2.3.2 返回字段包含 `segments`、`insertion_depth`、`max_depth`（三字段始终存在）
+- [ ] 2.3.2 返回字段包含 `segments`、`insertion_depth`、`max_depth`、`axis_start`、`axis_end`
 - [ ] 2.3.3 探针在脑外时返回 `segments:[]`，`insertion_depth:0`，仍含 `max_depth`
 
 ### 2.4 ContactPoint
@@ -96,10 +96,10 @@
 
 ## 7. ContactPoint 显示
 
-- [ ] 7.1 探针方向与脑表面有交点 -> 3D 视图显示蓝色发光小球
+- [ ] 7.1 探针方向与脑表面有交点 -> 3D 视图显示蓝色标记点
 - [ ] 7.2 蓝色虚线连接 ContactPoint 蓝点与探针末端
-- [ ] 7.3 ContactPoint 蓝点和蓝色关系虚线跟随探针位姿实时同步
-- [ ] 7.4 探针移出脑外 -> ContactPoint 蓝点和蓝色关系虚线隐藏
+- [ ] 7.3 ContactPoint 蓝点和蓝色虚线跟随探针位姿实时同步
+- [ ] 7.4 探针移出脑外 -> ContactPoint 蓝点和蓝色虚线隐藏
 - [ ] 7.5 右上角 `#contactPointInfo3d` 有接触时显示 `ContactPoint: AP x.xxx  ML x.xxx  DV x.xxx`
 - [ ] 7.6 无接触时显示 `ContactPoint: --`
 
@@ -138,5 +138,4 @@
 
 ---
 
-> 最后更新：2026-06-20
-> 维护：SAMCS 开发团队
+> 最后更新：2026-06-28
