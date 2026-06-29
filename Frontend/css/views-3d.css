@@ -37,7 +37,7 @@
     flex-direction: row;
     overflow: hidden;                         /* 收起时裁掉面板内容 */
     transform: translateX(calc(100% - 20px));  /* 收起：仅显示 20px 折叠箭头 */
-    transition: transform 0.15s ease;
+    transition: transform 0.15s;
 }
 
 #stereotaxicPanel.open {
@@ -54,7 +54,7 @@
     align-items: center;
     justify-content: center;
     box-sizing: border-box;             /* 确保 20px = 含边框的最终宽度 */
-    background: var(--bg-glass-88);
+    background: var(--bg-glass);
     border: 1px solid var(--border-light);
     border-radius: var(--radius-sm) 0 0 var(--radius-sm);
     cursor: pointer;
@@ -78,7 +78,7 @@
     flex-direction: column;
     gap: 2px;
     pointer-events: auto;
-    background: var(--bg-glass-88);
+    background: var(--bg-glass);
     padding: 6px 10px;
     border-width: 1px;
     border-style: solid;
@@ -168,10 +168,10 @@
     font-size: 11px;
     white-space: nowrap;
     /* 每个按钮有独立的半透底 */
-    background: var(--bg-glass-82);
+    background: var(--bg-glass);
     border: 1px solid var(--border-light);
     border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-button);
+
 }
 
 #sliceViewBtns button.active {
@@ -199,12 +199,12 @@
     font-size: 11px;
     white-space: nowrap;
     /* 与切片按钮相同的独立白底样式 */
-    background: var(--bg-glass-82);
+    background: var(--bg-glass);
     border: 1px solid var(--border-light);
     border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-button);
+
     cursor: pointer;
-    transition: all var(--transition-fast);
+    transition: background 0.1s, color 0.1s;
     font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
     color: var(--text-muted);
 }
@@ -228,7 +228,7 @@
 }
 
 #overlayToggles button:disabled:hover {
-    background: var(--bg-glass-82);
+    background: var(--bg-glass);
     color: var(--text-muted);
     border-color: var(--border-light);
 }
@@ -256,11 +256,10 @@
     text-align: right;
     white-space: nowrap;
     /* 亮色底，匹配 VS Code Light+ 主题 */
-    background: var(--bg-glass-92);
+    background: var(--bg-glass);
     padding: 6px 12px;
     border-radius: var(--radius-sm);
     border: 1px solid var(--border-light);
-    box-shadow: var(--shadow-panel);
 }
 
 #regionInfo3d .region-name-line {

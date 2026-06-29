@@ -70,15 +70,10 @@ input[type="range"]::-webkit-slider-thumb {
     border-radius: 50%;
     background: var(--accent-blue);
     border: 1.5px solid var(--bg-card);
-    box-shadow: var(--shadow-thumb);
     margin-top: -5px;
-    transition: transform var(--transition-fast);
 }
 input[type="range"]:hover::-webkit-slider-thumb {
     background: var(--accent-blue-hover);
-}
-input[type="range"]:active::-webkit-slider-thumb {
-    transform: scale(1.2);
 }
 
 /* -- Firefox 轨道 -- */
@@ -96,7 +91,6 @@ input[type="range"]::-moz-range-thumb {
     border-radius: 50%;
     background: var(--accent-blue);
     border: 1.5px solid var(--bg-card);
-    box-shadow: var(--shadow-thumb);
     cursor: pointer;
 }
 
@@ -116,7 +110,7 @@ input[type="range"]::-moz-range-thumb {
     font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
     font-weight: 400;
     cursor: pointer;
-    transition: all var(--transition-fast);
+    transition: background 0.1s, color 0.1s;
 }
 
 .btn-segmented:hover {
