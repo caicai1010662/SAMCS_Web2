@@ -1,12 +1,10 @@
 /* ==========================================================================
    views-2d.css  -  2D 切片视图
 
-   本文件定义 2D 切片模式下的 Canvas 渲染区及相关控件：
+   本文件定义 2D 切片模式下的 Canvas 渲染区：
      - 切片行容器 (#slice-row)
      - Canvas 包装与画布 (#canvas-wrapper, #sliceCanvas)
-     - 切面切换按钮 (#sliceViewBtns)  -  冠状 / 矢状 / 水平
-     - 叠加层控制 (#sliceOverlayCtrls)  -  灰度 / 标注 / 轮廓复选框
-     - 切片状态提示 (.slice-status)  -  拖拽时显示"加载中"
+     - 切片状态提示 (.slice-status)
 
    依赖: tokens.css, controls.css (.btn-segmented)
    ========================================================================== */
@@ -63,53 +61,6 @@
     height: 100%;
     pointer-events: none;
     z-index: 2;
-}
-
-/* ---------------------------------------------------------------------------
-   切面切换按钮组 (冠状 / 矢状 / 水平)
-   --------------------------------------------------------------------------- */
-
-#sliceViewBtns {
-    display: flex;
-    gap: 2px;
-}
-
-#sliceViewBtns button {
-    /* 继承 .btn-segmented 的配色与状态，
-       仅覆写本组专用的尺寸 */
-    padding: 3px 8px;
-    font-size: 11px;
-}
-
-/* ---------------------------------------------------------------------------
-   叠加层控制 (灰度 / 标注 / 轮廓复选框)
-   --------------------------------------------------------------------------- */
-
-#sliceOverlayCtrls {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    padding: 0;
-}
-
-#sliceOverlayCtrls label {
-    font-size: 12px;
-    color: var(--text-main);
-    cursor: pointer;
-    background: transparent;
-    padding: 0;
-    margin: 0;
-    justify-content: flex-start;
-}
-
-#sliceOverlayCtrls input[type="checkbox"] {
-    margin: 0 4px 0 0;
-    accent-color: var(--accent-blue);
 }
 
 /* ---------------------------------------------------------------------------

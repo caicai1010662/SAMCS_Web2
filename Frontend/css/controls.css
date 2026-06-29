@@ -2,47 +2,15 @@
    controls.css  -  表单控件与按钮样式
 
    本文件定义：
-     - 参数信息行 (.param-info)
-     - 标签与数值 (.param-label, .val, .status-highlight)
-     - 滑块 (input[type="range"])  -  WebKit + Firefox
+     - 滑块 (input[type="range"]) — WebKit + Firefox
      - 复选框 (input[type="checkbox"])
-     - 分段按钮基类 (.btn-segmented)  -  供各视图复用
-     - 分辨率选择器 (.reso-group)  -  已预定义但当前未在 HTML 中使用
-     - 叠加层控制行 (.overlay-row, .overlay-inline)
-     - 透明度滑块行 (.alpha-row)
+     - 分段按钮基类 (.btn-segmented) — 供各视图复用
+     - 标签与数值 (.val)
 
    依赖: tokens.css（CSS 变量）
    ========================================================================== */
 
-/* ---------------------------------------------------------------------------
-   参数信息行
-   --------------------------------------------------------------------------- */
-
-.param-info {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding-bottom: 8px;
-    margin-bottom: 8px;
-    border-bottom: 1px solid var(--border-light);
-    font-size: 12px;
-    color: var(--text-main);
-    font-family: "Consolas", "Cascadia Code", "Courier New", monospace;
-}
-
-/* ---------------------------------------------------------------------------
-   标签与数值
-   --------------------------------------------------------------------------- */
-
-.param-label {
-    color: var(--text-muted);
-    font-size: 11px;
-    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
-    font-weight: 400;
-}
-.param-label-indent { margin-left: 12px; }
-
-/* 通用 label 排版 */
+/* 通用 label 排版（stereotaxicCtrls 内滑块标签使用） */
 label {
     display: flex;
     align-items: center;
@@ -55,23 +23,12 @@ label {
 }
 label:first-child { margin-top: 0; }
 
-.overlay-inline > label {
-    justify-content: flex-start;
-}
-
 /* 数值显示 */
 .val {
     color: var(--accent-blue);
     font-weight: 600;
     font-size: 12px;
     font-family: "Consolas", "Cascadia Code", "Courier New", monospace;
-}
-
-.status-highlight {
-    color: var(--text-main);
-    font-weight: 600;
-    font-family: "Consolas", "Cascadia Code", "Courier New", monospace;
-    font-size: 12px;
 }
 
 /* ---------------------------------------------------------------------------
@@ -146,12 +103,8 @@ input[type="range"]::-moz-range-thumb {
 /* ---------------------------------------------------------------------------
    分段按钮基类 (.btn-segmented)
 
-   项目中有两处按钮组使用完全相同的视觉语言：
-     - #sliceViewBtns  -> Coronal / Sagittal / Horizontal 切面切换（3D 视图左下方横排）
-     - .reso-group     -> 脑模型精度选择（10μm ~ 100μm）
-
-   本基类统一定义配色、边框、过渡和状态变化，
-   各容器只需覆写 font-size 和 padding 即可。
+   统一定义配色、边框、过渡和状态变化，供 #overlayToggles 等按钮组复用。
+   各容器通过覆写 font-size / padding / background 适配自身尺寸。
    --------------------------------------------------------------------------- */
 
 .btn-segmented {
@@ -188,80 +141,4 @@ input[type="range"]::-moz-range-thumb {
     background: var(--accent-blue);
     color: var(--text-on-accent);
     border-color: var(--accent-blue);
-}
-
-/* ---------------------------------------------------------------------------
-   分辨率选择器 (.reso-group)
-
-   注意：当前 HTML / JS 中未使用此样式，
-   保留以供未来动态生成精度切换按钮时使用。
-   --------------------------------------------------------------------------- */
-
-.reso-group {
-    display: flex;
-    gap: 2px;
-    margin: 4px 0 2px;
-}
-.reso-group button {
-    flex: 1;
-    padding: 2px 0;
-    font-size: 10px;
-}
-
-/* ---------------------------------------------------------------------------
-   叠加层控制
-   --------------------------------------------------------------------------- */
-
-.overlay-row {
-    border-top: 1px solid var(--border-light);
-    padding-top: 8px;
-    margin-top: 8px;
-}
-
-.overlay-row:first-child {
-    border-top: none;
-    padding-top: 0;
-    margin-top: 0;
-}
-
-.field-label {
-    display: block;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--text-main);
-    margin-bottom: 6px;
-}
-
-/* 双列网格布局，用于灰度/标注/轮廓等复选框组 */
-.overlay-inline {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1px 4px;
-}
-.overlay-inline > label {
-    margin: 0;
-    font-size: 12px;
-    font-weight: 400;
-    padding: 2px 0;
-    white-space: nowrap;
-    justify-content: flex-start;
-}
-
-/* ---------------------------------------------------------------------------
-   透明度滑块行
-   --------------------------------------------------------------------------- */
-
-.alpha-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-}
-.alpha-row .val {
-    min-width: 34px;
-    text-align: right;
-}
-.alpha-row input[type="range"] {
-    flex: 1;
-    margin: 0;
 }

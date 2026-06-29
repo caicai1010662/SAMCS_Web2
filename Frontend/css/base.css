@@ -26,8 +26,7 @@ body {
     font-weight: 400;
     line-height: 1.5;
 
-    /* 水平弹性布局：workspace 在左（自适应），sidebar 在右（固定 320px），
-       禁止滚动条以避免双滚动条问题 */
+    /* 单页全屏布局，禁止滚动条 */
     display: flex;
     height: 100vh;
     overflow: hidden;
