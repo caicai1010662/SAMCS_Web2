@@ -45,6 +45,7 @@
 #sliceCanvas {
     image-rendering: auto;
     will-change: transform;
+    -webkit-user-select: none;
     user-select: none;
     z-index: 0;
 }
