@@ -11,7 +11,6 @@
 
 import { getSliceGeometry } from './coords.js';
 import { getLruCache, setLruCache, SLICE_CACHE_LIMIT } from './cache.js';
-import { buildAlphaMask } from './slice-boundary.js';
 import { computeSliceLabels } from './slice-labels.js';
 import { getSliceViewportState, sliceToScreenPoint } from './slice-viewport.js';
 
@@ -28,7 +27,6 @@ export let layerMode = 'template';
 export let currentBaseImageData = null;
 export let currentBaseImageKey = '';
 
-let regionTree = null;
 let currentOverlayState = null;
 let currentBoundarySegmentKey = '';
 let currentBoundarySegments = null;
@@ -40,11 +38,6 @@ let currentSlice3DImageKey = '';
 
 export function setLayerMode(mode) {
     layerMode = mode === 'annotation' ? 'annotation' : 'template';
-    invalidateBaseLayer();
-}
-
-export function setRegionTree(tree) {
-    regionTree = tree || null;
     invalidateBaseLayer();
 }
 
@@ -91,7 +84,6 @@ export function applySliceEnhancements(cacheKey, enhancements = {}) {
     const detail = {
         cacheKey,
         baseChanged: false,
-        contoursChanged: false,
         labelsChanged: false,
     };
 
@@ -118,23 +110,7 @@ const displayCanvas = document.createElement('canvas');
 const displayCtx = displayCanvas.getContext('2d', { willReadFrequently: true });
 const textureCanvas = document.createElement('canvas');
 const textureCtx = textureCanvas.getContext('2d', { willReadFrequently: true });
-const BOUNDARY_COARSE_LCA_MAX = 2;
-const BOUNDARY_MEDIUM_LCA_MAX = 5;
-const BOUNDARY_MEDIUM_MIN_ZOOM = 1.35;
-const BOUNDARY_FINE_MIN_ZOOM = 4;
-const BOUNDARY_LAYERS = ['fine', 'medium', 'coarse', 'surface'];
-const BOUNDARY_SCREEN_STYLES = {
-    fine: { width: 0.6 },
-    medium: { width: 0.85 },
-    coarse: { width: 1.25 },
-    surface: { width: 1.8 },
-};
-const BOUNDARY_RAW_STYLES = {
-    fine: { width: 1 },
-    medium: { width: 0.85 },
-    coarse: { width: 1 },
-    surface: { width: 1.5 },
-};
+const BOUNDARY_STYLE = { width: 1 };
 
 function getDisplayGeometry(W, H, displayTransform) {
     if (displayTransform === 'rotateCW') return { W: H, H: W };
@@ -187,30 +163,16 @@ function ensureOverlayCanvas(overlayCanvas) {
     return { cssW, cssH, dpr };
 }
 
-function createBoundaryBuckets() {
-    return {
-        surface: [],
-        coarse: [],
-        medium: [],
-        fine: [],
-    };
+function shouldDrawBoundary(a, b) {
+    return a !== b && (a > 1 || b > 1);
 }
 
-function boundaryLayerForPair(a, b) {
-    if (a === b || (a <= 1 && b <= 1)) return null;
-    if (a <= 1 || b <= 1) return 'surface';
-    if (!regionTree || typeof regionTree.getLCA !== 'function') return 'medium';
-
-    const lcaDepth = regionTree.getLCA(a, b);
-    if (lcaDepth < 0) return 'medium';
-    if (lcaDepth <= BOUNDARY_COARSE_LCA_MAX) return 'coarse';
-    if (lcaDepth <= BOUNDARY_MEDIUM_LCA_MAX) return 'medium';
-    return 'fine';
+function isBrainAnnotation(regionId) {
+    return regionId > 1;
 }
 
-function pushBoundarySegment(buckets, layer, x1, y1, x2, y2) {
-    if (!layer) return;
-    buckets[layer].push(x1, y1, x2, y2);
+function pushBoundarySegment(segments, x1, y1, x2, y2) {
+    segments.push(x1, y1, x2, y2);
 }
 
 function getBoundarySegmentsForOverlay(annotationData, W, H, sliceKey) {
@@ -218,59 +180,35 @@ function getBoundarySegmentsForOverlay(annotationData, W, H, sliceKey) {
     const key = [
         sliceKey || 'slice',
         W, H,
-        regionTree ? 'hierarchical-screen-segments-v1' : 'fallback-screen-segments-v1',
+        'annotation-adjacency-segments-v1',
     ].join('|');
     if (currentBoundarySegments && currentBoundarySegmentKey === key) return currentBoundarySegments;
 
-    const buckets = createBoundaryBuckets();
+    const segments = [];
     for (let y = 0; y < H; y++) {
         const rowOffset = y * W;
         for (let x = 0; x < W; x++) {
             const index = rowOffset + x;
             const regionId = annotationData[index];
-            if (regionId <= 1) continue;
 
-            if (x === 0) pushBoundarySegment(buckets, 'surface', x, y, x, y + 1);
-            else if (annotationData[index - 1] <= 1) pushBoundarySegment(buckets, 'surface', x, y, x, y + 1);
-            if (y === 0) pushBoundarySegment(buckets, 'surface', x, y, x + 1, y);
-            else if (annotationData[index - W] <= 1) pushBoundarySegment(buckets, 'surface', x, y, x + 1, y);
-            if (x === W - 1) {
-                pushBoundarySegment(buckets, 'surface', x + 1, y, x + 1, y + 1);
-            } else {
-                const rightLayer = boundaryLayerForPair(regionId, annotationData[index + 1]);
-                pushBoundarySegment(buckets, rightLayer, x + 1, y, x + 1, y + 1);
+            if (x < W - 1 && shouldDrawBoundary(regionId, annotationData[index + 1])) {
+                pushBoundarySegment(segments, x + 1, y, x + 1, y + 1);
             }
-            if (y === H - 1) {
-                pushBoundarySegment(buckets, 'surface', x, y + 1, x + 1, y + 1);
-            } else {
-                const bottomLayer = boundaryLayerForPair(regionId, annotationData[index + W]);
-                pushBoundarySegment(buckets, bottomLayer, x, y + 1, x + 1, y + 1);
+            if (y < H - 1 && shouldDrawBoundary(regionId, annotationData[index + W])) {
+                pushBoundarySegment(segments, x, y + 1, x + 1, y + 1);
             }
         }
     }
 
     currentBoundarySegmentKey = key;
-    currentBoundarySegments = Object.fromEntries(
-        Object.entries(buckets).map(([layer, segments]) => [layer, new Float32Array(segments)]),
-    );
+    currentBoundarySegments = new Float32Array(segments);
     return currentBoundarySegments;
 }
 
-function shouldDrawBoundaryLayer(layer, isRaw = false) {
-    if (layer === 'surface' || layer === 'coarse') return true;
-    const viewport = getSliceViewportState();
-    if (viewport.isInteracting) return false;
-    const zoom = Math.max(1, viewport.zoom || 1);
-    if (layer === 'medium') return zoom >= BOUNDARY_MEDIUM_MIN_ZOOM;
-    if (layer === 'fine') return zoom >= BOUNDARY_FINE_MIN_ZOOM;
-    return true;
-}
-
-function getBoundaryRawStyle(layer, scaleOverride = null) {
+function getBoundaryRawStyle(scaleOverride = null) {
     const viewport = getSliceViewportState();
     const scale = Math.max(0.05, scaleOverride ?? viewport.scale ?? 1);
-    const screenStyle = BOUNDARY_SCREEN_STYLES[layer] || BOUNDARY_RAW_STYLES[layer];
-    const width = Math.max(1, screenStyle.width / scale);
+    const width = Math.max(1, BOUNDARY_STYLE.width / scale);
     return { width };
 }
 
@@ -296,13 +234,7 @@ function drawBoundarySegmentLayer(ctx, segments, W, H, displayTransform, style) 
 
 function drawBoundarySegments(ctx, segmentLayers, W, H, displayTransform) {
     if (!segmentLayers) return;
-    for (const layer of BOUNDARY_LAYERS) {
-        if (!shouldDrawBoundaryLayer(layer)) continue;
-        drawBoundarySegmentLayer(
-            ctx, segmentLayers[layer], W, H, displayTransform,
-            BOUNDARY_SCREEN_STYLES[layer],
-        );
-    }
+    drawBoundarySegmentLayer(ctx, segmentLayers, W, H, displayTransform, BOUNDARY_STYLE);
 }
 
 function drawBoundarySegmentLayerRaw(ctx, segments, W, H, displayTransform, style) {
@@ -325,22 +257,12 @@ function drawBoundarySegmentLayerRaw(ctx, segments, W, H, displayTransform, styl
 
 function drawBoundarySegmentsRaw(ctx, segmentLayers, W, H, displayTransform) {
     if (!segmentLayers) return;
-    for (const layer of BOUNDARY_LAYERS) {
-        if (!shouldDrawBoundaryLayer(layer, true)) continue;
-        drawBoundarySegmentLayerRaw(
-            ctx, segmentLayers[layer], W, H, displayTransform, getBoundaryRawStyle(layer),
-        );
-    }
+    drawBoundarySegmentLayerRaw(ctx, segmentLayers, W, H, displayTransform, getBoundaryRawStyle());
 }
 
 function drawBoundarySegmentsForTexture(ctx, segmentLayers, W, H) {
     if (!segmentLayers) return;
-    for (const layer of BOUNDARY_LAYERS) {
-        if (layer === 'fine') continue;
-        drawBoundarySegmentLayerRaw(
-            ctx, segmentLayers[layer], W, H, 'none', getBoundaryRawStyle(layer, 1),
-        );
-    }
+    drawBoundarySegmentLayerRaw(ctx, segmentLayers, W, H, 'none', getBoundaryRawStyle(1));
 }
 
 function drawBoundaryOverlay(ctx, overlayState) {
@@ -353,9 +275,7 @@ function drawBoundaryOverlay(ctx, overlayState) {
 }
 
 function boundaryVisibilityKey() {
-    return BOUNDARY_LAYERS
-        .filter(layer => shouldDrawBoundaryLayer(layer))
-        .join(',');
+    return 'all';
 }
 
 function boundaryViewportKey() {
@@ -508,7 +428,8 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
     const baseImageKey = [
         currentSliceKey, W, H,
         layerMode,
-        0.9.toFixed(3),
+        'annotation-rgb-exact',
+        'alpha-annotation-id-gt-1',
         hasRenderedRgba ? `backend-rgba-${currentRenderedRgbaMode}` : 'raster-only',
     ].join('|');
 
@@ -517,14 +438,12 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
         if (hasRenderedRgba) {
             imgData = new ImageData(new Uint8ClampedArray(currentRenderedRgba), W, H);
         } else {
-            const alphaMask = currentAnnotationData
-                ? buildAlphaMask(currentAnnotationData, W, H, 1)
-                : null;
-
             imgData = ctx2d.createImageData(W, H);
             for (let i = 0; i < currentSliceData.length; i++) {
                 const idx = i * 4;
-                const isBrain = alphaMask ? alphaMask[i] === 1 : true;
+                const isBrain = currentAnnotationData
+                    ? isBrainAnnotation(currentAnnotationData[i])
+                    : true;
                 if (!isBrain) {
                     imgData.data[idx] = 0;
                     imgData.data[idx + 1] = 0;
@@ -540,12 +459,12 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
                     r = gray; g = gray; b = gray;
                 } else if (layerMode === 'annotation' && currentAnnotationData) {
                     const regionIndex = currentAnnotationData[i];
-                    if (regionIndex > 1) {
+                    if (isBrainAnnotation(regionIndex)) {
                         const info = brainDict[regionIndex];
                         if (info && info.rgb) {
-                            r = info.rgb[0] * 0.9;
-                            g = info.rgb[1] * 0.9;
-                            b = info.rgb[2] * 0.9;
+                            r = info.rgb[0];
+                            g = info.rgb[1];
+                            b = info.rgb[2];
                         }
                     }
                 }

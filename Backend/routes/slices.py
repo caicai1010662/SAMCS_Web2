@@ -9,14 +9,12 @@ from collections import OrderedDict
 #     GET /get_bregma_slice             灰度切片 (Nissl 模板 uint16)
 #     GET /get_bregma_annotation_slice  标注切片 (脑区标签 int16)
 #     GET /get_rendered_slice           预渲染 RGBA 切片
-#     GET /get_slice_contours           脑区轮廓路径 (JSON)
 #     GET /get_slice_label_components   连通域标签锚点 (JSON)
 #
 #   探针对齐切片（斜切面，沿电极轴线展开）：
 #     GET /get_probe_slice              灰度切片
 #     GET /get_probe_annotation_slice   标注切片
 #     GET /get_rendered_probe_slice     预渲染 RGBA
-#     GET /get_probe_slice_contours     轮廓路径 (JSON)
 #     GET /get_probe_slice_label_components 标签锚点 (JSON)
 #
 #   CCF 原始切片（体素坐标系，零变换，性能最优）：
@@ -38,7 +36,7 @@ from core.coord import (
     VALID_PLANES, AP_SIZE, DV_SIZE, ML_SIZE,
 )
 from core.slice_rendering import (
-    build_contour_paths, label_components, render_slice_rgba,
+    label_components, render_slice_rgba,
 )
 
 router = APIRouter()
@@ -214,16 +212,6 @@ def register_slice_routes(app, template_volume, annotation_volume):
         )
         return Response(content=rgba.tobytes(), media_type="application/octet-stream")
 
-    @router.get("/get_slice_contours")
-    def get_slice_contours(plane: str = "coronal", ap: float = 0, ml: float = 0,
-                           dv: float = 0, bl: float = 4.1):
-        _validate_bregma_slice_request(plane, bl)
-        key = ("contours",) + _bregma_slice_key("annotation", plane, ap, ml, dv, bl)
-        return _cache_get_or_set(
-            key,
-            lambda: build_contour_paths(_get_bregma_annotation(plane, ap, ml, dv, bl)),
-        )
-
     @router.get("/get_slice_label_components")
     def get_slice_label_components(plane: str = "coronal", ap: float = 0, ml: float = 0,
                                    dv: float = 0, bl: float = 4.1, min_area: int = 80):
@@ -273,16 +261,6 @@ def register_slice_routes(app, template_volume, annotation_volume):
             ),
         )
         return Response(content=rgba.tobytes(), media_type="application/octet-stream")
-
-    @router.get("/get_probe_slice_contours")
-    def get_probe_slice_contours(ap: float = 0, ml: float = 0, dv: float = 0,
-                                 pitch: float = 90, rot: float = 0, bl: float = 4.1):
-        _validate_probe_slice_request(bl, pitch, rot)
-        key = ("contours",) + _probe_slice_key("annotation", ap, ml, dv, pitch, rot, bl)
-        return _cache_get_or_set(
-            key,
-            lambda: build_contour_paths(_get_probe_annotation(ap, ml, dv, pitch, rot, bl)),
-        )
 
     @router.get("/get_probe_slice_label_components")
     def get_probe_slice_label_components(ap: float = 0, ml: float = 0, dv: float = 0,

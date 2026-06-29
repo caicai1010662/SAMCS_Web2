@@ -9,7 +9,7 @@
     coord.py           - Bregma <-> CCF 坐标变换、切片网格、采样
     volumes.py         - numpy 全量加载体数据到 RAM
     probe_sampling.py  - 探针轨迹脑区采样与 ContactPoint 搜索
-    slice_rendering.py - 切片 RGBA 渲染与脑区轮廓路径提取
+    slice_rendering.py - 切片 RGBA 渲染与标签锚点提取
 """
 
 from core.config import (

@@ -45,7 +45,7 @@ computeSliceLabels()
 
 ## 四、已知局限
 
-1. 所有标签同等对待，无层级区分（未利用 `brainDict[id].depth` 和 `region-tree.js`）
+1. 所有标签同等对待，无层级区分（未利用 `brainDict[id].depth`）
 2. 标签与轮廓独立渲染，无协调
 3. 贪心放置，无引线机制，标签只能放在质心附近
 4. 样式单一（统一红色）

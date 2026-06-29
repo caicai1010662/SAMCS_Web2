@@ -13,7 +13,7 @@
 // 探针状态读取与派生计算在 probe-state.js 中，
 // UI 文本更新在 ui-state.js 中，
 // 3D 渲染逻辑分散在 three-scene / brain-model / probe-model / slice-3d 中，
-// 2D 渲染逻辑在 slice-2d / slice-boundary 中，
+// 2D 渲染逻辑在 slice-2d 中，
 // 探针条带在 probe-areas / probe-area-strip 中。
 //
 // =============================================================================
@@ -27,11 +27,10 @@ import {
 } from './slice-3d.js';
 import {
     currentSliceData,
-    currentBaseImageData, invalidateBaseLayer, setLayerMode, setRegionTree,
+    currentBaseImageData, invalidateBaseLayer, setLayerMode,
     draw2DFromCurrentCoords, drawSliceForPlane, redrawSliceOverlay,
     renderSliceBoundaryLayer, setBoundaryCanvas,
 } from './slice-2d.js';
-import { buildRegionTree } from './region-tree.js';
 import {
     probeAreaSegments, fetchProbeAreas,
     update3DProbeShaftColors, drawProbeAreaStrip,
@@ -183,9 +182,6 @@ async function autoLoadDictionary() {
                     brainDict[index + 1] = row;
                 });
                 console.log('Brain dictionary loaded:', Object.keys(brainDict).length, 'records');
-                const regionTree = buildRegionTree(brainDict);
-                setRegionTree(regionTree);
-                console.log('Region tree built:', regionTree.parentMap.size, 'nodes');
                 invalidateBaseLayer();
                 updateKinematics();
             },
@@ -565,13 +561,6 @@ function _onSliceEnhancementsReady(event) {
     if (detail.baseChanged) {
         triggerDraw2D();
         return;
-    }
-    if (detail.contoursChanged) {
-        renderSliceBoundaryLayer(true);
-        if (threePane.classList.contains('active')) {
-            triggerDraw2D();
-            return;
-        }
     }
     if (detail.labelsChanged) {
         window.setTimeout(() => redrawSliceOverlay(overlayCtx2d, overlayCanvas2d, ctx2d), 80);

@@ -1,43 +1,11 @@
-# 层级化脑区轮廓渲染 - 设计方案与当前状态
+# 脑区轮廓绘制 - 当前原则与实现
 
-> 最后更新：2026-06-28
-> 用途：记录层级化轮廓的设计概念及当前实际渲染管线状态
+> 最后更新：2026-06-29
+> 当前策略：完全遵从 annotation 切片数据，不做平滑、路径简化、本体树分层或视觉补造。
 
----
+## 一、第一性原则
 
-## 一、设计概念
-
-利用 Allen CCF v3 本体树的 LCA（最近公共祖先）深度，将脑区边界按解剖层级分类：
-
-```
-LCA 深度                       -> 边界层级  -> 视觉权重
-LCA = 0 (大脑表面/脑外)        -> surface   -> 最粗 (radius=2)
-LCA <= 2 (跨大区，如 Cerebrum) -> coarse    -> 粗线 (radius=1)
-LCA <= 5 (中层级)             -> medium    -> 单像素
-LCA > 5 (细粒度，同父亚区)      -> fine      -> 单像素
-```
-
-核心参数：
-
-| 参数 | 值 | 依据 |
-|------|-----|------|
-| `COARSE_LCA_MAX` | 2 | Allen CCF v3 中 depth<=2 对应 basic cell groups / cerebrum 等大区 |
-| `MEDIUM_LCA_MAX` | 5 | depth 3~5 对应 cortex / thalamus 等亚区 |
-| surface radius | 2 | 大脑外轮廓需要最强视觉权重 |
-
-依赖：`region-tree.js`（已实现）、`slice-boundary.js` 中的 `buildHierarchicalBoundaryMasks()`（已实现但未激活）。
-
-## 二、当前实际状态
-
-### 架构
-
-当前渲染管线使用**两套独立的系统**：
-
-**基底图层** — 无轮廓描边。`slice-2d.js` 仅导入 `buildAlphaMask` 用于透明度蒙版。
-
-**覆盖层** — 轮廓描边发生在独立的覆盖层 Canvas 上，通过 `getBoundarySegmentsForOverlay()` 生成线段，再由 `drawBoundarySegments()` 绘制。这是当前唯一生效的轮廓系统。
-
-### 实际规则
+脑区轮廓只来自 annotation 切片中相邻像素的标签差异：
 
 ```js
 function shouldDrawBoundary(a, b) {
@@ -45,36 +13,82 @@ function shouldDrawBoundary(a, b) {
 }
 ```
 
-| 相邻像素关系 | 画线 |
-|-------------|------|
-| 脑组织 A vs 脑组织 B（不同 ID） | 是 |
-| 脑组织 vs 脑外 | 是 |
-| 脑外 vs 脑外 | 否 |
-| 相同脑区 ID | 否 |
+规则：
 
-### 轮廓样式
+| 相邻像素关系 | 是否画线 |
+| --- | --- |
+| 脑区 A vs 脑区 B，不同 ID | 是 |
+| 脑组织 vs 脑外/背景 | 是 |
+| 脑外/背景 vs 脑外/背景 | 否 |
+| 相同 annotation ID | 否 |
 
-全部轮廓统一为黑色，不区分层级。2D 大图线宽可调，3D 切片线宽固定 1px。
+这里不判断 `surface / coarse / medium / fine`，不使用 Allen ontology 的 LCA 深度，也不根据缩放级别隐藏某些层级。annotation 中是什么边界，界面就显示什么边界。
 
-### 休眠代码
+## 二、当前绘制流程
 
-`slice-boundary.js` 中以下函数已实现但从未被调用：
+```text
+currentAnnotationData
+  -> getBoundarySegmentsForOverlay()
+  -> 扫描右邻居和下邻居
+  -> annotation ID 不同则生成一条像素边界线段
+  -> drawBoundarySegments()
+  -> Canvas overlay 绘制黑色 1px 方头直角线
+```
 
-| 函数 | 状态 |
-|------|------|
-| `buildHierarchicalBoundaryMasks()` | 未调用 |
-| `drawDilatedBoundary()` | 未调用 |
-| `drawBoundaryPixels()` | 未调用 |
+关键文件：
 
-### 与设计方案的差异
+| 文件 | 当前职责 |
+| --- | --- |
+| `Frontend/js/slice-2d.js` | 当前唯一生效的 2D/3D 切片轮廓绘制管线 |
+| `Backend/core/slice_rendering.py` | 只负责 RGBA 渲染和标签锚点，不再提供 contour API |
+| `Frontend/js/slice-labels.js` | 只负责文字标签放置，不影响 annotation 或轮廓 |
 
-设计方案（第一节）采用像素掩码合成方式，在基底图层上直接绘制层级化轮廓。当前实际系统采用线段覆盖层方式，两个系统的架构完全不同。方案的代码虽已实现（`region-tree.js` + `slice-boundary.js` 中的相关函数），但渲染管线从未接入。
+## 三、样式
 
-## 三、关键文件
+所有脑区轮廓使用统一样式：
 
-| 文件 | 内容 |
-|------|------|
-| [region-tree.js](../Frontend/js/region-tree.js) | 本体树查询（已实现，活跃） |
-| [slice-boundary.js](../Frontend/js/slice-boundary.js) | 边界检测 + 层级掩码（部分休眠） |
-| [slice-2d.js](../Frontend/js/slice-2d.js) | 覆盖层轮廓渲染（当前生效） |
-| [slice-contour-path.js](../Frontend/js/slice-contour-path.js) | 轮廓路径简化 |
+```js
+const BOUNDARY_STYLE = { width: 1 };
+```
+
+绘制属性：
+
+```js
+ctx.strokeStyle = '#000000';
+ctx.lineWidth = 1;
+ctx.lineCap = 'square';
+ctx.lineJoin = 'miter';
+```
+
+设计目的：
+
+- 不用不同线宽表达层级。
+- 不加白色 halo。
+- 不做圆角。
+- 不做路径平滑。
+- 保留 annotation 像素边界的台阶、直角和离散形态。
+
+## 四、明确不做的操作
+
+| 操作 | 状态 | 原因 |
+| --- | --- | --- |
+| LCA 分层 | 不做 | 轮廓应忠实 annotation，不引入本体树解释 |
+| surface/coarse/medium/fine 视觉差异 | 不做 | 所有 annotation 边界同等表达 |
+| 按 zoom 隐藏 medium/fine | 不做 | 不因视图状态改变 annotation 边界完整性 |
+| 线段拼接成连续路径 | 不做 | 会改变原始像素边界表达 |
+| RDP 简化 | 不做 | 会丢失 annotation 的离散几何细节 |
+| 圆角/平滑/halo | 不做 | 避免美化造成非 atlas 原貌 |
+| 前端请求 `/get_slice_contours` | 已下线 | 轮廓直接由已加载 annotationData 得到 |
+
+## 五、已清理的历史遗留
+
+以下旧能力已经从项目中移除，避免被误用为科研轮廓依据：
+
+- `Frontend/js/region-tree.js`
+- `Frontend/js/slice-contour-path.js`
+- `Frontend/js/slice-boundary.js`
+- 后端 `/get_slice_contours`
+- 后端 `/get_probe_slice_contours`
+- 后端 `build_contour_paths()` 及 LCA/RDP 相关逻辑
+
+当前产品判断是：**轮廓显示以 annotation 邻接关系为准，宁可保留像素级台阶和斑点，也不做视觉修饰。**

@@ -20,7 +20,6 @@
 | `GET /get_bregma_slice` | - | 灰度 uint16 原始字节 |
 | `GET /get_bregma_annotation_slice` | - | 标注 int16 原始字节 |
 | `GET /get_rendered_slice` | `mode`(template/annotation) | RGBA uint8 原始字节 |
-| `GET /get_slice_contours` | - | `{ surface, coarse, medium, fine: [{closed, points}] }` |
 | `GET /get_slice_label_components` | `min_area`(默认 80) | `{ components: [{regionId, area, anchorX, anchorY, ...}] }` |
 
 ## 3. 探针对齐切片
@@ -32,7 +31,6 @@
 | `GET /get_probe_slice` | - | 灰度 uint16 |
 | `GET /get_probe_annotation_slice` | - | 标注 int16 |
 | `GET /get_rendered_probe_slice` | `mode` | RGBA uint8 |
-| `GET /get_probe_slice_contours` | - | 轮廓路径 JSON（同上） |
 | `GET /get_probe_slice_label_components` | `min_area` | 连通域 JSON（同上） |
 
 ## 4. CCF 原始切片

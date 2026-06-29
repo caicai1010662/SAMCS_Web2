@@ -19,7 +19,7 @@ FastAPI (uvicorn)
     core/coord.py              坐标变换 (Bregma <-> CCF)
     core/probe_sampling.py     探针采样 + ContactPoint
     core/volumes.py            体数据加载
-    core/slice_rendering.py    切片渲染 + 轮廓提取
+    core/slice_rendering.py    切片 RGBA 渲染 + 标签锚点
     core/config.py             路径与端口配置
 ```
 
@@ -32,7 +32,7 @@ FastAPI (uvicorn)
 | `core/volumes.py` | 全量加载 4.6 GB 体数据到 RAM，备用 mmap 模式 |
 | `core/coord.py` | Bregma <-> CCF 双向变换、切片网格生成、最近邻采样，纯算法无 HTTP 依赖 |
 | `core/probe_sampling.py` | 探针轴线脑区采样 (0.001mm 步长)、游程压缩分段、ContactPoint 搜索 |
-| `core/slice_rendering.py` | RGBA 渲染、层级化轮廓路径提取、连通域标签锚点 |
+| `core/slice_rendering.py` | RGBA 渲染、连通域标签锚点 |
 | `routes/static.py` | `GET /` `/favicon.ico` + StaticFiles 挂载，无体数据依赖 |
 | `routes/slices.py` | 12 个切片端点，闭包注入体数据，含 64 项 LRU 缓存 |
 | `routes/regions.py` | `get_voxel` `get_probe_areas` `get_surface_contact`，同闭包注入模式 |
@@ -52,10 +52,7 @@ app.js (编排入口 - 事件绑定 + 运动学主循环)
   +-- collision-detect.js  ContactPoint 检测 + 3D 标记
   +-- probe-areas.js       探针脑区条带获取
   |     +-- probe-area-strip.js 条带 Canvas 渲染
-  +-- region-tree.js       Allen CCF 本体树 (parent/depth/LCA)
   +-- slice-2d.js          2D 切片渲染管线
-  |     +-- slice-boundary.js       边界检测 + alpha 蒙版
-  |     +-- slice-contour-path.js   轮廓路径简化
   |     +-- slice-labels.js         脑区标签放置
   |     +-- slice-viewport.js       缩放/平移视口
   +-- slice-3d.js          3D 切片平面 (Canvas -> Texture)
