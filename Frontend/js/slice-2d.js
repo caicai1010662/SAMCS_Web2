@@ -12,7 +12,6 @@
 import { getSliceGeometry } from './coords.js';
 import { getLruCache, setLruCache, SLICE_CACHE_LIMIT } from './cache.js';
 import { buildAlphaMask } from './slice-boundary.js';
-import { buildContourPathLayers } from './slice-contour-path.js';
 import { computeSliceLabels } from './slice-labels.js';
 import { getSliceViewportState, sliceToScreenPoint } from './slice-viewport.js';
 
@@ -23,7 +22,6 @@ export let currentAnnotationData = null;
 let currentSliceEntryKey = '';
 let currentRenderedRgba = null;
 let currentRenderedRgbaMode = '';
-let currentContourPathLayers = null;
 let currentLabelComponents = null;
 export let layerMode = 'template';
 
@@ -83,7 +81,6 @@ export function useSliceData(cacheKey, sliceEntry, setState) {
     currentAnnotationData = sliceEntry.annotation;
     currentRenderedRgba = sliceEntry.rgba || null;
     currentRenderedRgbaMode = sliceEntry.rgbaMode || '';
-    currentContourPathLayers = sliceEntry.contours || null;
     currentLabelComponents = sliceEntry.labelComponents || null;
     invalidateBaseLayer();
 }
@@ -103,13 +100,6 @@ export function applySliceEnhancements(cacheKey, enhancements = {}) {
         detail.baseChanged = true;
     }
     if (enhancements.rgbaMode) currentRenderedRgbaMode = enhancements.rgbaMode;
-    if (enhancements.contours) {
-        currentContourPathLayers = enhancements.contours;
-        invalidateBoundaryLayer();
-        currentSlice3DImageKey = '';
-        currentSlice3DImageData = null;
-        detail.contoursChanged = true;
-    }
     if (enhancements.labelComponents) {
         currentLabelComponents = enhancements.labelComponents;
         detail.labelsChanged = true;
@@ -136,8 +126,8 @@ const BOUNDARY_LAYERS = ['fine', 'medium', 'coarse', 'surface'];
 const BOUNDARY_SCREEN_STYLES = {
     fine: { width: 0.6 },
     medium: { width: 0.85 },
-    coarse: { width: 1.25, haloWidth: 2.4 },
-    surface: { width: 1.8, haloWidth: 3.2 },
+    coarse: { width: 1.25 },
+    surface: { width: 1.8 },
 };
 const BOUNDARY_RAW_STYLES = {
     fine: { width: 1 },
@@ -145,9 +135,6 @@ const BOUNDARY_RAW_STYLES = {
     coarse: { width: 1 },
     surface: { width: 1.5 },
 };
-const ATLAS_VOXEL_SIZE_UM = 10;
-const BOUNDARY_QUANTIZATION_ERROR_VOXELS = 0.5;
-const BOUNDARY_PATH_TOLERANCE_ATLAS = BOUNDARY_QUANTIZATION_ERROR_VOXELS;
 
 function getDisplayGeometry(W, H, displayTransform) {
     if (displayTransform === 'rotateCW') return { W: H, H: W };
@@ -284,10 +271,7 @@ function getBoundaryRawStyle(layer, scaleOverride = null) {
     const scale = Math.max(0.05, scaleOverride ?? viewport.scale ?? 1);
     const screenStyle = BOUNDARY_SCREEN_STYLES[layer] || BOUNDARY_RAW_STYLES[layer];
     const width = Math.max(1, screenStyle.width / scale);
-    const haloWidth = screenStyle.haloWidth
-        ? Math.max(width, screenStyle.haloWidth / scale)
-        : 0;
-    return { width, haloWidth };
+    return { width };
 }
 
 function drawBoundarySegmentLayer(ctx, segments, W, H, displayTransform, style) {
@@ -321,64 +305,6 @@ function drawBoundarySegments(ctx, segmentLayers, W, H, displayTransform) {
     }
 }
 
-function getBoundaryPathToleranceAtlas() {
-    return BOUNDARY_PATH_TOLERANCE_ATLAS;
-}
-
-function drawContinuousBoundaryPath(ctx, path, W, H, displayTransform) {
-    const points = path.points;
-    if (!points || points.length < 4) return;
-    const count = points.length / 2;
-    const toScreen = (index) => {
-        const rawIndex = index * 2;
-        const displayPoint = transformDisplayCoord(
-            points[rawIndex], points[rawIndex + 1], W, H, displayTransform,
-        );
-        return sliceToScreenPoint(displayPoint.x, displayPoint.y);
-    };
-
-    const first = toScreen(0);
-    ctx.moveTo(first.x, first.y);
-    for (let i = 1; i < count; i++) {
-        const point = toScreen(i);
-        ctx.lineTo(point.x, point.y);
-    }
-    if (path.closed) ctx.closePath();
-}
-
-function drawBoundaryPathLayer(ctx, paths, W, H, displayTransform, style) {
-    if (!paths || paths.length === 0) return;
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    for (const path of paths) {
-        drawContinuousBoundaryPath(ctx, path, W, H, displayTransform);
-    }
-    if (style.haloWidth && style.haloWidth > style.width) {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-        ctx.lineWidth = style.haloWidth;
-        ctx.stroke();
-    }
-    ctx.strokeStyle = '#000000';
-    ctx.lineWidth = style.width;
-    ctx.stroke();
-    ctx.restore();
-}
-
-function drawBoundaryPaths(ctx, pathLayers, W, H, displayTransform) {
-    if (!pathLayers) return false;
-    let drewAny = false;
-    for (const layer of BOUNDARY_LAYERS) {
-        if (!shouldDrawBoundaryLayer(layer)) continue;
-        const paths = pathLayers[layer];
-        if (!paths || paths.length === 0) continue;
-        drawBoundaryPathLayer(ctx, paths, W, H, displayTransform, BOUNDARY_SCREEN_STYLES[layer]);
-        drewAny = true;
-    }
-    return drewAny;
-}
-
 function drawBoundarySegmentLayerRaw(ctx, segments, W, H, displayTransform, style) {
     if (!segments || segments.length === 0) return;
     ctx.save();
@@ -407,47 +333,6 @@ function drawBoundarySegmentsRaw(ctx, segmentLayers, W, H, displayTransform) {
     }
 }
 
-function drawRawBoundaryPath(ctx, path, W, H, displayTransform) {
-    const points = path.points;
-    if (!points || points.length < 4) return;
-    const count = points.length / 2;
-    const first = transformDisplayCoord(points[0], points[1], W, H, displayTransform);
-    ctx.moveTo(first.x, first.y);
-    for (let i = 1; i < count; i++) {
-        const index = i * 2;
-        const point = transformDisplayCoord(points[index], points[index + 1], W, H, displayTransform);
-        ctx.lineTo(point.x, point.y);
-    }
-    if (path.closed) ctx.closePath();
-}
-
-function drawBoundaryPathsRaw(ctx, pathLayers, W, H, displayTransform) {
-    if (!pathLayers) return false;
-    let drewAny = false;
-    for (const layer of BOUNDARY_LAYERS) {
-        if (!shouldDrawBoundaryLayer(layer, true)) continue;
-        const paths = pathLayers[layer];
-        if (!paths || paths.length === 0) continue;
-        const style = getBoundaryRawStyle(layer);
-        ctx.save();
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        for (const path of paths) drawRawBoundaryPath(ctx, path, W, H, displayTransform);
-        if (style.haloWidth && style.haloWidth > style.width) {
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-            ctx.lineWidth = style.haloWidth;
-            ctx.stroke();
-        }
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = style.width;
-        ctx.stroke();
-        ctx.restore();
-        drewAny = true;
-    }
-    return drewAny;
-}
-
 function drawBoundarySegmentsForTexture(ctx, segmentLayers, W, H) {
     if (!segmentLayers) return;
     for (const layer of BOUNDARY_LAYERS) {
@@ -458,55 +343,13 @@ function drawBoundarySegmentsForTexture(ctx, segmentLayers, W, H) {
     }
 }
 
-function drawBoundaryPathsForTexture(ctx, pathLayers, W, H) {
-    if (!pathLayers) return false;
-    let drewAny = false;
-    for (const layer of BOUNDARY_LAYERS) {
-        if (layer === 'fine') continue;
-        const paths = pathLayers[layer];
-        if (!paths || paths.length === 0) continue;
-        const style = getBoundaryRawStyle(layer, 1);
-        ctx.save();
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        for (const path of paths) drawRawBoundaryPath(ctx, path, W, H, 'none');
-        if (style.haloWidth && style.haloWidth > style.width) {
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-            ctx.lineWidth = style.haloWidth;
-            ctx.stroke();
-        }
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = style.width;
-        ctx.stroke();
-        ctx.restore();
-        drewAny = true;
-    }
-    return drewAny;
-}
-
 function drawBoundaryOverlay(ctx, overlayState) {
     if (!overlayState.annotationData) return;
     const { W, H, displayTransform } = overlayState;
-    let segments = null;
-    let paths = currentContourPathLayers;
-    if (!paths) {
-        segments = getBoundarySegmentsForOverlay(
-            overlayState.annotationData, W, H, overlayState.currentSliceKey,
-        );
-        paths = buildContourPathLayers(segments, {
-            layers: BOUNDARY_LAYERS,
-            toleranceAtlas: getBoundaryPathToleranceAtlas(),
-        });
-    }
-    if (!drawBoundaryPaths(ctx, paths, W, H, displayTransform)) {
-        if (!segments) {
-            segments = getBoundarySegmentsForOverlay(
-                overlayState.annotationData, W, H, overlayState.currentSliceKey,
-            );
-        }
-        drawBoundarySegments(ctx, segments, W, H, displayTransform);
-    }
+    const segments = getBoundarySegmentsForOverlay(
+        overlayState.annotationData, W, H, overlayState.currentSliceKey,
+    );
+    drawBoundarySegments(ctx, segments, W, H, displayTransform);
 }
 
 function boundaryVisibilityKey() {
@@ -543,7 +386,7 @@ export function renderSliceBoundaryLayer(force = false) {
         W,
         H,
         displayTransform,
-        currentContourPathLayers ? 'backend-contours' : 'frontend-contours',
+        'raw-segments',
         boundaryVisibilityKey(),
         boundaryViewportKey(),
     ].join('|');
@@ -564,8 +407,7 @@ function getSlice3DImageData(baseImageData, W, H, currentSliceKey) {
     const key = [
         currentSliceKey,
         currentBaseImageKey,
-        currentContourPathLayers ? 'backend-contours' : 'frontend-contours',
-        '3d-boundary-v1',
+        'raw-segments-3d-boundary-v1',
     ].join('|');
     if (currentSlice3DImageData && currentSlice3DImageKey === key) {
         return currentSlice3DImageData;
@@ -579,21 +421,8 @@ function getSlice3DImageData(baseImageData, W, H, currentSliceKey) {
     textureCtx.clearRect(0, 0, W, H);
     textureCtx.putImageData(baseImageData, 0, 0);
 
-    let segments = null;
-    let paths = currentContourPathLayers;
-    if (!paths) {
-        segments = getBoundarySegmentsForOverlay(currentAnnotationData, W, H, currentSliceKey);
-        paths = buildContourPathLayers(segments, {
-            layers: BOUNDARY_LAYERS,
-            toleranceAtlas: getBoundaryPathToleranceAtlas(),
-        });
-    }
-    if (!drawBoundaryPathsForTexture(textureCtx, paths, W, H)) {
-        if (!segments) {
-            segments = getBoundarySegmentsForOverlay(currentAnnotationData, W, H, currentSliceKey);
-        }
-        drawBoundarySegmentsForTexture(textureCtx, segments, W, H);
-    }
+    const segments = getBoundarySegmentsForOverlay(currentAnnotationData, W, H, currentSliceKey);
+    drawBoundarySegmentsForTexture(textureCtx, segments, W, H);
 
     currentSlice3DImageData = textureCtx.getImageData(0, 0, W, H);
     currentSlice3DImageKey = key;

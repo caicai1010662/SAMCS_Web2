@@ -113,9 +113,6 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
         const renderedUrl = currentPlane === 'probe'
             ? `/get_rendered_probe_slice?${params}&mode=${renderedMode}`
             : `/get_rendered_slice?${params}&mode=${renderedMode}`;
-        const contoursUrl = currentPlane === 'probe'
-            ? `/get_probe_slice_contours?${params}`
-            : `/get_slice_contours?${params}`;
         const labelComponentsUrl = currentPlane === 'probe'
             ? `/get_probe_slice_label_components?${params}&min_area=80`
             : `/get_slice_label_components?${params}&min_area=80`;
@@ -182,7 +179,6 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
             numPixels,
             requestId,
             renderedUrl,
-            contoursUrl,
             labelComponentsUrl,
         });
         return true;
@@ -203,7 +199,6 @@ function scheduleSliceEnhancements({
     numPixels,
     requestId,
     renderedUrl,
-    contoursUrl,
     labelComponentsUrl,
 }) {
     abortSliceEnhancements();
@@ -219,7 +214,6 @@ function scheduleSliceEnhancements({
             requestId,
             controller,
             renderedPromise: fetch(renderedUrl, { signal: controller.signal }),
-            contoursPromise: fetch(contoursUrl, { signal: controller.signal }),
             labelComponentsPromise: fetch(labelComponentsUrl, { signal: controller.signal }),
         }).finally(() => {
             if (activeEnhancementAbortController === controller) {
@@ -248,12 +242,10 @@ async function loadSliceEnhancements({
     requestId,
     controller,
     renderedPromise,
-    contoursPromise,
     labelComponentsPromise,
 }) {
-    const [renderedResult, contoursResult, labelComponentsResult] = await Promise.allSettled([
+    const [renderedResult, labelComponentsResult] = await Promise.allSettled([
         renderedPromise,
-        contoursPromise,
         labelComponentsPromise,
     ]);
 
@@ -266,10 +258,6 @@ async function loadSliceEnhancements({
             enhancements.rgba = new Uint8ClampedArray(renderedBuffer);
             enhancements.rgbaMode = renderedMode;
         }
-    }
-
-    if (contoursResult.status === 'fulfilled' && contoursResult.value.ok) {
-        enhancements.contours = await contoursResult.value.json();
     }
 
     if (labelComponentsResult.status === 'fulfilled' && labelComponentsResult.value.ok) {
