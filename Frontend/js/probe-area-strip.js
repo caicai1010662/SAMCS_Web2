@@ -7,10 +7,26 @@ const AXIS_START = PROBE_AXIS_START_MM;
 const AXIS_END = PROBE_AXIS_END_MM;
 const AXIS_SPAN = AXIS_END - AXIS_START;
 const LABEL_INTERVAL_MM = 0.5;
-const TIP_COLOR = 'rgb(0, 82, 255)';       // 匹配 3D 0x0052FF
-const GUIDE_COLOR = 'rgb(255, 51, 51)';     // 匹配 3D 0xff3333
+// 探针杆蓝色 (#0052FF)、引导线红色 (#FF3333)，与 ContactPoint 标记蓝同源
+const TIP_COLOR = 'rgb(0, 82, 255)';
+const GUIDE_COLOR = 'rgb(255, 51, 51)';
 const SCALE_LABEL_FONT = 'bold 15px Consolas, "Microsoft YaHei", sans-serif';
 const SCALE_LABEL_COLOR = '#111111';
+
+/** 同步 Canvas 分辨率为设备像素比，返回 CSS 显示尺寸 */
+function _ensureDprCanvas(canvas, ctx) {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.floor(rect.width * dpr);
+    const h = Math.floor(rect.height * dpr);
+    const changed = canvas.width !== w || canvas.height !== h;
+    if (changed) {
+        canvas.width = w;
+        canvas.height = h;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    return { width: rect.width, height: rect.height, changed };
+}
 
 function clamp(value, min, max) {
     return Math.min(max, Math.max(min, value));
@@ -22,7 +38,7 @@ function depthToY(depth, padTop, usableH) {
 
 function drawScaleTick(ctx, y, stripX, stripW, tickLen) {
     ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 2.4;  // 匹配 scale frame 的 2px 视觉权重（含抗锯齿补偿 0.4px）
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(stripX, y);
@@ -67,7 +83,7 @@ function drawProbeModel(ctx, padTop, usableH, modelX) {
 
     ctx.lineCap = 'butt';
     ctx.strokeStyle = TIP_COLOR;
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 6;        // 探针杆加粗，与细刻度线形成视觉层次
     ctx.beginPath();
     ctx.moveTo(modelX, padTop);
     ctx.lineTo(modelX, tipY);
@@ -90,7 +106,7 @@ function drawStripScaleFrame(ctx, padTop, usableH, stripX, stripW) {
     ctx.lineWidth = 2;
     ctx.strokeRect(stripX, padTop, stripW, usableH);
 
-    drawKeyLabel(ctx, padTop - 25, 'Unit:mm', stripX + stripW -10);
+    drawKeyLabel(ctx, padTop - 25, 'Unit:mm', stripX + stripW - 10);
 
     getAxisLabels().forEach(value => {
         const y = depthToY(value, padTop, usableH);
@@ -165,21 +181,11 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     const ctx = probeAreaStripCtx;
     const segs = probeAreaSegments.segments;
 
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const w = Math.floor(rect.width * dpr);
-    const h = Math.floor(rect.height * dpr);
-
-    if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-
-    const width = rect.width;
-    const height = rect.height;
+    const { width, height } = _ensureDprCanvas(canvas, ctx);
     ctx.clearRect(0, 0, width, height);
 
+    // 布局分区（基于 265px 设计宽反推的比例，适应不同窗口尺寸）：
+    //   左侧 17% 探针模型 → 中间 24%-71% 为脑区条带 → 右侧留白给刻度标签
     const padTop = Math.max(58, height * 0.065);
     const padBottom = Math.max(42, height * 0.065);
     const modelX = width * 0.17;
@@ -194,16 +200,7 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
 }
 
 export function updateProbeAreaStripSizeView(brainDict, probeAreaSegments) {
-    const rect = probeAreaStripCanvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-
-    const dpr = window.devicePixelRatio || 1;
-    const w = Math.floor(rect.width * dpr);
-    const h = Math.floor(rect.height * dpr);
-    if (probeAreaStripCanvas.width !== w || probeAreaStripCanvas.height !== h) {
-        probeAreaStripCanvas.width = w;
-        probeAreaStripCanvas.height = h;
-        probeAreaStripCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawProbeAreaStripView(brainDict, probeAreaSegments);
-    }
+    const { width, height, changed } = _ensureDprCanvas(probeAreaStripCanvas, probeAreaStripCtx);
+    if (width <= 0 || height <= 0 || !changed) return;
+    drawProbeAreaStripView(brainDict, probeAreaSegments);
 }
