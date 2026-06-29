@@ -30,12 +30,13 @@
 #stereotaxicPanel {
     position: absolute;
     top: 15%;
-    right: 5px;
+    right: 0;
     bottom: 15%;
     z-index: 18;
     display: flex;
     flex-direction: row;
-    transform: translateX(calc(100% - 20px));  /* 默认隐藏，只露箭头 */
+    overflow: hidden;                         /* 收起时裁掉面板内容 */
+    transform: translateX(calc(100% - 20px));  /* 收起：仅显示 20px 折叠箭头 */
     transition: transform 0.15s ease;
 }
 
@@ -52,6 +53,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    box-sizing: border-box;             /* 确保 20px = 含边框的最终宽度 */
     background: var(--bg-glass-88);
     border: 1px solid var(--border-light);
     border-radius: var(--radius-sm) 0 0 var(--radius-sm);
