@@ -594,7 +594,8 @@ document.getElementById('probeStripToggle').addEventListener('click', () => {
 // --- 启动 ---
 
 autoLoadDictionary();
-loadBrainModel('50um');
+const initialBL = parseFloat(document.getElementById('sliderBL').value) || 4.1;
+loadBrainModel('50um', initialBL);
 setBoundaryCanvas(boundaryCanvas2d);
 initSliceViewport(canvasWrapper, canvas2d, {
     onViewportChange: () => {
