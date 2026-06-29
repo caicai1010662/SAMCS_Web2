@@ -91,10 +91,10 @@ const btnSlice3D = document.getElementById('btnSlice3D');
 const stereotaxicPanel = document.getElementById('stereotaxicPanel');
 const probeStripPanel = document.getElementById('probeStripPanel');
 const SLICE_3D_STATES = [
-    { plane: 'coronal', label: '3D冠状' },
-    { plane: 'sagittal', label: '3D矢状' },
-    { plane: 'horizontal', label: '3D水平' },
-    { plane: 'probe', label: '3D探针' },
+    { plane: 'coronal', label: '3D Coronal' },
+    { plane: 'sagittal', label: '3D Sagittal' },
+    { plane: 'horizontal', label: '3D Horizontal' },
+    { plane: 'probe', label: '3D Probe' },
 ];
 
 function getCurrentSlice3DStateIndex() {
@@ -514,8 +514,8 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
 // 右下角图层切换（灰度模板 <-> 脑区着色）
 const btnLayer = document.getElementById('btnLayer');
 const LAYER_STATES = [
-    { label: '灰度模板', mode: 'template' },
-    { label: '脑区着色', mode: 'annotation' },
+    { label: 'Template', mode: 'template' },
+    { label: 'Annotation', mode: 'annotation' },
 ];
 let layerStateIdx = 0;
 
@@ -535,7 +535,7 @@ btnBrain.addEventListener('click', function () {
     const nextVisible = !brainMesh.visible;
     brainMesh.visible = nextVisible;
     axesGroup.visible = nextVisible;
-    this.textContent = nextVisible ? '模型显示' : '模型隐藏';
+    this.textContent = nextVisible ? 'Show Model' : 'Hide Model';
     this.classList.add('active');
 });
 
