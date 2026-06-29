@@ -1,12 +1,12 @@
 /* ==========================================================================
    views-3d.css  -  3D 脑模型视图
 
-   本文件定义 Three.js 3D 视口及相关叠加控件：
+   本文件定义 3D 视口及所有叠加控件：
      - 3D 渲染容器 (#threejs-container)
-     - 脑区信息显示 (#regionInfo3d)  -  简称-全称，右上角
-
-   注：探针立体定位参数（AP/ML/DV 等滑块）已移至右侧 #sidebar，
-       其样式由 layout.css + controls.css 统一管理。
+     - 立体定位面板 (#stereotaxicPanel) — 右侧可折叠
+     - 切面切换按钮 (#sliceViewBtns) — 左下方
+     - 图层切换按钮 (#overlayToggles) — 右下角
+     - 脑区信息 (#regionInfo3d) + ContactPoint — 右上角
 
    依赖: tokens.css, controls.css (.btn-segmented)
    ========================================================================== */
@@ -168,7 +168,6 @@
     background: var(--bg-glass);
     border: 1px solid var(--border-light);
     border-radius: var(--radius-sm);
-
 }
 
 #sliceViewBtns button.active {
