@@ -29,7 +29,12 @@ export let probeAreaSegments = { segments: [], insertion_depth: 0 };
 let _brainDict = null;
 let currentProbeAreasKey = '';
 
-// --- 数据获取器 ---
+function _onProbeAreasData(data, cacheKey) {
+    currentProbeAreasKey = cacheKey;
+    probeAreaSegments = data;
+    update3DProbeShaftColors();
+    drawProbeAreaStripView(_brainDict, probeAreaSegments);
+}
 
 const probeAreasFetcher = createCachedFetcher({
     cache: new Map(),
@@ -48,19 +53,8 @@ const probeAreasFetcher = createCachedFetcher({
         };
     },
 
-    onCacheHit: (data, cacheKey) => {
-        currentProbeAreasKey = cacheKey;
-        probeAreaSegments = data;
-        update3DProbeShaftColors();
-        drawProbeAreaStripView(_brainDict, probeAreaSegments);
-    },
-
-    onSuccess: (data, cacheKey) => {
-        currentProbeAreasKey = cacheKey;
-        probeAreaSegments = data;
-        update3DProbeShaftColors();
-        drawProbeAreaStripView(_brainDict, probeAreaSegments);
-    },
+    onCacheHit: _onProbeAreasData,
+    onSuccess: _onProbeAreasData,
 
     onError: (err) => {
         console.error('探针脑区查询失败', err);
