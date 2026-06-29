@@ -57,15 +57,13 @@ import { initSliceViewport, resetSliceViewport, syncSliceViewport } from './slic
 let brainDict = {};
 
 /** 最近一次 CCF 体素坐标（供越界判断和重绘） */
-let lastVoxelML = -1, lastVoxelDV = -1, lastVoxelAP = -1;
+let lastVoxelAP = -1, lastVoxelML = -1, lastVoxelDV = -1;
 
 /** 最近一次 Bregma 坐标（供视图切换和 resize 时重绘） */
 let lastBregmaAP = 0, lastBregmaML = 0, lastBregmaDV = 0, lastBL = 4.1;
 let lastEntryAP = 0, lastEntryML = 0, lastEntryDV = 0;
 let lastPitch = 90, lastRot = 0;
 let lastProbeDirection = new THREE.Vector3(0, -1, 0);
-
-const PROBE_MODEL_LENGTH_MM = PROBE_SHAFT_LENGTH_MM;
 
 /** 当前切面类型 ('coronal' | 'sagittal' | 'horizontal' | 'probe') */
 let currentPlane = 'coronal';
@@ -171,7 +169,7 @@ async function autoLoadDictionary() {
         Papa.parse(await response.text(), {
             header: true,
             skipEmptyLines: true,
-            complete: function (results) {
+            complete: (results) => {
                 results.data.forEach((row, index) => {
                     if (row.color_hex_triplet) {
                         row.rgb = [
@@ -224,7 +222,7 @@ function updateContactPointDisplay() {
  */
 function _recordProbeState(state) {
     const { bl, ap, ml, dv, pitch, rot, direction, tpAP, tpDV, tpML, vAP, vDV, vML } = state;
-    lastVoxelML = vML; lastVoxelDV = vDV; lastVoxelAP = vAP;
+    lastVoxelAP = vAP; lastVoxelML = vML; lastVoxelDV = vDV;
     lastBregmaAP = tpAP; lastBregmaML = tpML; lastBregmaDV = tpDV; lastBL = bl;
     lastEntryAP = ap; lastEntryML = ml; lastEntryDV = dv;
     lastPitch = pitch; lastRot = rot;
@@ -327,17 +325,25 @@ async function updateKinematics() {
     drawSliceForPlane(
         tpAP, tpML, tpDV, bl, currentPlane, ctx2d, canvas2d,
         overlayCtx2d, overlayCanvas2d, sliceStatusEl, currentSliceKey, brainDict,
-        (imgData) => refreshSlice3D(
-            tpAP, tpML, tpDV, bl, currentPlane,
-            !!currentSliceData, imgData,
-            renderOptions,
-        ),
+        _makeSlice3DRefresher(tpAP, tpML, tpDV, bl),
         renderOptions,
     );
     syncSliceViewport();
 }
 
 // --- 2D 重绘辅助 ---
+
+/**
+ * 创建一个回调，用于在切片数据加载完成后刷新 3D 切片平面纹理。
+ * 消除 updateKinematics / triggerDraw2D / resize 三处重复代码。
+ */
+function _makeSlice3DRefresher(ap, ml, dv, bl) {
+    return (imgData) => refreshSlice3D(
+        ap, ml, dv, bl, currentPlane,
+        !!currentSliceData, imgData,
+        getCurrentSliceRenderOptions(ap, ml, dv, bl),
+    );
+}
 
 /**
  * 使用最近记录的坐标重绘 2D 切片。
@@ -370,7 +376,7 @@ function buildProbeModelOverlay(ap, ml, dv, bl) {
     direction.normalize();
 
     const targetWorld = new THREE.Vector3(ap, -dv, ml);
-    const shaftTail = targetWorld.clone().addScaledVector(direction, -PROBE_MODEL_LENGTH_MM);
+    const shaftTail = targetWorld.clone().addScaledVector(direction, -PROBE_SHAFT_LENGTH_MM);
     const guideEnd = targetWorld.clone().addScaledVector(direction, PROBE_GUIDE_LENGTH_MM);
     const entry = { ap: lastEntryAP, ml: lastEntryML, dv: lastEntryDV };
     const contact = contactPoint.hasContact ? {
@@ -396,11 +402,7 @@ function triggerDraw2D() {
         (ap, ml, dv, bl) => drawSliceForPlane(
             ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
             overlayCtx2d, overlayCanvas2d, sliceStatusEl, currentSliceKey, brainDict,
-            (imgData) => refreshSlice3D(
-                ap, ml, dv, bl, currentPlane,
-                !!currentSliceData, imgData,
-                getCurrentSliceRenderOptions(ap, ml, dv, bl),
-            ),
+            _makeSlice3DRefresher(ap, ml, dv, bl),
             getCurrentSliceRenderOptions(ap, ml, dv, bl),
         ),
         currentSliceKey,
@@ -517,11 +519,11 @@ const LAYER_STATES = [
 ];
 let layerStateIdx = 0;
 
-btnLayer.addEventListener('click', function () {
+btnLayer.addEventListener('click', () => {
     layerStateIdx = (layerStateIdx + 1) % LAYER_STATES.length;
     const st = LAYER_STATES[layerStateIdx];
-    this.textContent = st.label;
-    this.classList.add('active');
+    btnLayer.textContent = st.label;
+    btnLayer.classList.add('active');
     setLayerMode(st.mode);
     scheduleKinematics();
 });
@@ -551,25 +553,14 @@ window.addEventListener('resize', () => {
     resizeThreeView();
     updateProbeAreaStripSize(brainDict);
     syncSliceViewport();
-    // 2D 切片也始终重绘（即使隐藏也不浪费 -  - 下次切到 2D 时已就绪）
-    draw2DFromCurrentCoords(
-        lastVoxelAP, lastVoxelML, lastVoxelDV,
-        lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL,
-        (ap, ml, dv, bl) => drawSliceForPlane(
-            ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
-            overlayCtx2d, overlayCanvas2d, sliceStatusEl, currentSliceKey, brainDict,
-            (imgData) => refreshSlice3D(
-                ap, ml, dv, bl, currentPlane,
-                !!currentSliceData, imgData,
-                getCurrentSliceRenderOptions(ap, ml, dv, bl),
-            ),
-            getCurrentSliceRenderOptions(ap, ml, dv, bl),
-        ),
-        currentSliceKey,
-    );
+    triggerDraw2D();  // 即使 2D 面板隐藏也重绘，下次切换时已就绪
 });
 
-window.addEventListener('sliceEnhancementsReady', (event) => {
+/**
+ * 切片增强数据就绪回调。
+ * 标签更新需延迟一帧（避免 Canvas 未完成上一帧绑制时覆盖）。
+ */
+function _onSliceEnhancementsReady(event) {
     const detail = event.detail || {};
     if (detail.baseChanged) {
         triggerDraw2D();
@@ -587,7 +578,8 @@ window.addEventListener('sliceEnhancementsReady', (event) => {
     } else {
         redrawSliceOverlay(overlayCtx2d, overlayCanvas2d, ctx2d);
     }
-});
+}
+window.addEventListener('sliceEnhancementsReady', _onSliceEnhancementsReady);
 
 // 立体定位面板折叠/展开
 document.getElementById('stereoToggle').addEventListener('click', () => {
