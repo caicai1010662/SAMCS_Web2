@@ -90,6 +90,8 @@ const threePane = document.getElementById('threePane');
 const slicePane = document.getElementById('slicePane');
 const btnBrain = document.getElementById('btnBrain');
 const btnSlice3D = document.getElementById('btnSlice3D');
+const stereotaxicPanel = document.getElementById('stereotaxicPanel');
+const probeStripPanel = document.getElementById('probeStripPanel');
 const SLICE_3D_STATES = [
     { plane: 'coronal', label: '3D冠状' },
     { plane: 'sagittal', label: '3D矢状' },
@@ -421,6 +423,10 @@ function switchTo3D() {
     slicePane.classList.remove('active');
     workspaceEl.classList.add('view-3d');
     workspaceEl.classList.remove('view-2d');
+
+    // 返回 3D 视图时恢复面板展开
+    stereotaxicPanel.classList.add('open');
+    probeStripPanel.classList.add('open');
     btnBrain.disabled = false;
     btnBrain.classList.add('active');
     btnSlice3D.disabled = false;
@@ -470,6 +476,10 @@ function switchToSlice(plane) {
     slicePane.classList.add('active');
     workspaceEl.classList.remove('view-3d');
     workspaceEl.classList.add('view-2d');
+
+    // 切换到 2D 大图时自动收起右侧和左侧面板，扩宽切片视野
+    stereotaxicPanel.classList.remove('open');
+    probeStripPanel.classList.remove('open');
     btnBrain.disabled = true;
     btnBrain.classList.remove('active');
     btnSlice3D.disabled = true;
@@ -581,12 +591,12 @@ window.addEventListener('sliceEnhancementsReady', (event) => {
 
 // 立体定位面板折叠/展开
 document.getElementById('stereoToggle').addEventListener('click', () => {
-    document.getElementById('stereotaxicPanel').classList.toggle('open');
+    stereotaxicPanel.classList.toggle('open');
 });
 
 // 脑区条带折叠/展开
 document.getElementById('probeStripToggle').addEventListener('click', () => {
-    document.getElementById('probeStripPanel').classList.toggle('open');
+    probeStripPanel.classList.toggle('open');
 });
 
 // --- 启动 ---
