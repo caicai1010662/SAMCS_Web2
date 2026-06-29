@@ -114,6 +114,25 @@ const _rawContactBregma = { ap: 0, dv: 0, ml: 0 };
 let _hasLatestTipPoint = false;
 let _latestCacheKey = null;
 
+function _isAbortError(err) {
+    return err && (
+        err.name === 'AbortError' ||
+        err.code === DOMException.ABORT_ERR ||
+        /aborted/i.test(String(err.message || err))
+    );
+}
+
+function _abortPendingRequest() {
+    if (!_pendingRequest) return;
+    try {
+        _pendingRequest.controller.abort();
+    } catch (err) {
+        if (!_isAbortError(err)) throw err;
+    } finally {
+        _pendingRequest = null;
+    }
+}
+
 /**
  * 执行探针-脑表面碰撞检测（体数据直查法）。
  *
@@ -191,13 +210,14 @@ function _scheduleFetch(url, cacheKey) {
         _pendingTimer = 0;
     }
     if (_pendingRequest) {
-        _pendingRequest.controller.abort();
-        _pendingRequest = null;
+        _abortPendingRequest();
     }
 
     _pendingTimer = window.setTimeout(() => {
         _pendingTimer = 0;
-        _doFetch(url, cacheKey);
+        _doFetch(url, cacheKey).catch((err) => {
+            if (!_isAbortError(err)) console.warn('接触点查询失败:', err);
+        });
     }, CONTACT_REQUEST_DELAY_MS);
 }
 
@@ -208,7 +228,7 @@ async function _doFetch(url, cacheKey) {
     try {
         // 取消前一个未完成的请求
         if (_pendingRequest) {
-            _pendingRequest.controller.abort();
+            _abortPendingRequest();
         }
         const controller = new AbortController();
         _pendingRequest = { url, controller };
@@ -225,7 +245,7 @@ async function _doFetch(url, cacheKey) {
         _applyContactData(data, cacheKey);
         _pendingRequest = null;
     } catch (err) {
-        if (err.name === 'AbortError') return;
+        if (_isAbortError(err)) return;
         console.warn('接触点查询失败:', err);
         _setNoContact();
         _pendingRequest = null;
@@ -320,8 +340,7 @@ export function hideContactMarker() {
     }
     // 取消进行中的碰撞检测 fetch，防止过期响应覆盖越界状态
     if (_pendingRequest) {
-        _pendingRequest.controller.abort();
-        _pendingRequest = null;
+        _abortPendingRequest();
     }
     contactMarker.visible = false;
     contactLine.visible = false;
