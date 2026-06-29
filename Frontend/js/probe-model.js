@@ -8,7 +8,7 @@
 //
 // 所有组件挂在 probeGroup 下，通过 updateProbePose() 统一移动和旋转。
 //
-// [可调]可调: shaftLength / shaftRadius / 颜色 / 引导线长度
+// [可调] shaftLength / shaftRadius / 颜色 / 引导线长度
 //
 // 依赖: three-scene.js (scene)
 // =============================================================================
@@ -17,10 +17,9 @@ import * as THREE from 'three';
 import { scene } from './three-scene.js';
 import { PROBE_SHAFT_LENGTH_MM, PROBE_GUIDE_LENGTH_MM } from './coords.js';
 
-// --- 参数 ---
-
-const shaftLength = PROBE_SHAFT_LENGTH_MM;      // [可调]可调: 探针轴长 (mm)
-const shaftRadius = 0.03;     // [可调]可调: 探针轴半径 (mm)
+// 参数
+const shaftLength = PROBE_SHAFT_LENGTH_MM;      // [可调] 探针轴长 (mm)
+const shaftRadius = 0.03;     // [可调] 探针轴半径 (mm)
 
 /** 分段着色环的半径（略大于探针杆，避免 z-fighting） */
 export const SHAFT_SEG_RADIUS = 0.035;
@@ -31,9 +30,8 @@ export const PROBE_RENDER_ORDER = 100;
 /** 探针杆的本地坐标系方向：+Y = 针尖 -> 针尾 */
 const LOCAL_SHAFT_DIRECTION = new THREE.Vector3(0, 1, 0);
 
-// --- 模型构建 ---
-
-/** 探针总成  -  包含杆、分段容器、引导线 */
+// 模型构建
+/** 探针总成——包含杆、分段容器、引导线 */
 export const probeGroup = new THREE.Group();
 
 export const probeShaftCylinder = new THREE.Mesh(
@@ -58,13 +56,13 @@ export const probeAreaGroup = new THREE.Group();
 probeGroup.add(probeAreaGroup);
 
 // 轨迹引导虚线：红色，从针尖沿进针方向向前
-const guideHalf = PROBE_GUIDE_LENGTH_MM;   // [可调]可调: 引导线长度 (mm)，红虚线从针尖向前
+const guideHalf = PROBE_GUIDE_LENGTH_MM;   // [可调]: 引导线长度 (mm)，红虚线从针尖向前
 const guideGeom = new THREE.BufferGeometry().setFromPoints([
     new THREE.Vector3(0, -guideHalf, 0),
     new THREE.Vector3(0, 0, 0),
 ]);
 const guideMat = new THREE.LineDashedMaterial({
-    color: 0xff3333,       // [可调]可调: 引导线红色
+    color: 0xff3333,       // [可调]: 引导线红色
     dashSize: 0.05,
     gapSize: 0.05,
     transparent: true,
