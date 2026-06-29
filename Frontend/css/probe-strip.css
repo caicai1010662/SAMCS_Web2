@@ -46,7 +46,6 @@
     border: 1px solid var(--border-glass);
     border-radius: var(--radius-sm);
     box-sizing: border-box;
-    box-shadow: var(--shadow-panel);
     image-rendering: auto;
 }
 
@@ -64,9 +63,12 @@
     justify-content: center;
     box-sizing: border-box;             /* 确保 20px = 含边框的最终宽度 */
     background: var(--bg-glass-88);
-    border: 1px solid var(--border-light);
+    border-width: 1px;
+    border-style: solid;
+    border-color: var(--border-light);
+    border-left: none;                  /* 左边界交给 canvas 的右边框 */
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-    margin-left: -1px;  /* 消除与 canvas 右边框的双线重叠 */
+    margin-left: 0;  /* 无重叠，收起时无残留 */
     cursor: pointer;
     font-size: 12px;
     color: var(--text-muted);

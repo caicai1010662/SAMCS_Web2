@@ -80,10 +80,12 @@
     pointer-events: auto;
     background: var(--bg-glass-88);
     padding: 6px 10px;
-    border: 1px solid var(--border-light);
+    border-width: 1px;
+    border-style: solid;
+    border-color: var(--border-light);
+    border-left: none;  /* 左边界交给箭头 toggle 的右边框 */
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-    margin-left: -1px;  /* 消除与箭头右边框的双线重叠 */
-    box-shadow: var(--shadow-panel);
+    margin-left: 0;  /* 无重叠，收起时无残留 */
     width: 300px;
     overflow-y: auto;
 }
