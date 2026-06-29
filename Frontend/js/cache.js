@@ -8,16 +8,14 @@
 //     中反复出现的重复代码模式
 //
 // 缓存容量（可在导入处覆写）：
-//   SLICE_CACHE_LIMIT      = 8    切片缓存（LRU 淘汰）
-//   VOXEL_CACHE_LIMIT      = 600  体素缓存（覆盖拖拽轨迹）
-//   PROBE_AREAS_CACHE_LIMIT = 10   探针条带缓存（LRU 淘汰）
+//   SLICE_CACHE_LIMIT      = 50   切片图像缓存（1140×800 RGBA，LRU 淘汰）
+//   VOXEL_CACHE_LIMIT      = 600  体素脑区查询缓存（覆盖一次拖拽轨迹）
+//   PROBE_AREAS_CACHE_LIMIT = 5    探针脑区条带缓存（位姿→segments，LRU 淘汰）
 //
 // 依赖: 无（纯 JS，不依赖任何第三方库或 DOM）
 // =============================================================================
 
-// ----------------------------------------------------------
 // 缓存容量常量
-// ----------------------------------------------------------
 
 /** 切片缓存上限：只保留最近 50 个切面的数据 */
 export const SLICE_CACHE_LIMIT = 50;
@@ -28,15 +26,8 @@ export const VOXEL_CACHE_LIMIT = 600;
 /** 探针条带缓存上限：保留最近 5 个位姿的采样结果 */
 export const PROBE_AREAS_CACHE_LIMIT = 5;
 
-// ----------------------------------------------------------
 // LRU 缓存读写
-//
-// 利用 Map 的插入顺序特性实现 LRU：
-//   - 写入时 delete + set 将 key 移到末尾（标记为最新）
-//   - 超过 limit 时删除 Map 的第一个 key（最久未使用）
-//   - 读取时 delete + set 刷新到末尾
-// ----------------------------------------------------------
-
+// 利用 Map 的插入顺序特性: 写入/读取时 delete+set 将 key 移到末尾；超过 limit 时淘汰首 key。
 /**
  * 写入 LRU 缓存，超过容量上限时自动淘汰最旧条目。
  *
@@ -68,33 +59,25 @@ export function getLruCache(map, key) {
     return value;
 }
 
-// ----------------------------------------------------------
-// 通用数据获取器  -  封装 AbortController + LRU + requestId 去重
-//
-// 解决的问题：
-//   用户快速拖动滑块时，上一个 HTTP 请求还未返回，新的请求已经发出。
-//   如果没有去重机制，旧请求的响应可能覆盖新请求的结果（竞态条件）。
-//
-// 解决方案：
-//   1. 每次 fetch 前 abort 上一个未完成的请求
-//   2. 每个请求分配 requestId，响应回来时检查是否仍是最新请求
+// 通用数据获取器（AbortController + requestId + LRU 去重）
+// 解决快速拖动时旧响应覆盖新结果的竞态问题：
+//   1. 新请求自动 abort 上一个未完成请求
+//   2. 每个请求分配递增 requestId，过期响应丢弃
 //   3. 命中 LRU 缓存时跳过网络请求
-// ----------------------------------------------------------
-
 /**
  * 创建一个带 LRU 缓存 + AbortController + requestId 去重的数据获取器。
  *
  * 适用于 GET 请求 + JSON 响应或原始二进制响应的场景。
  * 每次调用返回的 fetch(cacheKey) 方法保证：
- *   - 同一 cacheKey 的并发请求只发一次网络请求
- *   - 新请求自动 abort 旧请求
+ *   - 新请求自动 abort 上一个未完成请求（同一 fetcher 实例内串行）
  *   - 响应回来时校验 requestId，过期响应被丢弃
+ *   - 命中 LRU 缓存时跳过网络请求
  *
  * @param {Object} config - 配置对象
  * @param {Map} config.cache - LRU 缓存 Map 实例
  * @param {number} config.limit - 缓存容量上限
  * @param {Function} config.buildRequest - (cacheKey) => { url, options }
- *   options.responseType: 'json' 时自动调用 resp.json()，否则返回原始 Response
+ *   options.responseType: 'json'（自定义属性，非标准 fetch）时自动 resp.json()，否则返回原始 Response
  * @param {Function} config.onCacheHit - (cachedValue, cacheKey) => void  缓存命中回调
  * @param {Function} config.onSuccess - (data, cacheKey) => void  请求成功回调
  * @param {Function} [config.onError] - (err, cacheKey) => void  请求失败回调
@@ -111,14 +94,14 @@ export function createCachedFetcher(config) {
     let requestId = 0;
 
     async function cachedFetch(cacheKey) {
-        // -- 缓存命中：直接回调，不发网络请求 --
+        // 缓存命中：直接回调，不发网络请求
         const cached = getLruCache(cache, cacheKey);
         if (cached !== null) {
             onCacheHit(cached, cacheKey);
             return true;
         }
 
-        // -- 去重：abort 上一个未完成的请求 --
+        // 取消上一个未完成请求（避免旧响应覆盖新数据）
         if (controller) {
             controller.abort();
             controller = null;
@@ -134,17 +117,17 @@ export function createCachedFetcher(config) {
             const { url, options } = buildRequest(cacheKey);
             const resp = await fetch(url, { ...options, signal: controller.signal });
 
-            // -- 请求已过期：丢弃 --
+            // 过期请求或已被 abort，丢弃响应
             if (thisRequestId !== requestId || controller.signal.aborted) return false;
 
             if (!resp.ok) throw new Error(`请求失败: ${resp.status}`);
 
-            // -- 根据 responseType 决定如何解析响应体 --
+            // 根据自定义 responseType 决定解析方式（json 或原始 Response）
             const data = await (options && options.responseType === 'json'
                 ? resp.json()
                 : resp);
 
-            // -- 再次检查：解析期间可能已有新请求 --
+            // 解析期间可能已有新请求，再次校验 requestId
             if (thisRequestId !== requestId || controller.signal.aborted) return false;
 
             setLruCache(cache, cacheKey, data, limit);
