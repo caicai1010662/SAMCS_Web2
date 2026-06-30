@@ -184,17 +184,28 @@ function getBoundarySegmentsForOverlay(annotationData, W, H, sliceKey) {
     if (currentBoundarySegments && currentBoundarySegmentKey === key) return currentBoundarySegments;
 
     const segments = [];
+    const Wm1 = W - 1;
+    const Hm1 = H - 1;
     for (let y = 0; y < H; y++) {
-        const rowOffset = y * W;
+        const rowBase = y * W;
+        const checkBottom = y < Hm1;
+        const bottomBase = rowBase + W;
         for (let x = 0; x < W; x++) {
-            const index = rowOffset + x;
-            const regionId = annotationData[index];
-
-            if (x < W - 1 && shouldDrawBoundary(regionId, annotationData[index + 1])) {
-                pushBoundarySegment(segments, x + 1, y, x + 1, y + 1);
+            const i = rowBase + x;
+            const a = annotationData[i];
+            // 右邻居：a≠b 且至少一个是脑组织
+            if (x < Wm1) {
+                const b = annotationData[i + 1];
+                if (a !== b && (a | b) > 1) {  // 位或：a>1 或 b>1，避免函数调用
+                    segments.push(x + 1, y, x + 1, y + 1);
+                }
             }
-            if (y < H - 1 && shouldDrawBoundary(regionId, annotationData[index + W])) {
-                pushBoundarySegment(segments, x, y + 1, x + 1, y + 1);
+            // 下邻居
+            if (checkBottom) {
+                const b = annotationData[bottomBase + x];
+                if (a !== b && (a | b) > 1) {
+                    segments.push(x, y + 1, x + 1, y + 1);
+                }
             }
         }
     }
@@ -693,6 +704,17 @@ export function drawSliceForPlane(ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
 
     draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
                  currentSliceKey, brainDict, onBaseImageReady, viewOptions);
-    renderSliceBoundaryLayer();
+
+    // 首次渲染时边界可能未缓存（扫描需 20-30ms），延迟到下一帧绘制。
+    // 首帧仅显示底图+十字线，16ms 后边界叠加——肉眼无法察觉。
+    if (currentBoundarySegments) {
+        renderSliceBoundaryLayer();
+    } else {
+        const schedule = () => {
+            renderSliceBoundaryLayer();
+            redrawSliceOverlay(overlayCtx, overlayCanvas, ctx2d);
+        };
+        window.requestAnimationFrame ? requestAnimationFrame(schedule) : window.setTimeout(schedule, 16);
+    }
     redrawSliceOverlay(overlayCtx, overlayCanvas, ctx2d);
 }
