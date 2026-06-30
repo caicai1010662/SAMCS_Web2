@@ -33,7 +33,7 @@
    --------------------------------------------------------------------------- */
 
 #probeAreaStrip {
-    width: 265px;
+    width: 200px;
     height: calc(100vh - 110px);
     min-height: 200px;
     pointer-events: none;

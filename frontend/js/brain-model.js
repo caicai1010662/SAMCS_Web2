@@ -42,7 +42,7 @@ export function loadBrainModel(resolution, initialBL, onLoaded) {
                 roughness: 0.7,
                 metalness: 0.05,
                 transparent: true,
-                opacity: 0.20,        // 脑模型透明度 (0~1)
+                opacity: 0.10,        // 脑模型透明度 (0~1)
                 depthWrite: false,
                 side: THREE.FrontSide,
             });

@@ -10,7 +10,7 @@ const LABEL_INTERVAL_MM = 0.5;
 // 探针杆蓝色 (#0052FF)、引导线红色 (#FF3333)，与 ContactPoint 标记蓝同源
 const TIP_COLOR = 'rgb(0, 82, 255)';
 const GUIDE_COLOR = 'rgb(255, 51, 51)';
-const SCALE_LABEL_FONT = 'bold 15px Consolas, "Microsoft YaHei", sans-serif';
+const SCALE_LABEL_FONT = 'bold 11px Microsoft YaHei, sans-serif';
 const SCALE_LABEL_COLOR = '#111111';
 
 /** 同步 Canvas 分辨率为设备像素比，返回 CSS 显示尺寸 */
@@ -38,7 +38,7 @@ function depthToY(depth, padTop, usableH) {
 
 function drawScaleTick(ctx, y, stripX, stripW, tickLen) {
     ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 2.4;  // 匹配 scale frame 的 2px 视觉权重（含抗锯齿补偿 0.4px）
+    ctx.lineWidth = 1.0;  // 刻度线加粗，与探针杆形成视觉层次
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(stripX, y);
@@ -83,15 +83,15 @@ function drawProbeModel(ctx, padTop, usableH, modelX) {
 
     ctx.lineCap = 'butt';
     ctx.strokeStyle = TIP_COLOR;
-    ctx.lineWidth = 6;        // 探针杆加粗，与细刻度线形成视觉层次
+    ctx.lineWidth = 5;        // 探针杆加粗，与细刻度线形成视觉层次
     ctx.beginPath();
     ctx.moveTo(modelX, padTop);
     ctx.lineTo(modelX, tipY);
     ctx.stroke();
 
     ctx.strokeStyle = GUIDE_COLOR;
-    ctx.lineWidth = 2.4;
-    ctx.setLineDash([7, 6]);
+    ctx.lineWidth = 2.0;
+    ctx.setLineDash([7, 3]);
     ctx.beginPath();
     ctx.moveTo(modelX, tipY);
     ctx.lineTo(modelX, bottomY);
@@ -103,7 +103,7 @@ function drawStripScaleFrame(ctx, padTop, usableH, stripX, stripW) {
     const labelX = stripX + stripW + 6;
 
     ctx.strokeStyle = '#000000';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.0;
     ctx.strokeRect(stripX, padTop, stripW, usableH);
 
     drawKeyLabel(ctx, padTop - 25, 'Unit:mm', stripX + stripW - 10);
@@ -188,9 +188,9 @@ export function drawProbeAreaStripView(brainDict, probeAreaSegments) {
     //   左侧 17% 探针模型 → 中间 24%-71% 为脑区条带 → 右侧留白给刻度标签
     const padTop = Math.max(58, height * 0.065);
     const padBottom = Math.max(42, height * 0.065);
-    const modelX = width * 0.17;
-    const stripX = width * 0.24;
-    const stripW = width * 0.47;
+    const modelX = width * 0.08;
+    const stripX = width * 0.16;
+    const stripW = width * 0.60;
     const usableH = height - padTop - padBottom;
 
     drawProbeModel(ctx, padTop, usableH, modelX);

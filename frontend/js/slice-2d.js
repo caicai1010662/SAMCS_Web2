@@ -464,7 +464,7 @@ export function draw2DCanvas(W, H, crossX, crossY, ctx2d, sliceStatusEl,
 
                 let r = 0, g = 0, b = 0;
                 if (layerMode === 'template') {
-                    let gray = currentSliceData[i] * 0.7;
+                    let gray = currentSliceData[i] * 0.8;
                     if (gray > 255) gray = 255;
                     r = gray; g = gray; b = gray;
                 } else if (layerMode === 'annotation' && currentAnnotationData) {

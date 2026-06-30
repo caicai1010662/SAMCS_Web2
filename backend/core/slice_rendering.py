@@ -78,7 +78,7 @@ def render_slice_rgba(template_slice, annotation_slice, mode):
         colors[valid] = table[safe[valid]]
         rgba[:, :, :3] = colors
     else:
-        gray = (template_slice.astype(np.float32) * 0.7).clip(0, 255).astype(np.uint8)
+        gray = (template_slice.astype(np.float32) * 0.8).clip(0, 255).astype(np.uint8)
         rgba[:, :, 0] = gray
         rgba[:, :, 1] = gray
         rgba[:, :, 2] = gray
