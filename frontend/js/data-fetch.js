@@ -106,7 +106,7 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
     // 延迟显示加载状态，快速响应时不闪烁
     const loadingTimer = window.setTimeout(() => {
         sliceStatusEl.innerText = '切片数据加载中...';
-    }, 120);
+    }, 100);
 
     try {
         const params = currentPlane === 'probe'
