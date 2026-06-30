@@ -53,8 +53,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# GZip 压缩：对 >=1KB 的响应体自动压缩，显著降低切片二进制数据的传输体积
-app.add_middleware(GZipMiddleware, minimum_size=1024)
+# GZip 压缩：仅对 >=10MB 的响应启用（切片数据 1.8~6MB 不压缩，节省 CPU）
+# localhost 下压缩/解压耗时远超直接传输，关闭后每次请求省 ~20ms
+app.add_middleware(GZipMiddleware, minimum_size=10 * 1024 * 1024)
 
 # --- 静态资源路由 ---
 
