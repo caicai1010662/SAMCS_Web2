@@ -188,7 +188,7 @@ if __name__ == "__main__":
     _bootstrap()
 
     try:
-        uvicorn.run(app, host=HOST, port=PORT)
+        uvicorn.run(app, host=HOST, port=PORT, access_log=False)
     except Exception as e:
         error_msg = str(e)
         if "10048" in error_msg or "address already in use" in error_msg.lower():
