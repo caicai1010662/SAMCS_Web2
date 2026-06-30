@@ -102,7 +102,11 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
     const controller = new AbortController();
     activeSliceAbortController = controller;
     const requestId = ++sliceRequestId;
-    sliceStatusEl.innerText = '切片数据加载中...';
+
+    // 延迟显示加载状态，快速响应时不闪烁
+    const loadingTimer = window.setTimeout(() => {
+        sliceStatusEl.innerText = '切片数据加载中...';
+    }, 120);
 
     try {
         const params = currentPlane === 'probe'
@@ -196,13 +200,14 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
             },
         };
 
+        window.clearTimeout(loadingTimer);
         setLruCache(sliceCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
         useSliceData(cacheKey, sliceEntry, W, H, (prop, val) => {
             if (prop === 'currentSliceKey') currentSliceKey = val;
             if (prop === 'lastSliceCoord') lastSliceCoord = val;
         });
 
-        sliceStatusEl.innerText = '切片数据加载成功';
+        sliceStatusEl.innerText = '';
         scheduleSliceEnhancements({
             cacheKey,
             sliceEntry,
@@ -212,6 +217,7 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
         });
         return true;
     } catch (e) {
+        window.clearTimeout(loadingTimer);
         if (e.name === 'AbortError') return false;
         console.error('切片数据加载失败', e);
         if (requestId === sliceRequestId) sliceStatusEl.innerText = '切片数据加载失败';
