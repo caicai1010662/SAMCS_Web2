@@ -6,8 +6,8 @@
 //   - update3DProbeShaftColors()  -  清理 3D 探针彩色分段（当前保留蓝色原样）
 //   - drawProbeAreaStrip() / updateProbeAreaStripSize()  -  代理到 probe-area-strip.js
 //
-// 数据获取使用 createCachedFetcher 统一封装 LRU + AbortController 去重，
-// 与 data-fetch.js 中的 loadSliceData/updateRegionInfo 共享同一套缓存基础设施。
+// 数据获取使用 createCachedFetcher 封装 LRU + AbortController 去重。
+// data-fetch.js 共享 cache.js 的 LRU helper，但切片/体素请求生命周期仍在模块内管理。
 //
 // 依赖: cache.js, coords.js, probe-model.js, probe-area-strip.js
 // =============================================================================

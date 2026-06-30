@@ -78,6 +78,8 @@ app.js
 | 接触点缓存 | `collision-detect.js` | `/get_surface_contact` JSON | 探针轴线，不随 depth 改变 |
 | 后端切片 artifact 缓存 | `routes/slices.py` | 原始切片、RGBA、连通域 | artifact 类型必须进入 key |
 
+`cache.js` 提供 LRU helper 和可选的 `createCachedFetcher()`。当前只有 `probe-areas.js` 使用 `createCachedFetcher()`；`data-fetch.js` 和 `collision-detect.js` 因为存在并行请求、字节长度校验、延迟派生数据或自定义节流，继续在模块内管理 `AbortController` 和请求时序。
+
 `sliceEntry` 是前端承载切片派生数据的容器：
 
 - `gray`

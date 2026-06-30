@@ -1,11 +1,11 @@
 // =============================================================================
 // cache.js  -  缓存基础设施
 //
-// 本模块是 SAMCS 前端所有数据缓存的底层依赖，提供：
+// 本模块是 SAMCS 前端运行期缓存的底层工具，提供：
 //   - LRU 缓存读写（基于 Map 插入顺序）
 //   - createCachedFetcher  -  封装 AbortController + requestId + LRU 的
-//     通用数据获取器，消除 loadSliceData / updateRegionInfo / fetchProbeAreas
-//     中反复出现的重复代码模式
+//     单请求数据获取器。目前 probe-areas.js 使用该工厂；data-fetch.js 和
+//     collision-detect.js 因请求结构更特殊，仍保留模块内手写请求生命周期。
 //
 // 缓存容量（可在导入处覆写）：
 //   SLICE_CACHE_LIMIT      = 50   切片图像缓存（1140×800 RGBA，LRU 淘汰）
@@ -31,8 +31,12 @@ export const PROBE_AREAS_CACHE_LIMIT = 5;
 // - slice enhancement cache: data-fetch.js, stores rendered RGBA and label components on sliceEntry.
 // - label layout cache: slice-labels.js, WeakMap keyed by annotation typed array.
 // - voxel cache: data-fetch.js, point region lookup results.
-// - probe areas cache: probe-areas.js, probe axis segmentation JSON.
+// - probe areas cache: probe-areas.js, probe axis segmentation JSON via createCachedFetcher.
 // - contact cache: collision-detect.js, surface contact JSON keyed by probe axis.
+//
+// createCachedFetcher is intentionally optional. Modules with multi-request
+// assembly, byte-length validation, delayed derived data, or custom throttling
+// may use getLruCache/setLruCache directly and manage AbortController locally.
 //
 // All caches are in-memory LRU/runtime caches only. They are deliberately not
 // persisted, so changing atlas data or code cannot reuse stale scientific data

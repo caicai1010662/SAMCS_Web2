@@ -9,9 +9,9 @@
 // 与方案 A（Three.js Raycaster + 代理模型）的区别：
 //   - 直接在原始 10μm 标注矩阵中查找，精度达到数据原生分辨率
 //   - 不依赖 3D 网格，无 GPU 开销
-//   - 使用 createCachedFetcher 模式，与项目其他数据获取层一致
+//   - 使用本模块内的节流、AbortController 和 LRU 缓存；不直接使用 createCachedFetcher
 //
-// 依赖: three-scene.js (scene), cache.js (createCachedFetcher), coords.js
+// 依赖: three-scene.js (scene), cache.js (LRU helpers), coords.js
 // =============================================================================
 
 import * as THREE from 'three';
