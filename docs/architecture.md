@@ -1,12 +1,12 @@
-# SAMCS Web Architecture
+# SAMCS Web 项目架构
 
-> Updated: 2026-06-30  
-> Audience: developers maintaining scientific behavior, caching, and UI flow.
+> 最后更新：2026-06-30  
+> 面向维护者，说明模块职责、缓存归属和科研语义边界。
 
-## Overview
+## 总览
 
 ```text
-Browser (Three.js + Canvas 2D)
+浏览器（Three.js + Canvas 2D）
   |
   | HTTP localhost:8000
   v
@@ -24,26 +24,24 @@ FastAPI
     core/config.py
 ```
 
-The backend owns atlas sampling and coordinate transforms. The frontend owns
-interaction, visualization, and UI-only overlays such as labels.
+后端负责 atlas 采样和坐标变换。前端负责交互、可视化，以及标签这类 UI 注释层。
 
-## backend Responsibilities
+## 后端职责
 
-| Module | Responsibility |
+| 模块 | 职责 |
 | --- | --- |
-| `main.py` | FastAPI app, middleware, static route registration, delayed atlas bootstrap |
-| `core/config.py` | Paths, host, and port configuration |
-| `core/volumes.py` | Atlas volume loading |
-| `core/coord.py` | Bregma/CCF transforms, slice grids, nearest-neighbor sampling |
-| `core/probe_sampling.py` | Probe-axis region sampling and surface ContactPoint search |
-| `core/slice_rendering.py` | Literal RGBA rendering and label component metadata |
-| `routes/slices.py` | Slice APIs and in-memory slice artifact cache |
-| `routes/regions.py` | Voxel, probe area, and surface contact APIs |
+| `main.py` | FastAPI 应用、中间件、静态路由注册、延迟加载 atlas 数据 |
+| `core/config.py` | 路径、主机和端口配置 |
+| `core/volumes.py` | atlas 体数据加载 |
+| `core/coord.py` | Bregma/CCF 坐标变换、切片网格、最近邻采样 |
+| `core/probe_sampling.py` | 探针轴线脑区采样和脑表面 ContactPoint 搜索 |
+| `core/slice_rendering.py` | 忠实 RGBA 渲染和标签连通域元数据 |
+| `routes/slices.py` | 切片 API 和后端切片 artifact 内存缓存 |
+| `routes/regions.py` | 体素、探针脑区条带、脑表面接触点 API |
 
-Routes should validate parameters, call `core`, and return data. Scientific
-algorithms belong in `core`, not in route handlers.
+路由层只做参数校验、调用 `core`、返回数据。科研算法应放在 `core` 中，而不是写在路由函数里。
 
-## frontend Responsibilities
+## 前端职责
 
 ```text
 app.js
@@ -64,46 +62,43 @@ app.js
   +-- three-scene.js
 ```
 
-frontend modules use ES modules. Data fetchers should use LRU caches and abort
-stale requests so rapid dragging cannot apply old responses over new state.
+前端使用 ES modules。数据请求模块应使用 LRU 缓存并取消过期请求，避免快速拖动时旧响应覆盖新状态。
 
-## Cache Ownership
+## 缓存归属
 
-All caches are runtime memory caches only. No cache is persisted to disk,
-IndexedDB, Service Worker storage, or localStorage.
+所有缓存都是运行期内存缓存。项目不使用磁盘缓存、IndexedDB、Service Worker 缓存或 localStorage 来持久化科研数据。
 
-| Cache | Owner | Contents | Key principle |
+| 缓存 | 所属模块 | 内容 | key 原则 |
 | --- | --- | --- | --- |
-| Slice data cache | `data-fetch.js` | `sliceEntry` with gray and annotation typed arrays | exact plane/coordinates/mode |
-| Slice enhancement cache | `data-fetch.js` | rendered RGBA and label components stored on `sliceEntry` | derived from same annotation slice |
-| Label layout cache | `slice-labels.js` | accepted label rectangles | WeakMap keyed by annotation typed array plus mode/focus/scale |
-| Voxel cache | `data-fetch.js` | `/get_voxel` region IDs | exact CCF voxel key |
-| Probe areas cache | `probe-areas.js` | `/get_probe_areas` JSON | probe axis and sampling range |
-| Contact cache | `collision-detect.js` | `/get_surface_contact` JSON | probe axis, not depth |
-| Slice artifact cache | `routes/slices.py` | backend raw slices, rendered RGBA, components | artifact kind is part of key |
+| 切片数据缓存 | `data-fetch.js` | 包含灰度和 annotation typed array 的 `sliceEntry` | 精确切面、坐标和模式 |
+| 切片增强缓存 | `data-fetch.js` | 写入同一个 `sliceEntry` 的 RGBA 和标签连通域 | 来自同一 annotation 切片 |
+| 标签布局缓存 | `slice-labels.js` | 已接受的标签矩形 | 以 annotation typed array 为 WeakMap key，并包含模式、focus、缩放 |
+| 体素查询缓存 | `data-fetch.js` | `/get_voxel` 返回的 regionId | 精确 CCF 体素坐标 |
+| 探针脑区缓存 | `probe-areas.js` | `/get_probe_areas` JSON | 探针轴线和采样范围 |
+| 接触点缓存 | `collision-detect.js` | `/get_surface_contact` JSON | 探针轴线，不随 depth 改变 |
+| 后端切片 artifact 缓存 | `routes/slices.py` | 原始切片、RGBA、连通域 | artifact 类型必须进入 key |
 
-`sliceEntry` is the frontend container for slice-derived data:
+`sliceEntry` 是前端承载切片派生数据的容器：
 
 - `gray`
 - `annotation`
 - `rgba`
 - `rgbaMode`
 - `labelComponents`
-- `derived` metadata flags
+- `derived` 元数据标记
 
-Labels and boundaries must derive from `annotation`; they must not infer or
-invent spatial structure from rendered colors.
+标签和轮廓必须从 `annotation` 派生，不能从渲染颜色反推或创造空间结构。
 
-## Scientific Invariants
+## 科研不变量
 
-- Annotation rendering uses Allen region colors without smoothing or darkening.
-- Boundary drawing is raw annotation adjacency in the frontend.
-- Labels are UI annotations only; they never change annotation or boundaries.
-- Label placement must stay inside the same connected component.
-- Probe and slice coordinates must follow `docs/coordinate_system.md`.
-- API behavior must follow `docs/api.md`.
+- annotation 渲染使用 Allen 脑区颜色，不做平滑、暗化或滤波。
+- 轮廓绘制来自前端对 annotation 邻接关系的直接扫描。
+- 标签只是 UI 注释层，不改变 annotation 或轮廓。
+- 标签矩形必须位于同一个 annotation 连通分量内部。
+- 探针和切片坐标必须遵守 `docs/coordinate_system.md`。
+- API 行为必须遵守 `docs/api.md`。
 
-## Main Interaction Flow
+## 主交互链路
 
 ```text
 slider input
@@ -117,10 +112,14 @@ slider input
   -> updateRegionInfo()
 ```
 
-ContactPoint, probe areas, and slice loading are independent enough that a
-failure in one should not block the others.
+ContactPoint、探针脑区条带和切片加载相互独立。某一路失败不应阻塞其他模块。
 
-## Validation
+## 验证
 
-Run `scripts/check.ps1` before merging behavior changes. It includes syntax,
-encoding, truth-source document, and pytest scientific baseline checks.
+合并行为变更前运行：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/check.ps1
+```
+
+该脚本会检查语法、编码、核心文档和科研基准测试。

@@ -1,85 +1,82 @@
-# SAMCS Web Validation Checklist
+# SAMCS Web 验收清单
 
-> Updated: 2026-06-30  
-> Purpose: separate automated scientific baseline checks from manual browser QA.
+> 最后更新：2026-06-30  
+> 用途：区分自动化科研基准检查和浏览器手动验收。
 
-## Automated Baseline
+## 自动化基准
 
-Run before committing behavior changes:
+提交行为变更前运行：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/check.ps1
 ```
 
-The script must pass:
+脚本必须通过：
 
-- Python syntax checks for `backend/**/*.py`
-- JavaScript syntax checks for `frontend/js/*.js`
-- UTF-8 BOM checks for source and docs
-- Markdown UTF-8 readability checks
-- Required truth-source document checks
-- `pytest` scientific baseline tests
+- `backend/**/*.py` 的 Python 语法检查
+- `frontend/js/*.js` 的 JavaScript 语法检查
+- 源码和文档的 UTF-8 BOM 检查
+- Markdown UTF-8 可读性检查
+- 核心真理源文档存在性检查
+- 科研基准测试
 
-## Scientific Correctness Checks
+## 科研正确性检查
 
-Automated tests cover:
+自动化测试覆盖：
 
-- Bregma origin maps to the configured CCF Bregma point.
-- Bregma slice grids keep stable coronal, sagittal, and horizontal dimensions.
-- Probe direction formulas keep pitch/rot semantics.
-- Rendered annotation alpha is based on `annotation > 1`.
-- Template rendering does not alter annotation identity.
-- Label components expose connected-component metadata only.
-- API endpoints keep basic binary and JSON contracts.
+- Bregma 原点能映射到配置的 CCF Bregma 点。
+- Bregma 切片网格保持冠状、矢状、水平三个切面的稳定尺寸。
+- 探针方向公式保持 `pitch` / `rot` 语义。
+- annotation 渲染 alpha 基于 `annotation > 1`。
+- template 渲染不改变 annotation 身份。
+- 标签连通域只暴露连通分量元数据。
+- API 接口保持基础二进制和 JSON 合同。
 
-These tests are not a replacement for real atlas review; they are a regression
-guard against accidental semantic drift.
+这些测试不能替代真实 atlas 目视复核；它们是防止科学语义意外漂移的回归护栏。
 
-## Manual Browser QA
+## 浏览器手动验收
 
-Start the backend:
+启动后端：
 
 ```powershell
 python backend/main.py
 ```
 
-Then open `http://127.0.0.1:8000`.
+然后打开 `http://127.0.0.1:8000`。
 
-### 3D View
+### 3D 视图
 
-- Brain mesh appears and can rotate/pan.
-- Probe pose follows AP, ML, DV, pitch, rot, and depth controls.
-- ContactPoint appears only when a valid surface contact exists.
-- Region info updates without stale responses after rapid dragging.
+- 脑模型显示正常，可以旋转和平移。
+- 探针位姿跟随 AP、ML、DV、pitch、rot、depth 控件。
+- ContactPoint 只在存在有效脑表面接触点时显示。
+- 快速拖动后，脑区信息不会被过期响应覆盖。
 
-### 2D Slice View
+### 2D 切片视图
 
-- Coronal, sagittal, horizontal, and probe slice views open and close correctly.
-- Template mode shows grayscale/template data and no brain-region labels.
-- Annotation mode shows Allen-colored regions and raw annotation-adjacent boundaries.
-- Boundaries remain thin and faithful when zoomed.
-- Dense annotation speckles remain visible; they are annotation data, not noise.
-- Labels hide during interaction and reappear after interaction stops.
-- Low zoom uses Clean label density; high zoom uses Dense density.
-- All labels use the same font size and normal weight.
-- No label is visibly placed in the wrong region.
+- 冠状、矢状、水平和探针切片能正确打开和关闭。
+- Template 模式显示灰度/template 数据，不显示脑区标签。
+- Annotation 模式显示 Allen 着色脑区和原始 annotation 邻接轮廓。
+- 放大后轮廓仍保持细线，并忠实 annotation。
+- 密集 annotation 斑点保持可见；它们是 annotation 数据，不是噪声。
+- 交互时标签隐藏，停止后重新显示。
+- 低倍使用 Clean 标签密度，高倍使用 Dense 标签密度。
+- 所有标签使用统一字号和普通字重。
+- 标签不能明显落在错误脑区内。
 
-### Probe Area Strip
+### 探针脑区条带
 
-- Probe area strip opens and renders colored segments.
-- Segment labels match the currently sampled probe path.
-- Dragging probe controls refreshes strip data without request buildup.
+- 探针脑区条带能打开并显示彩色分段。
+- 分段标签与当前探针采样路径一致。
+- 拖动探针控件后，条带刷新且不堆积过期请求。
 
-## Documentation QA
+## 文档验收
 
-- `docs/coordinate_system.md` matches backend `core/coord.py` and frontend `coords.js`.
-- `docs/api.md` matches FastAPI routes.
-- `docs/slice_labels_design.md` matches current label implementation.
-- `docs/architecture.md` documents active cache ownership.
-- Markdown files display readable text in the IDE and repository viewer.
+- `docs/coordinate_system.md` 与后端 `core/coord.py`、前端 `coords.js` 一致。
+- `docs/api.md` 与 FastAPI 路由一致。
+- `docs/slice_labels_design.md` 与当前标签实现一致。
+- `docs/architecture.md` 记录当前缓存归属。
+- Markdown 文件在 IDE 和仓库预览中显示为可读简体中文。
 
-## Release Rule
+## 发布规则
 
-If a code change modifies scientific behavior, update the relevant truth-source
-document in the same change. If the documentation and code disagree, treat the
-code as suspect until the mismatch is resolved.
+如果代码修改了科学行为，必须在同一次改动中更新对应真理源文档。如果文档和代码不一致，应先把不一致当作风险处理。

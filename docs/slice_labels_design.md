@@ -1,34 +1,31 @@
-# 2D Slice Label Design
+# 2D 切片标签设计
 
-> Updated: 2026-06-30  
-> Goal: labels are derived only from the current Allen annotation slice.
+> 最后更新：2026-06-30  
+> 目标：标签位置只从当前 Allen annotation 切片计算。
 
-## Principle
+## 原则
 
-Brain-region labels are a UI annotation layer. They do not change annotation
-pixels, atlas colors, boundaries, sampling, or region identity.
+脑区标签只是 UI 注释层。它不改变 annotation 像素、atlas 颜色、轮廓、采样逻辑或脑区身份。
 
-Every visible label must be traceable to one connected component in the current
-annotation slice. The label rectangle is accepted only after component-mask
-validation.
+每一个可见标签都必须能追溯到当前 annotation 切片中的一个连通分量。标签矩形只有通过同一连通分量校验后才能绘制。
 
-## Modes
+## 模式
 
-Labels switch automatically by zoom:
+标签根据缩放自动切换：
 
-| Mode | Trigger | Intent |
+| 模式 | 触发条件 | 目的 |
 | --- | --- | --- |
-| `clean` | `zoom < 2` | Few high-confidence labels; prefer omission over ambiguity |
-| `dense` | `zoom >= 2` | More labels at high zoom; still no cross-region placement |
+| `clean` | `zoom < 2` | 只显示少量高置信标签，宁可少标也不误标 |
+| `dense` | `zoom >= 2` | 高倍查看时显示更多标签，但仍禁止跨脑区放置 |
 
-v1 does not add a UI switch. A later control may expose `Labels: Clean / Dense / Off`.
+v1 不新增 UI 开关。后续可以扩展为 `Labels: Clean / Dense / Off`。
 
-## Data Flow
+## 数据流
 
 ```text
 loadSliceData()
-  -> fetch gray + annotation slices
-  -> delayed fetch of label components
+  -> 获取灰度切片 + annotation 切片
+  -> 延迟获取标签连通域
        /get_slice_label_components
        /get_probe_slice_label_components
   -> applySliceEnhancements()
@@ -37,68 +34,57 @@ loadSliceData()
   -> overlay canvas text
 ```
 
-The backend `backend/core/slice_rendering.py:label_components()` returns component metadata only:
+后端 `backend/core/slice_rendering.py:label_components()` 只返回连通域元数据：
 
 - `regionId`
 - `area`
-- `sumX`, `sumY`
-- `minX`, `maxX`, `minY`, `maxY`
-- `anchorX`, `anchorY`
+- `sumX`、`sumY`
+- `minX`、`maxX`、`minY`、`maxY`
+- `anchorX`、`anchorY`
 
-The frontend rebuilds the exact connected-component mask from `annotationData`
-before placing any label.
+前端在放置标签前，会从 `annotationData` 重建精确的连通分量 mask。
 
-## Safe Anchor
+## 安全锚点
 
-For each label candidate:
+对每个标签候选：
 
-1. Rebuild the connected component mask by BFS from the backend anchor.
-2. Compute an approximate inward distance from the component boundary.
-3. Try candidate anchors that are farther from boundaries.
-4. Build the text rectangle with the unified atlas label font.
-5. Accept the candidate only if a 5x5 sample grid inside the rectangle remains
-   inside the same connected-component mask.
+1. 从后端 anchor 出发，用 BFS 重建当前连通分量 mask。
+2. 计算近似的到边界距离。
+3. 优先尝试离边界更远的候选 anchor。
+4. 使用统一 atlas 标签字体构建文本矩形。
+5. 只有当矩形内部 5x5 采样点仍全部位于同一连通分量内时，才接受该标签。
 
-This prevents a label for region A from being placed in region B when the
-component is curved, ring-shaped, narrow, or intertwined with neighbors.
+这样可以避免弯曲、环形、狭长或互相缠绕的脑区出现“标签 A 放到脑区 B 里”的误标。
 
-## Unified Font
+## 统一字体
 
-All in-slice labels use the same atlas-style font:
+切片内所有脑区标签使用同一套 atlas 风格字体：
 
-- Font: `10px Arial, Helvetica, sans-serif`
-- Weight: normal
-- Fill: black
-- Padding: fixed small padding for rectangle fit checks
+- 字体：`10px Arial, Helvetica, sans-serif`
+- 字重：normal
+- 颜色：黑色
+- padding：用于矩形适配检查的固定小 padding
 
-Clean and Dense modes do not change font size or weight. They only change label
-density through area threshold and maximum count.
+Clean 和 Dense 模式不改变字号或字重。它们只通过面积阈值和最大数量改变标签密度。
 
-Focus region keeps priority but must still pass the component-mask rectangle
-check. If the unified label rectangle cannot fit, the label is omitted rather
-than misplaced.
+focus region 仍有优先级，但也必须通过连通分量矩形校验。如果统一字号的标签矩形放不下，就丢弃该标签，而不是强行误标。
 
-## Layout
+## 布局
 
-After safe-anchor validation, candidates are sorted by:
+通过安全锚点校验后，候选标签按以下规则排序：
 
-1. Focus region first.
-2. Shallower Allen ontology depth first.
-3. Larger component area first.
+1. focus region 优先。
+2. Allen ontology 层级更浅者优先。
+3. 连通分量面积更大者优先。
 
-Final labels use greedy collision avoidance with a fixed gap. This step only
-chooses among already-safe labels; it does not move labels outside their
-components.
+最终使用固定间距的贪心碰撞避让。碰撞避让只在已经安全的标签之间选择，不会把标签移出所属连通分量。
 
-## Acceptance Criteria
+## 验收标准
 
-- Template mode shows no brain-region labels.
-- Annotation mode low zoom uses `clean`.
-- Annotation mode high zoom uses `dense`.
-- Interaction hides labels until interaction stops.
-- A label never appears unless its sampled rectangle lies inside the same
-  annotation connected component.
-- Multiple disconnected components with the same region ID are treated
-  independently.
-- Small or narrow regions may have no label; this is preferred over a wrong
-  label.
+- Template 模式不显示脑区标签。
+- Annotation 模式低倍使用 `clean`。
+- Annotation 模式高倍使用 `dense`。
+- 交互过程中隐藏标签，停止后再显示。
+- 标签矩形采样点必须全部位于同一个 annotation 连通分量内。
+- 同一 regionId 的多个不连通分量独立处理。
+- 小或狭窄的脑区可以不显示标签；这优先于错误标注。

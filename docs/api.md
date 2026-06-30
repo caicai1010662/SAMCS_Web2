@@ -1,32 +1,32 @@
-# SAMCS Web API
+# SAMCS Web API 接口文档
 
-> Base URL: `http://127.0.0.1:8000`  
-> Binary slice endpoints return `application/octet-stream`; metadata endpoints return JSON.
+> 基础地址：`http://127.0.0.1:8000`  
+> 二进制切片接口返回 `application/octet-stream`；元数据接口返回 JSON。
 
-## Static Files
+## 静态资源
 
-| Endpoint | Description |
+| 接口 | 说明 |
 | --- | --- |
-| `GET /` | `frontend/index.html` |
-| `GET /favicon.ico` | Site icon |
-| `/models/*`, `/css/*`, `/js/*` | Static frontend assets |
+| `GET /` | 返回 `frontend/index.html` |
+| `GET /favicon.ico` | 返回网站图标 |
+| `/models/*`、`/css/*`、`/js/*` | 前端静态资源 |
 
-## Bregma-Aligned Slices
+## Bregma 对齐切片
 
-Common query parameters:
+通用查询参数：
 
-- `plane`: `coronal`, `sagittal`, or `horizontal`
-- `ap`, `ml`, `dv`: Bregma coordinates in mm
-- `bl`: Bregma-Lambda distance in mm, default `4.1`
+- `plane`：`coronal`、`sagittal`、`horizontal`
+- `ap`、`ml`、`dv`：Bregma 毫米坐标
+- `bl`：Bregma-Lambda 距离，默认 `4.1`
 
-| Endpoint | Extra params | Response |
+| 接口 | 额外参数 | 返回 |
 | --- | --- | --- |
-| `GET /get_bregma_slice` | - | Raw `uint16` grayscale slice |
-| `GET /get_bregma_annotation_slice` | - | Raw annotation slice bytes |
-| `GET /get_rendered_slice` | `mode=template|annotation` | Raw RGBA `uint8` bytes |
-| `GET /get_slice_label_components` | `min_area`, default `80` | `{ components: [...] }` |
+| `GET /get_bregma_slice` | - | 原始 `uint16` 灰度切片 |
+| `GET /get_bregma_annotation_slice` | - | 原始 annotation 切片字节 |
+| `GET /get_rendered_slice` | `mode=template|annotation` | 原始 RGBA `uint8` 字节 |
+| `GET /get_slice_label_components` | `min_area`，默认 `80` | `{ components: [...] }` |
 
-Label component fields:
+连通域字段示例：
 
 ```json
 {
@@ -43,47 +43,47 @@ Label component fields:
 }
 ```
 
-## Probe-Aligned Slices
+## 探针对齐切片
 
-Common query parameters:
+通用查询参数：
 
-- `ap`, `ml`, `dv`: TargetPoint Bregma coordinates in mm
-- `pitch`: `0..90`
-- `rot`: `-180..180`
-- `bl`: default `4.1`
+- `ap`、`ml`、`dv`：TargetPoint 的 Bregma 毫米坐标
+- `pitch`：`0..90`
+- `rot`：`-180..180`
+- `bl`：默认 `4.1`
 
-| Endpoint | Extra params | Response |
+| 接口 | 额外参数 | 返回 |
 | --- | --- | --- |
-| `GET /get_probe_slice` | - | Raw `uint16` grayscale slice |
-| `GET /get_probe_annotation_slice` | - | Raw annotation slice bytes |
-| `GET /get_rendered_probe_slice` | `mode=template|annotation` | Raw RGBA `uint8` bytes |
-| `GET /get_probe_slice_label_components` | `min_area`, default `80` | `{ components: [...] }` |
+| `GET /get_probe_slice` | - | 原始 `uint16` 灰度切片 |
+| `GET /get_probe_annotation_slice` | - | 原始 annotation 切片字节 |
+| `GET /get_rendered_probe_slice` | `mode=template|annotation` | 原始 RGBA `uint8` 字节 |
+| `GET /get_probe_slice_label_components` | `min_area`，默认 `80` | `{ components: [...] }` |
 
-## Raw CCF Slices
+## 原始 CCF 切片
 
-Common query parameters:
+通用查询参数：
 
-- `plane`: `coronal`, `sagittal`, or `horizontal`
-- `ap`: CCF AP voxel index
-- `dv`: CCF DV voxel index
-- `ml`: CCF ML voxel index
+- `plane`：`coronal`、`sagittal`、`horizontal`
+- `ap`：CCF AP 体素索引
+- `dv`：CCF DV 体素索引
+- `ml`：CCF ML 体素索引
 
-| Endpoint | Response |
+| 接口 | 返回 |
 | --- | --- |
-| `GET /get_slice` | Raw `uint16` grayscale slice |
-| `GET /get_annotation_slice` | Raw annotation slice bytes |
+| `GET /get_slice` | 原始 `uint16` 灰度切片 |
+| `GET /get_annotation_slice` | 原始 annotation 切片字节 |
 
-## Region Query
+## 脑区查询
 
 ### `GET /get_voxel`
 
-Parameters:
+参数：
 
-- `x`: CCF AP voxel index
-- `y`: CCF DV voxel index
-- `z`: CCF ML voxel index
+- `x`：CCF AP 体素索引
+- `y`：CCF DV 体素索引
+- `z`：CCF ML 体素索引
 
-Response:
+返回：
 
 ```json
 {"status": "success", "region_id": 315}
@@ -91,17 +91,17 @@ Response:
 
 ### `GET /get_probe_areas`
 
-Parameters:
+参数：
 
-- `ap`, `ml`, `dv`: probe tip Bregma coordinates in mm
-- `pitch`: default `90`
-- `rot`: default `0`
-- `bl`: default `4.1`
-- `depth`: optional simplified depth mode
-- `axis_start`: default `-3.840`
-- `axis_end`: default `1.160`
+- `ap`、`ml`、`dv`：探针尖端 Bregma 毫米坐标
+- `pitch`：默认 `90`
+- `rot`：默认 `0`
+- `bl`：默认 `4.1`
+- `depth`：可选的简化深度模式
+- `axis_start`：默认 `-3.840`
+- `axis_end`：默认 `1.160`
 
-Response:
+返回：
 
 ```json
 {
@@ -117,15 +117,15 @@ Response:
 
 ### `GET /get_surface_contact`
 
-Parameters:
+参数：
 
-- `ap`, `ml`, `dv`: search origin Bregma coordinates in mm
-- `pitch`: default `90`
-- `rot`: default `0`
-- `bl`: default `4.1`
-- `depth`: max search depth, default `5.0`
+- `ap`、`ml`、`dv`：搜索起点的 Bregma 毫米坐标
+- `pitch`：默认 `90`
+- `rot`：默认 `0`
+- `bl`：默认 `4.1`
+- `depth`：最大搜索深度，默认 `5.0`
 
-Contact response:
+有接触时返回：
 
 ```json
 {
@@ -136,7 +136,7 @@ Contact response:
 }
 ```
 
-No-contact response:
+无接触时返回：
 
 ```json
 {
@@ -147,13 +147,13 @@ No-contact response:
 }
 ```
 
-## Error Rules
+## 错误规则
 
-Invalid user parameters return HTTP 400. Typical causes:
+用户参数非法时返回 HTTP 400。常见原因：
 
-- invalid `plane`
-- out-of-range CCF voxel coordinates
-- `bl` outside `[3.0, 5.5]`
-- `pitch` outside `[0, 90]`
-- `rot` outside `[-180, 180]`
-- invalid `mode`
+- `plane` 非法
+- CCF 体素坐标越界
+- `bl` 超出 `[3.0, 5.5]`
+- `pitch` 超出 `[0, 90]`
+- `rot` 超出 `[-180, 180]`
+- `mode` 非法

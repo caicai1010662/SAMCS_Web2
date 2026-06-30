@@ -45,8 +45,9 @@ SAMCS_Web2/
 │   ├── js/                   19 个 ES Module (Three.js + Canvas 2D)
 │   └── css/                  8 个样式模块
 ├── data/                     GLB 模型、CSV 字典（.npy 忽略）
-├── docs/                     7 份参考文档（架构、坐标、API、数据、轮廓、标签、验收清单）
-├── scripts/                  语法检查脚本、探针探索工具
+├── docs/                     核心文档与外部参考脚本
+│   └── references/           MATLAB/外部工具参考材料
+├── scripts/                  项目检查脚本
 ├── CLAUDE.md                 AI 编程助手指南
 └── requirements.txt          Python 依赖
 ```

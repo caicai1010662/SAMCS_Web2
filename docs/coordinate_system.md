@@ -1,31 +1,30 @@
-# SAMCS Coordinate System
+# SAMCS 坐标系统
 
-> This document is the coordinate truth source. frontend and backend formulas
-> must stay mathematically equivalent.
+> 本文档是坐标系统的真理源。前端和后端的数学公式必须保持等价。
 
-## Coordinate Spaces
+## 坐标空间
 
-| Space | Axes | Unit | Purpose |
+| 空间 | 坐标轴 | 单位 | 用途 |
 | --- | --- | --- | --- |
-| Bregma | AP, DV, ML | mm | User controls and displayed coordinates |
-| CCF voxel | AP `[0,1319]`, DV `[0,799]`, ML `[0,1139]` | voxel at 10 um | Atlas volume indexing |
-| Three.js world | X=AP, Y=-DV, Z=ML | mm-like float | 3D rendering |
+| Bregma | AP、DV、ML | mm | 用户控件和界面显示 |
+| CCF 体素 | AP `[0,1319]`、DV `[0,799]`、ML `[0,1139]` | 10 μm 体素 | atlas 体数据索引 |
+| Three.js 世界 | X=AP、Y=-DV、Z=ML | 近似 mm 的浮点坐标 | 3D 渲染 |
 
-## Constants
+## 关键常量
 
-backend `core/coord.py` and frontend `coords.js` must remain synchronized.
+后端 `core/coord.py` 与前端 `coords.js` 必须保持同步。
 
-| Constant | Value | Meaning |
+| 常量 | 值 | 含义 |
 | --- | --- | --- |
-| `BREGMA_CCF` | `(520.0, 44.0, 570.5)` | Bregma point in CCF voxel space |
-| `SCALE_MM` | `(-1.031/100, 0.885/100, 0.952/100)` | anisotropic voxel-to-mm scale |
-| `ROTATION_DEG` | `5` | CCF coronal plane offset relative to Bregma |
-| `STD_BL_DIST` | `4.1` | standard C57BL/6J Bregma-Lambda distance |
-| `AP_SIZE`, `DV_SIZE`, `ML_SIZE` | `1320`, `800`, `1140` | CCF volume dimensions |
+| `BREGMA_CCF` | `(520.0, 44.0, 570.5)` | Bregma 点在 CCF 体素空间中的位置 |
+| `SCALE_MM` | `(-1.031/100, 0.885/100, 0.952/100)` | 各轴体素到 mm 的各向异性缩放 |
+| `ROTATION_DEG` | `5` | CCF 冠状面相对 Bregma 冠状面的偏转角 |
+| `STD_BL_DIST` | `4.1` | 标准 C57BL/6J Bregma-Lambda 距离 |
+| `AP_SIZE`、`DV_SIZE`、`ML_SIZE` | `1320`、`800`、`1140` | CCF 体数据尺寸 |
 
-## Transform Formulas
+## 变换公式
 
-### CCF voxel to Bregma mm
+### CCF 体素到 Bregma 毫米
 
 ```text
 t = ccf - BREGMA_CCF
@@ -35,7 +34,7 @@ bregma_dv = s.ap * sin(5 deg) + s.dv * cos(5 deg)
 bregma_ml = s.ml
 ```
 
-### Bregma mm to CCF voxel
+### Bregma 毫米到 CCF 体素
 
 ```text
 r.ap = ap * cos(-5 deg) - dv * sin(-5 deg)
@@ -45,7 +44,7 @@ s = r / (SCALE_MM * (bl / STD_BL_DIST))
 ccf = round(s + BREGMA_CCF)
 ```
 
-## Three.js Mapping
+## Three.js 映射
 
 | Bregma | Three.js |
 | --- | --- |
@@ -53,36 +52,35 @@ ccf = round(s + BREGMA_CCF)
 | DV | `-Y` |
 | ML | Z |
 
-Example: Bregma `(0, 5, 0)` maps to Three.js `(0, -5, 0)`.
+示例：Bregma `(0, 5, 0)` 映射为 Three.js `(0, -5, 0)`。
 
-## Probe Direction
+## 探针方向
 
-Probe direction is defined by `pitch` and `rot`.
+探针方向由 `pitch` 和 `rot` 决定。
 
-| pitch | rot | Direction | Meaning |
+| pitch | rot | AP/DV/ML 方向 | 含义 |
 | --- | --- | --- | --- |
-| `90` | `0` | `(0, 1, 0)` in AP/DV/ML | vertical toward ventral DV |
-| `0` | `0` | `(1, 0, 0)` | horizontal AP+ |
-| `0` | `90` | `(0, 0, 1)` | horizontal ML+ |
+| `90` | `0` | `(0, 1, 0)` | 垂直向腹侧 DV 方向进针 |
+| `0` | `0` | `(1, 0, 0)` | 水平 AP+ 方向 |
+| `0` | `90` | `(0, 0, 1)` | 水平 ML+ 方向 |
 
-frontend `probe-state.js:computeProbeDirection` and backend
-`core/probe_sampling.py:_compute_probe_direction` must match.
+前端 `probe-state.js:computeProbeDirection` 与后端
+`core/probe_sampling.py:_compute_probe_direction` 必须匹配。
 
-## Slice Layout
+## 切片布局
 
-| Plane | Fixed axis | Image width | Image height |
+| 切面 | 固定轴 | 图像宽轴 | 图像高轴 |
 | --- | --- | --- | --- |
 | `coronal` | AP | ML | DV |
 | `sagittal` | ML | AP | DV |
 | `horizontal` | DV | ML | AP |
-| `probe` | probe axis plane | AP/ML projection | DV |
+| `probe` | 探针对齐平面 | AP/ML 投影 | DV |
 
-When `pitch=90`, probe-aligned slices should be geometrically close to coronal
-slices through the same target.
+当 `pitch=90` 时，探针对齐切片应在几何上接近同一目标点的冠状切片。
 
-## Validation Rules
+## 验证规则
 
-- Coordinate changes must update both backend and frontend formulas.
-- `B-L=4.1` is the default CCF v3 alignment.
-- backend accepts `bl` in `[3.0, 5.5]`; frontend sliders may expose a narrower range.
-- Automated tests in `tests/` check key shape and round-trip invariants.
+- 修改坐标逻辑时，必须同步更新前端和后端公式。
+- `B-L=4.1` 是默认 CCF v3 对齐设置。
+- 后端接受 `bl` 范围 `[3.0, 5.5]`；前端滑块可以暴露更窄范围。
+- `tests/` 中的自动化测试会检查关键形状和往返变换不变量。

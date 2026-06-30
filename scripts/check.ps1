@@ -99,11 +99,11 @@ foreach ($f in $DocFiles) {
 }
 
 $RequiredHeadings = @{
-    "docs\coordinate_system.md" = "Coordinate System"
-    "docs\slice_labels_design.md" = "Slice Label"
-    "docs\validation_checklist.md" = "Validation"
+    "docs\coordinate_system.md" = "SAMCS"
+    "docs\slice_labels_design.md" = "2D"
+    "docs\validation_checklist.md" = "SAMCS"
     "docs\api.md" = "API"
-    "docs\architecture.md" = "Architecture"
+    "docs\architecture.md" = "SAMCS"
 }
 foreach ($entry in $RequiredHeadings.GetEnumerator()) {
     $path = Join-Path "$ProjectRoot" $entry.Key
