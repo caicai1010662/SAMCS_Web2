@@ -81,19 +81,23 @@ export function getBregmaPlaneCoord(ap, ml, dv, currentPlane) {
         : (currentPlane === 'sagittal' ? ml : dv);
 }
 
+// 缓存键坐标精度: 0.01 mm = 10 μm = 1 体素
+// 低于体素分辨率的坐标差异不会产生不同的切片数据
+function _roundCoord(v) { return v.toFixed(2); }
+
 export function getSliceKey(ap, ml, dv, bl, currentPlane, pitch = 90, rot = 0) {
     if (currentPlane === 'probe') {
         return [
             'bregma:probe',
-            ap.toFixed(3),
-            ml.toFixed(3),
-            dv.toFixed(3),
-            `pitch=${pitch.toFixed(3)}`,
-            `rot=${rot.toFixed(3)}`,
-            `bl=${bl.toFixed(3)}`,
+            _roundCoord(ap),
+            _roundCoord(ml),
+            _roundCoord(dv),
+            `pitch=${_roundCoord(pitch)}`,
+            `rot=${_roundCoord(rot)}`,
+            `bl=${_roundCoord(bl)}`,
         ].join(':');
     }
-    return `bregma:${currentPlane}:${getBregmaPlaneCoord(ap, ml, dv, currentPlane).toFixed(3)}:bl=${bl.toFixed(3)}`;
+    return `bregma:${currentPlane}:${_roundCoord(getBregmaPlaneCoord(ap, ml, dv, currentPlane))}:bl=${_roundCoord(bl)}`;
 }
 
 export function getVoxelKey(vAP, vDV, vML) {
@@ -103,14 +107,14 @@ export function getVoxelKey(vAP, vDV, vML) {
 export function getProbeAreasKey(ap, ml, dv, pitch, rot, bl, axisStart, axisEnd) {
     return [
         'probe',
-        ap.toFixed(3),
-        ml.toFixed(3),
-        dv.toFixed(3),
-        pitch.toFixed(3),
-        rot.toFixed(3),
-        `bl=${bl.toFixed(3)}`,
-        `start=${axisStart.toFixed(3)}`,
-        `end=${axisEnd.toFixed(3)}`,
+        _roundCoord(ap),
+        _roundCoord(ml),
+        _roundCoord(dv),
+        _roundCoord(pitch),
+        _roundCoord(rot),
+        `bl=${_roundCoord(bl)}`,
+        `start=${_roundCoord(axisStart)}`,
+        `end=${_roundCoord(axisEnd)}`,
     ].join(':');
 }
 

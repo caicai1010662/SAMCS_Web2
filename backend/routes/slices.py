@@ -123,7 +123,7 @@ def register_slice_routes(app, template_volume, annotation_volume):
     slice_artifact_cache = OrderedDict()
 
     def _round_key(value):
-        return round(float(value), 4)
+        return round(float(value), 2)  # 0.01 mm = 1 voxel
 
     def _slice_artifact_get_or_set(key, factory):
         cached = slice_artifact_cache.get(key)

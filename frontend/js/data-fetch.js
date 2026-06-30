@@ -480,7 +480,7 @@ export function prefetchAdjacentSlices(ap, ml, dv, bl, plane, options = {}) {
     }
     prefetchAbortController = new AbortController();
 
-    const deltas = [-0.2, -0.1, 0.1, 0.2];
+    const deltas = [-0.05, -0.04, -0.03, -0.02, -0.01, 0.01, 0.02, 0.03, 0.04, 0.05];
     const isProbe = plane === 'probe';
 
     requestIdleCallback(() => {
