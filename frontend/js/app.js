@@ -575,12 +575,6 @@ function _onSliceEnhancementsReady(event) {
 }
 window.addEventListener('sliceEnhancementsReady', _onSliceEnhancementsReady);
 
-// Worker 边界计算完成回调：刷新边界层 + 叠加层
-window.addEventListener('boundarySegmentsReady', () => {
-    renderSliceBoundaryLayer(true);
-    redrawSliceOverlay(overlayCtx2d, overlayCanvas2d, ctx2d);
-});
-
 // 立体定位面板折叠/展开
 document.getElementById('stereoToggle').addEventListener('click', () => {
     stereotaxicPanel.classList.toggle('open');
