@@ -87,7 +87,9 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
     const cached = getLruCache(sliceCache, cacheKey);
     if (cached) {
         if (currentSliceKey !== cacheKey) {
-            useSliceData(cacheKey, cached, (prop, val) => {
+            const cachedW = cached.W || 0;
+            const cachedH = cached.H || 0;
+            useSliceData(cacheKey, cached, cachedW, cachedH, (prop, val) => {
                 if (prop === 'currentSliceKey') currentSliceKey = val;
                 if (prop === 'lastSliceCoord') lastSliceCoord = val;
             });
@@ -118,9 +120,12 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
         const labelComponentsUrl = currentPlane === 'probe'
             ? `/get_probe_slice_label_components?${params}&min_area=80`
             : `/get_slice_label_components?${params}&min_area=80`;
-        const [resGray, resAnno] = await Promise.all([
+        // 三路并行：灰度 + 标注 + 预渲染 RGBA 同时发起
+        // RGBA 不参与 ok 校验，失败时降级到前端 JS 像素循环
+        const [resGray, resAnno, resRgba] = await Promise.all([
             fetch(grayUrl, { signal: controller.signal }),
             fetch(annoUrl, { signal: controller.signal }),
+            fetch(renderedUrl, { signal: controller.signal }),
         ]);
 
         if (!resGray.ok || !resAnno.ok) {
@@ -155,6 +160,15 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
 
         if (requestId !== sliceRequestId || controller.signal.aborted) return false;
 
+        // 尝试解析后端预渲染 RGBA（失败不阻断，降级到前端像素循环）
+        let rgbaData = null;
+        if (resRgba.ok) {
+            const rgbaBuffer = await resRgba.arrayBuffer();
+            if (rgbaBuffer.byteLength === numPixels * Uint8ClampedArray.BYTES_PER_ELEMENT * 4) {
+                rgbaData = new Uint8ClampedArray(rgbaBuffer);
+            }
+        }
+
         const planeCoord = currentPlane === 'probe' ? 0 : getBregmaPlaneCoord(ap, ml, dv, currentPlane);
 
         const sliceEntry = {
@@ -163,17 +177,19 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
             plane: currentPlane,
             renderedMode,
             planeCoord,
+            W,
+            H,
             gray: new Uint16Array(grayBuffer),
             annotation: annoBuffer.byteLength === numPixels * 4
                 ? new Uint32Array(annoBuffer)
                 : (annoBuffer.byteLength === numPixels * 2
                     ? new Uint16Array(annoBuffer)
                     : new Uint8Array(annoBuffer)),
-            rgba: null,
-            rgbaMode: '',
+            rgba: rgbaData,
+            rgbaMode: rgbaData ? renderedMode : '',
             labelComponents: null,
             derived: {
-                rgba: false,
+                rgba: !!rgbaData,
                 labelComponents: false,
                 boundarySegments: false,
                 labelLayout: false,
@@ -181,7 +197,7 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
         };
 
         setLruCache(sliceCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
-        useSliceData(cacheKey, sliceEntry, (prop, val) => {
+        useSliceData(cacheKey, sliceEntry, W, H, (prop, val) => {
             if (prop === 'currentSliceKey') currentSliceKey = val;
             if (prop === 'lastSliceCoord') lastSliceCoord = val;
         });
@@ -190,10 +206,8 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
         scheduleSliceEnhancements({
             cacheKey,
             sliceEntry,
-            renderedMode,
             numPixels,
             requestId,
-            renderedUrl,
             labelComponentsUrl,
         });
         return true;
@@ -210,10 +224,8 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
 function scheduleSliceEnhancements({
     cacheKey,
     sliceEntry,
-    renderedMode,
     numPixels,
     requestId,
-    renderedUrl,
     labelComponentsUrl,
 }) {
     abortSliceEnhancements();
@@ -224,11 +236,9 @@ function scheduleSliceEnhancements({
         loadSliceEnhancements({
             cacheKey,
             sliceEntry,
-            renderedMode,
             numPixels,
             requestId,
             controller,
-            renderedPromise: fetch(renderedUrl, { signal: controller.signal }),
             labelComponentsPromise: fetch(labelComponentsUrl, { signal: controller.signal }),
         }).finally(() => {
             if (activeEnhancementAbortController === controller) {
@@ -252,34 +262,23 @@ function abortSliceEnhancements() {
 async function loadSliceEnhancements({
     cacheKey,
     sliceEntry,
-    renderedMode,
     numPixels,
     requestId,
     controller,
-    renderedPromise,
     labelComponentsPromise,
 }) {
-    const [renderedResult, labelComponentsResult] = await Promise.allSettled([
-        renderedPromise,
+    const [labelComponentsResult] = await Promise.allSettled([
         labelComponentsPromise,
     ]);
 
     if (requestId !== sliceRequestId || controller.signal.aborted) return;
 
     const enhancements = {};
-    if (renderedResult.status === 'fulfilled' && renderedResult.value.ok) {
-        const renderedBuffer = await renderedResult.value.arrayBuffer();
-        if (renderedBuffer.byteLength === numPixels * Uint8ClampedArray.BYTES_PER_ELEMENT * 4) {
-            enhancements.rgba = new Uint8ClampedArray(renderedBuffer);
-            enhancements.rgbaMode = renderedMode;
-            enhancements.derived = { ...(enhancements.derived || {}), rgba: true };
-        }
-    }
 
     if (labelComponentsResult.status === 'fulfilled' && labelComponentsResult.value.ok) {
         const data = await labelComponentsResult.value.json();
         enhancements.labelComponents = data.components || [];
-        enhancements.derived = { ...(enhancements.derived || {}), labelComponents: true };
+        enhancements.derived = { labelComponents: true };
     }
 
     if (requestId !== sliceRequestId || controller.signal.aborted) return;
@@ -371,6 +370,143 @@ export async function updateRegionInfo(vAP, vDV, vML, brainDict) {
         if (err.name !== 'AbortError') console.error('脑区查询失败', err);
     } finally {
         if (activeVoxelAbortController === controller) activeVoxelAbortController = null;
+    }
+}
+
+
+// 邻域预取（内部状态）
+let prefetchAbortController = null;
+
+/**
+ * 静默获取切片数据并写入缓存，不更新 UI 状态。
+ * 用于预取邻域切片，提高拖动时的缓存命中率。
+ */
+async function fetchSliceIntoCache(ap, ml, dv, bl, plane, options = {}) {
+    const pitch = options.pitch ?? 90;
+    const rot = options.rot ?? 0;
+    const renderedMode = layerMode === 'annotation' ? 'annotation' : 'template';
+    const cacheKey = `${getSliceKey(ap, ml, dv, bl, plane, pitch, rot)}:mode=${renderedMode}`;
+
+    // 已在缓存中，跳过
+    if (getLruCache(sliceCache, cacheKey) !== null) return;
+
+    const controller = prefetchAbortController || new AbortController();
+    const params = plane === 'probe'
+        ? new URLSearchParams({ ap, ml, dv, pitch, rot, bl })
+        : new URLSearchParams({ plane, ap, ml, dv, bl });
+    const grayUrl = plane === 'probe'
+        ? `/get_probe_slice?${params}`
+        : `/get_bregma_slice?${params}`;
+    const annoUrl = plane === 'probe'
+        ? `/get_probe_annotation_slice?${params}`
+        : `/get_bregma_annotation_slice?${params}`;
+    const renderedUrl = plane === 'probe'
+        ? `/get_rendered_probe_slice?${params}&mode=${renderedMode}`
+        : `/get_rendered_slice?${params}&mode=${renderedMode}`;
+
+    try {
+        const [resGray, resAnno, resRgba] = await Promise.all([
+            fetch(grayUrl, { signal: controller.signal }),
+            fetch(annoUrl, { signal: controller.signal }),
+            fetch(renderedUrl, { signal: controller.signal }),
+        ]);
+        if (!resGray.ok || !resAnno.ok) return;
+
+        const geom = getSliceGeometry(ap, ml, dv, bl, plane, pitch, rot);
+        const W = geom.W;
+        const H = geom.H;
+        const numPixels = W * H;
+
+        const grayBuffer = await resGray.arrayBuffer();
+        if (grayBuffer.byteLength !== W * H * Uint16Array.BYTES_PER_ELEMENT) return;
+
+        const annoBuffer = await resAnno.arrayBuffer();
+        const validAnnoBytes = [
+            numPixels * Uint32Array.BYTES_PER_ELEMENT,
+            numPixels * Uint16Array.BYTES_PER_ELEMENT,
+            numPixels * Uint8Array.BYTES_PER_ELEMENT,
+        ];
+        if (!validAnnoBytes.includes(annoBuffer.byteLength)) return;
+
+        let rgbaData = null;
+        if (resRgba.ok) {
+            const rgbaBuffer = await resRgba.arrayBuffer();
+            if (rgbaBuffer.byteLength === numPixels * Uint8ClampedArray.BYTES_PER_ELEMENT * 4) {
+                rgbaData = new Uint8ClampedArray(rgbaBuffer);
+            }
+        }
+
+        const planeCoord = plane === 'probe' ? 0 : getBregmaPlaneCoord(ap, ml, dv, plane);
+        const sliceEntry = {
+            cacheVersion: SLICE_CACHE_VERSION,
+            cacheKey,
+            plane,
+            renderedMode,
+            planeCoord,
+            gray: new Uint16Array(grayBuffer),
+            annotation: annoBuffer.byteLength === numPixels * 4
+                ? new Uint32Array(annoBuffer)
+                : (annoBuffer.byteLength === numPixels * 2
+                    ? new Uint16Array(annoBuffer)
+                    : new Uint8Array(annoBuffer)),
+            rgba: rgbaData,
+            rgbaMode: rgbaData ? renderedMode : '',
+            labelComponents: null,
+            derived: {
+                rgba: !!rgbaData,
+                labelComponents: false,
+                boundarySegments: false,
+                labelLayout: false,
+            },
+        };
+        setLruCache(sliceCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
+    } catch (e) {
+        if (e.name !== 'AbortError') {
+            // 预取失败静默忽略
+        }
+    }
+}
+
+/**
+ * 在浏览器空闲时预取当前坐标的邻域切片。
+ * 应在 updateKinematics 完成后调用。
+ */
+export function prefetchAdjacentSlices(ap, ml, dv, bl, plane, options = {}) {
+    if (typeof requestIdleCallback === 'undefined') return;
+
+    // 取消上一批预取
+    if (prefetchAbortController) {
+        prefetchAbortController.abort();
+    }
+    prefetchAbortController = new AbortController();
+
+    const deltas = [-0.2, -0.1, 0.1, 0.2];
+    const isProbe = plane === 'probe';
+
+    requestIdleCallback(() => {
+        for (const delta of deltas) {
+            if (isProbe) {
+                // 探针切面：预取相邻 pitch 角度
+                const pitch = (options.pitch ?? 90) + delta * 5;
+                fetchSliceIntoCache(ap, ml, dv, bl, plane, { ...options, pitch });
+            } else if (plane === 'coronal') {
+                fetchSliceIntoCache(ap + delta, ml, dv, bl, plane, options);
+            } else if (plane === 'sagittal') {
+                fetchSliceIntoCache(ap, ml + delta, dv, bl, plane, options);
+            } else {
+                fetchSliceIntoCache(ap, ml, dv + delta, bl, plane, options);
+            }
+        }
+    }, { timeout: 300 });
+}
+
+/**
+ * 取消进行中的预取请求（越界或视图切换时调用）。
+ */
+export function abortPrefetch() {
+    if (prefetchAbortController) {
+        prefetchAbortController.abort();
+        prefetchAbortController = null;
     }
 }
 

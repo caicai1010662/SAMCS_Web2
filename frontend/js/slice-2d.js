@@ -57,6 +57,55 @@ export function invalidateBoundaryLayer() {
     currentBoundaryCanvasKey = '';
 }
 
+// Web Worker 边界计算
+let boundaryWorker = null;
+let pendingBoundaryKey = '';
+let pendingBoundarySegments = null;
+
+function getBoundaryWorker() {
+    if (!boundaryWorker && typeof Worker !== 'undefined') {
+        try {
+            boundaryWorker = new Worker('./boundary-worker.js', { type: 'module' });
+            boundaryWorker.onmessage = function (e) {
+                const { sliceKey, segments } = e.data;
+                if (sliceKey && segments) {
+                    currentBoundarySegmentKey = sliceKey;
+                    currentBoundarySegments = segments;
+                    pendingBoundaryKey = '';
+                    pendingBoundarySegments = null;
+                    invalidateBoundaryLayer();
+                    // 触发 overlay 重绘以显示新边界
+                    window.dispatchEvent(new CustomEvent('boundarySegmentsReady', { detail: { sliceKey } }));
+                }
+            };
+        } catch (_err) {
+            boundaryWorker = null;
+        }
+    }
+    return boundaryWorker;
+}
+
+function requestBoundarySegmentsFromWorker(annotationData, W, H, sliceKey) {
+    if (!annotationData || W <= 0 || H <= 0) return;
+
+    const key = [sliceKey || 'slice', W, H, 'annotation-adjacency-segments-v2'].join('|');
+    if ((currentBoundarySegments && currentBoundarySegmentKey === key) || pendingBoundaryKey === key) return;
+
+    const worker = getBoundaryWorker();
+    if (!worker) return;  // Worker 不可用，降级到同步计算
+
+    pendingBoundaryKey = key;
+
+    // Transferable: 复制一份 annotation data 传给 Worker（零拷贝）
+    const dataCopy = annotationData.slice
+        ? annotationData.slice()
+        : new (annotationData.constructor)(annotationData);
+    worker.postMessage(
+        { annotationData: dataCopy, W, H, sliceKey: key },
+        [dataCopy.buffer],
+    );
+}
+
 export function setBoundaryCanvas(canvas) {
     boundaryCanvas = canvas || null;
     if (boundaryCanvas) boundaryCanvas.style.transform = 'none';
@@ -66,7 +115,7 @@ export function setBoundaryCanvas(canvas) {
     invalidateBoundaryLayer();
 }
 
-export function useSliceData(cacheKey, sliceEntry, setState) {
+export function useSliceData(cacheKey, sliceEntry, sliceW, sliceH, setState) {
     currentSliceEntryKey = cacheKey;
     setState('currentSliceKey', cacheKey);
     setState('lastSliceCoord', sliceEntry.planeCoord);
@@ -75,6 +124,14 @@ export function useSliceData(cacheKey, sliceEntry, setState) {
     currentRenderedRgba = sliceEntry.rgba || null;
     currentRenderedRgbaMode = sliceEntry.rgbaMode || '';
     currentLabelComponents = sliceEntry.labelComponents || null;
+
+    // 后台启动 Worker 边界计算（不阻塞主线程）
+    const W = Number(sliceW) || 0;
+    const H = Number(sliceH) || 0;
+    if (currentAnnotationData && W > 0 && H > 0) {
+        requestBoundarySegmentsFromWorker(currentAnnotationData, W, H, cacheKey);
+    }
+
     invalidateBaseLayer();
 }
 
@@ -179,10 +236,23 @@ function getBoundarySegmentsForOverlay(annotationData, W, H, sliceKey) {
     const key = [
         sliceKey || 'slice',
         W, H,
-        'annotation-adjacency-segments-v1',
+        'annotation-adjacency-segments-v2',
     ].join('|');
     if (currentBoundarySegments && currentBoundarySegmentKey === key) return currentBoundarySegments;
 
+    // Worker 已完成？使用其结果
+    if (pendingBoundaryKey === key && pendingBoundarySegments) {
+        currentBoundarySegmentKey = key;
+        currentBoundarySegments = pendingBoundarySegments;
+        pendingBoundaryKey = '';
+        pendingBoundarySegments = null;
+        return currentBoundarySegments;
+    }
+
+    // Worker 正在计算中 → 本帧跳过边界，Worker 完成后会触发重绘
+    if (pendingBoundaryKey === key) return null;
+
+    // 降级：同步计算（Worker 不可用或数据量太小）
     const segments = [];
     for (let y = 0; y < H; y++) {
         const rowOffset = y * W;

@@ -39,6 +39,7 @@ import {
 import {
     loadSliceData, updateRegionInfo, abortActiveRequests,
     currentSliceKey, resetSliceCoord,
+    prefetchAdjacentSlices, abortPrefetch,
 } from './data-fetch.js';
 import {
     projectProbeSlicePoint, AP_SIZE_FULL, DV_SIZE_FULL, ML_SIZE_FULL,
@@ -245,6 +246,7 @@ function _isProbeOutOfBounds(vAP, vDV, vML) {
  */
 function _onProbeOutOfBounds() {
     abortActiveRequests();
+    abortPrefetch();
     cancelScheduledProbeAreas();
     abortProbeAreasRequest();
     clearProbeAreas();
@@ -325,6 +327,9 @@ async function updateKinematics() {
         renderOptions,
     );
     syncSliceViewport();
+
+    // 预取邻域切片，提高下次拖动的缓存命中率
+    prefetchAdjacentSlices(tpAP, tpML, tpDV, bl, currentPlane, { pitch, rot });
 }
 
 // --- 2D 重绘辅助 ---
@@ -569,6 +574,12 @@ function _onSliceEnhancementsReady(event) {
     }
 }
 window.addEventListener('sliceEnhancementsReady', _onSliceEnhancementsReady);
+
+// Worker 边界计算完成回调：刷新边界层 + 叠加层
+window.addEventListener('boundarySegmentsReady', () => {
+    renderSliceBoundaryLayer(true);
+    redrawSliceOverlay(overlayCtx2d, overlayCanvas2d, ctx2d);
+});
 
 // 立体定位面板折叠/展开
 document.getElementById('stereoToggle').addEventListener('click', () => {
