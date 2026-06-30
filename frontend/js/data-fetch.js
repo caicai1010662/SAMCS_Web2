@@ -474,7 +474,10 @@ async function fetchSliceIntoCache(ap, ml, dv, bl, plane, options = {}) {
 }
 
 /**
- * 在浏览器空闲时预取当前坐标的邻域切片。
+ * 在浏览器空闲时预取沿探针方向的邻域切片。
+ *
+ * Depth 下探时 TargetPoint 沿探针方向移动，AP/ML/DV 同时变化。
+ * 预取沿此方向 ±0.1mm 的切片，覆盖慢速下探（10μm/s~100μm/s）的缓存需求。
  * 应在 updateKinematics 完成后调用。
  */
 export function prefetchAdjacentSlices(ap, ml, dv, bl, plane, options = {}) {
@@ -486,22 +489,21 @@ export function prefetchAdjacentSlices(ap, ml, dv, bl, plane, options = {}) {
     }
     prefetchAbortController = new AbortController();
 
-    const deltas = [-0.05, -0.04, -0.03, -0.02, -0.01, 0.01, 0.02, 0.03, 0.04, 0.05];
-    const isProbe = plane === 'probe';
+    const pitch = (options.pitch ?? 90) * Math.PI / 180;
+    const rot = (options.rot ?? 0) * Math.PI / 180;
+    // 探针方向（Bregma 空间）：cos(pitch) 的水平投影 + sin(pitch) 的 DV 分量
+    const dAP = Math.cos(pitch) * Math.cos(rot);
+    const dML = Math.cos(pitch) * Math.sin(rot);
+    const dDV = Math.sin(pitch);
+
+    const deltas = [-0.05, -0.03, -0.01, 0.01, 0.03, 0.05];
 
     requestIdleCallback(() => {
         for (const delta of deltas) {
-            if (isProbe) {
-                // 探针切面：预取相邻 pitch 角度
-                const pitch = (options.pitch ?? 90) + delta * 5;
-                fetchSliceIntoCache(ap, ml, dv, bl, plane, { ...options, pitch });
-            } else if (plane === 'coronal') {
-                fetchSliceIntoCache(ap + delta, ml, dv, bl, plane, options);
-            } else if (plane === 'sagittal') {
-                fetchSliceIntoCache(ap, ml + delta, dv, bl, plane, options);
-            } else {
-                fetchSliceIntoCache(ap, ml, dv + delta, bl, plane, options);
-            }
+            const nextAP = ap + delta * dAP;
+            const nextML = ml + delta * dML;
+            const nextDV = dv + delta * dDV;
+            fetchSliceIntoCache(nextAP, nextML, nextDV, bl, plane, options);
         }
     }, { timeout: 300 });
 }
