@@ -6,14 +6,14 @@
 
 **环境**：Windows 10/11，Python 3.9+，≥16 GB RAM，Chrome/Edge/Firefox。
 
-**数据**：将 `annotation_volume_10um_by_index.npy` 和 `template_volume_10um.npy` 放入 `C:/SAMCS_Data/`（或修改 `Backend/core/config.py` 指向你的路径）。`Data/` 下的 GLB 模型和 CSV 字典已随仓库提供。
+**数据**：将 `annotation_volume_10um_by_index.npy` 和 `template_volume_10um.npy` 放入 `C:/SAMCS_Data/`（或修改 `backend/core/config.py` 指向你的路径）。`data/` 下的 GLB 模型和 CSV 字典已随仓库提供。
 
 ```powershell
 # 安装
 pip install -r requirements.txt
 
 # 启动
-python Backend\main.py
+python backend\main.py
 
 # 访问
 # http://127.0.0.1:8000
@@ -36,15 +36,15 @@ python Backend\main.py
 
 ```text
 SAMCS_Web2/
-├── Backend/                  FastAPI 后端 (10 文件)
+├── backend/                  FastAPI 后端
 │   ├── main.py               启动入口、端口管理
 │   ├── core/                 坐标变换、体数据、探针采样、切片渲染
 │   └── routes/               静态资源、切片 API (12 端点)、脑区查询 API (3 端点)
-├── Frontend/
+├── frontend/
 │   ├── index.html            应用页面
 │   ├── js/                   19 个 ES Module (Three.js + Canvas 2D)
 │   └── css/                  8 个样式模块
-├── Data/                     GLB 模型、CSV 字典（.npy 忽略）
+├── data/                     GLB 模型、CSV 字典（.npy 忽略）
 ├── docs/                     7 份参考文档（架构、坐标、API、数据、轮廓、标签、验收清单）
 ├── scripts/                  语法检查脚本、探针探索工具
 ├── CLAUDE.md                 AI 编程助手指南
@@ -67,8 +67,8 @@ SAMCS_Web2/
 
 ```powershell
 # 语法检查
-python -m py_compile Backend\main.py Backend\core\*.py Backend\routes\*.py
-node --check Frontend\js\*.js
+python -m py_compile backend\main.py backend\core\*.py backend\routes\*.py
+node --check frontend\js\*.js
 git diff --check
 
 # 后端快速测试

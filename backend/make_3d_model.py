@@ -16,7 +16,7 @@
 #   - @gltf-transform/cli (npx Draco 压缩，可选)
 #
 # 运行方式：
-#   cd Backend && python make_3d_model.py
+#   cd backend && python make_3d_model.py
 #
 # 运行时间：10 档全部生成约需 5~15 分钟（视 CPU 和内存而定）
 # =============================================================================
@@ -111,7 +111,7 @@ RESOLUTIONS = [
 # =============================================================================
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA_DIR = os.path.join(BASE_DIR, "Data")
+DATA_DIR = os.path.join(BASE_DIR, "data")
 ANNOTATION_PATH = os.path.join(DATA_DIR, "annotation_volume_10um_by_index.npy")
 
 if not os.path.exists(ANNOTATION_PATH):

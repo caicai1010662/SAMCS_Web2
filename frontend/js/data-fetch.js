@@ -34,6 +34,8 @@ let enhancementTimer = 0;
 let sliceRequestId = 0;
 const SLICE_ENHANCEMENT_DELAY_MS = 180;
 
+const SLICE_CACHE_VERSION = 'slice-entry-v1';
+
 /** 当前切片缓存键，供 app.js 判断是否需要重新请求 */
 export let currentSliceKey = '';
 
@@ -156,6 +158,10 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
         const planeCoord = currentPlane === 'probe' ? 0 : getBregmaPlaneCoord(ap, ml, dv, currentPlane);
 
         const sliceEntry = {
+            cacheVersion: SLICE_CACHE_VERSION,
+            cacheKey,
+            plane: currentPlane,
+            renderedMode,
             planeCoord,
             gray: new Uint16Array(grayBuffer),
             annotation: annoBuffer.byteLength === numPixels * 4
@@ -163,6 +169,15 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
                 : (annoBuffer.byteLength === numPixels * 2
                     ? new Uint16Array(annoBuffer)
                     : new Uint8Array(annoBuffer)),
+            rgba: null,
+            rgbaMode: '',
+            labelComponents: null,
+            derived: {
+                rgba: false,
+                labelComponents: false,
+                boundarySegments: false,
+                labelLayout: false,
+            },
         };
 
         setLruCache(sliceCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
@@ -257,16 +272,24 @@ async function loadSliceEnhancements({
         if (renderedBuffer.byteLength === numPixels * Uint8ClampedArray.BYTES_PER_ELEMENT * 4) {
             enhancements.rgba = new Uint8ClampedArray(renderedBuffer);
             enhancements.rgbaMode = renderedMode;
+            enhancements.derived = { ...(enhancements.derived || {}), rgba: true };
         }
     }
 
     if (labelComponentsResult.status === 'fulfilled' && labelComponentsResult.value.ok) {
         const data = await labelComponentsResult.value.json();
         enhancements.labelComponents = data.components || [];
+        enhancements.derived = { ...(enhancements.derived || {}), labelComponents: true };
     }
 
     if (requestId !== sliceRequestId || controller.signal.aborted) return;
 
+    if (enhancements.derived) {
+        enhancements.derived = {
+            ...(sliceEntry.derived || {}),
+            ...enhancements.derived,
+        };
+    }
     Object.assign(sliceEntry, enhancements);
     setLruCache(sliceCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
     applySliceEnhancements(cacheKey, enhancements);

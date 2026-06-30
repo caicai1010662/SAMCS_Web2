@@ -14,8 +14,8 @@
 
 ```powershell
 # 快速语法检查
-python -m py_compile Backend\main.py Backend\core\*.py Backend\routes\*.py
-node --check Frontend\js\*.js
+python -m py_compile backend\main.py backend\core\*.py backend\routes\*.py
+node --check frontend\js\*.js
 git diff --check
 
 # 乱码扫描
@@ -29,7 +29,7 @@ rg "鈥|灏|鑴|锛|涓|鎺|鍚|绔|鏂|闈|姣|浣" -n --glob "*.py" --glob "*.
 ## 项目结构
 
 ```text
-Backend/
+backend/
   main.py              FastAPI 入口、端口管理
   make_3d_model.py     GLB 模型离线生成
   core/
@@ -43,7 +43,7 @@ Backend/
     slices.py          切片 API (12 端点)
     regions.py         脑区查询 API (3 端点)
 
-Frontend/
+frontend/
   index.html           页面骨架
   css/                 8 个样式模块
   js/                  19 个 ES Module
@@ -68,7 +68,7 @@ Frontend/
     ui-state.js        UI 文本更新
 
 docs/                 7 份参考文档 (架构/坐标/API/数据/轮廓/标签/验收清单)
-Data/                 GLB 模型 + CSV 字典 (.npy 在 C:/SAMCS_Data/)
+data/                 GLB 模型 + CSV 字典 (.npy 在 C:/SAMCS_Data/)
 ```
 
 ## 坐标关键常量
@@ -108,10 +108,10 @@ ContactPoint = 探针轴线首次进入脑表面的点。**强制规则：**
 
 ## 完成前检查
 
-1. `python -m py_compile Backend\*.py Backend\core\*.py Backend\routes\*.py`
-2. `node --check Frontend\js\*.js`
+1. `python -m py_compile backend\*.py backend\core\*.py backend\routes\*.py`
+2. `node --check frontend\js\*.js`
 3. `git diff --check`
-4. 改后端 → 至少启动一次 `python Backend\main.py`
+4. 改后端 → 至少启动一次 `python backend\main.py`
 5. ContactPoint 规则复核：蓝点蓝虚线、不显示 CCF、不显示在控制面板
 
 ## 已知坑点

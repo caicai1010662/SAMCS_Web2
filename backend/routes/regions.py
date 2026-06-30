@@ -15,7 +15,7 @@
 # 架构说明：
 #   - 采用与 slices.py 一致的闭包注入模式，避免模块级全局变量
 #   - 校验委托给 core.coord.validate_voxel_coords()
-#   - 脑区标签含义见 Data/structure_tree_safe_2017.csv
+#   - 脑区标签含义见 data/structure_tree_safe_2017.csv
 # =============================================================================
 
 from fastapi import APIRouter, HTTPException

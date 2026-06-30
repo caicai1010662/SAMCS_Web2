@@ -42,6 +42,11 @@ from core.slice_rendering import (
 router = APIRouter()
 SLICE_ARTIFACT_CACHE_LIMIT = 64
 
+SLICE_CACHE_KIND_TEMPLATE = "template"
+SLICE_CACHE_KIND_ANNOTATION = "annotation"
+SLICE_CACHE_KIND_RENDERED = "rendered"
+SLICE_CACHE_KIND_COMPONENTS = "components"
+
 
 # --- 参数校验辅助函数 ---
 
@@ -110,22 +115,27 @@ def register_slice_routes(app, template_volume, annotation_volume):
         GET /get_annotation_slice
     """
 
-    artifact_cache = OrderedDict()
+    # In-memory slice artifact cache.
+    #
+    # This cache is intentionally process-local and non-persistent. Keys encode
+    # the spatial request and artifact kind so raw slices, rendered RGBA images,
+    # and label components cannot overwrite each other.
+    slice_artifact_cache = OrderedDict()
 
     def _round_key(value):
         return round(float(value), 4)
 
-    def _cache_get_or_set(key, factory):
-        cached = artifact_cache.get(key)
+    def _slice_artifact_get_or_set(key, factory):
+        cached = slice_artifact_cache.get(key)
         if cached is not None:
-            artifact_cache.move_to_end(key)
+            slice_artifact_cache.move_to_end(key)
             return cached
 
         value = factory()
-        artifact_cache[key] = value
-        artifact_cache.move_to_end(key)
-        while len(artifact_cache) > SLICE_ARTIFACT_CACHE_LIMIT:
-            artifact_cache.popitem(last=False)
+        slice_artifact_cache[key] = value
+        slice_artifact_cache.move_to_end(key)
+        while len(slice_artifact_cache) > SLICE_ARTIFACT_CACHE_LIMIT:
+            slice_artifact_cache.popitem(last=False)
         return value
 
     def _bregma_slice_key(kind, plane, ap, ml, dv, bl):
@@ -138,26 +148,26 @@ def register_slice_routes(app, template_volume, annotation_volume):
         )
 
     def _get_bregma_template(plane, ap, ml, dv, bl):
-        return _cache_get_or_set(
-            _bregma_slice_key("template", plane, ap, ml, dv, bl),
+        return _slice_artifact_get_or_set(
+            _bregma_slice_key(SLICE_CACHE_KIND_TEMPLATE, plane, ap, ml, dv, bl),
             lambda: get_bregma_aligned_slice(template_volume, plane, ap, ml, dv, bl),
         )
 
     def _get_bregma_annotation(plane, ap, ml, dv, bl):
-        return _cache_get_or_set(
-            _bregma_slice_key("annotation", plane, ap, ml, dv, bl),
+        return _slice_artifact_get_or_set(
+            _bregma_slice_key(SLICE_CACHE_KIND_ANNOTATION, plane, ap, ml, dv, bl),
             lambda: get_bregma_aligned_slice(annotation_volume, plane, ap, ml, dv, bl),
         )
 
     def _get_probe_template(ap, ml, dv, pitch, rot, bl):
-        return _cache_get_or_set(
-            _probe_slice_key("template", ap, ml, dv, pitch, rot, bl),
+        return _slice_artifact_get_or_set(
+            _probe_slice_key(SLICE_CACHE_KIND_TEMPLATE, ap, ml, dv, pitch, rot, bl),
             lambda: get_probe_aligned_slice(template_volume, ap, ml, dv, pitch, rot, bl),
         )
 
     def _get_probe_annotation(ap, ml, dv, pitch, rot, bl):
-        return _cache_get_or_set(
-            _probe_slice_key("annotation", ap, ml, dv, pitch, rot, bl),
+        return _slice_artifact_get_or_set(
+            _probe_slice_key(SLICE_CACHE_KIND_ANNOTATION, ap, ml, dv, pitch, rot, bl),
             lambda: get_probe_aligned_slice(annotation_volume, ap, ml, dv, pitch, rot, bl),
         )
 
@@ -201,8 +211,8 @@ def register_slice_routes(app, template_volume, annotation_volume):
                            dv: float = 0, bl: float = 4.1, mode: str = "template"):
         _validate_bregma_slice_request(plane, bl)
         _validate_render_mode(mode)
-        key = ("rendered", mode) + _bregma_slice_key("rgba", plane, ap, ml, dv, bl)
-        rgba = _cache_get_or_set(
+        key = (SLICE_CACHE_KIND_RENDERED, mode) + _bregma_slice_key("rgba", plane, ap, ml, dv, bl)
+        rgba = _slice_artifact_get_or_set(
             key,
             lambda: render_slice_rgba(
                 _get_bregma_template(plane, ap, ml, dv, bl),
@@ -217,9 +227,12 @@ def register_slice_routes(app, template_volume, annotation_volume):
                                    dv: float = 0, bl: float = 4.1, min_area: int = 80):
         _validate_bregma_slice_request(plane, bl)
         safe_min_area = max(1, min_area)
-        key = ("components", safe_min_area) + _bregma_slice_key("annotation", plane, ap, ml, dv, bl)
+        key = (
+            SLICE_CACHE_KIND_COMPONENTS,
+            safe_min_area,
+        ) + _bregma_slice_key(SLICE_CACHE_KIND_ANNOTATION, plane, ap, ml, dv, bl)
         return {
-            "components": _cache_get_or_set(
+            "components": _slice_artifact_get_or_set(
                 key,
                 lambda: label_components(_get_bregma_annotation(plane, ap, ml, dv, bl), safe_min_area),
             )
@@ -251,8 +264,8 @@ def register_slice_routes(app, template_volume, annotation_volume):
                                  mode: str = "template"):
         _validate_probe_slice_request(bl, pitch, rot)
         _validate_render_mode(mode)
-        key = ("rendered", mode) + _probe_slice_key("rgba", ap, ml, dv, pitch, rot, bl)
-        rgba = _cache_get_or_set(
+        key = (SLICE_CACHE_KIND_RENDERED, mode) + _probe_slice_key("rgba", ap, ml, dv, pitch, rot, bl)
+        rgba = _slice_artifact_get_or_set(
             key,
             lambda: render_slice_rgba(
                 _get_probe_template(ap, ml, dv, pitch, rot, bl),
@@ -268,9 +281,12 @@ def register_slice_routes(app, template_volume, annotation_volume):
                                          min_area: int = 80):
         _validate_probe_slice_request(bl, pitch, rot)
         safe_min_area = max(1, min_area)
-        key = ("components", safe_min_area) + _probe_slice_key("annotation", ap, ml, dv, pitch, rot, bl)
+        key = (
+            SLICE_CACHE_KIND_COMPONENTS,
+            safe_min_area,
+        ) + _probe_slice_key(SLICE_CACHE_KIND_ANNOTATION, ap, ml, dv, pitch, rot, bl)
         return {
-            "components": _cache_get_or_set(
+            "components": _slice_artifact_get_or_set(
                 key,
                 lambda: label_components(_get_probe_annotation(ap, ml, dv, pitch, rot, bl), safe_min_area),
             )

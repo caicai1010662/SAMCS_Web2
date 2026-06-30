@@ -1,13 +1,16 @@
-# SAMCS Web Python 依赖
-# 安装: pip install -r requirements.txt
+# SAMCS Web Python dependencies
 
-# ---- Web 框架 ----
-fastapi>=0.100        # FastAPI: REST API 路由与中间件
-uvicorn>=0.20         # ASGI 服务器，启动后端服务
+# Web framework
+fastapi>=0.100
+uvicorn>=0.20
 
-# ---- 数值计算 ----
-numpy>=1.24           # 脑图谱全量加载到 RAM、坐标变换矩阵运算、探针轨迹采样
+# Automated scientific correctness baseline
+pytest>=8.0
+httpx>=0.27
 
-# ---- 离线 3D 模型生成（仅 make_3d_model.py 需要）----
-scikit-image>=0.22    # Marching Cubes 等值面提取、形态学闭合/开启
-trimesh>=3.2          # 三角网格封装、GLB 导出、Draco 压缩
+# Numeric computing
+numpy>=1.24
+
+# Offline 3D model generation only
+scikit-image>=0.22
+trimesh>=3.2

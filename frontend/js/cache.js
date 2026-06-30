@@ -26,6 +26,18 @@ export const VOXEL_CACHE_LIMIT = 600;
 /** 探针条带缓存上限：保留最近 5 个位姿的采样结果 */
 export const PROBE_AREAS_CACHE_LIMIT = 5;
 
+// Cache ownership map:
+// - slice data cache: data-fetch.js, stores gray/annotation sliceEntry objects.
+// - slice enhancement cache: data-fetch.js, stores rendered RGBA and label components on sliceEntry.
+// - label layout cache: slice-labels.js, WeakMap keyed by annotation typed array.
+// - voxel cache: data-fetch.js, point region lookup results.
+// - probe areas cache: probe-areas.js, probe axis segmentation JSON.
+// - contact cache: collision-detect.js, surface contact JSON keyed by probe axis.
+//
+// All caches are in-memory LRU/runtime caches only. They are deliberately not
+// persisted, so changing atlas data or code cannot reuse stale scientific data
+// across browser sessions.
+
 // LRU 缓存读写
 // 利用 Map 的插入顺序特性: 写入/读取时 delete+set 将 key 移到末尾；超过 limit 时淘汰首 key。
 /**

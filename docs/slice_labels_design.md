@@ -1,61 +1,104 @@
-# 2D 切片脑区标签系统 - 当前状态
+# 2D Slice Label Design
 
-> 最后更新：2026-06-28
-> 用途：记录标签系统的实际实现细节，供维护参考
+> Updated: 2026-06-30  
+> Goal: labels are derived only from the current Allen annotation slice.
 
----
+## Principle
 
-## 一、调用链路
+Brain-region labels are a UI annotation layer. They do not change annotation
+pixels, atlas colors, boundaries, sampling, or region identity.
 
+Every visible label must be traceable to one connected component in the current
+annotation slice. The label rectangle is accepted only after component-mask
+validation.
+
+## Modes
+
+Labels switch automatically by zoom:
+
+| Mode | Trigger | Intent |
+| --- | --- | --- |
+| `clean` | `zoom < 2` | Few high-confidence labels; prefer omission over ambiguity |
+| `dense` | `zoom >= 2` | More labels at high zoom; still no cross-region placement |
+
+v1 does not add a UI switch. A later control may expose `Labels: Clean / Dense / Off`.
+
+## Data Flow
+
+```text
+loadSliceData()
+  -> fetch gray + annotation slices
+  -> delayed fetch of label components
+       /get_slice_label_components
+       /get_probe_slice_label_components
+  -> applySliceEnhancements()
+  -> drawScreenLabels()
+  -> computeSliceLabels(annotationData, components, labelMode)
+  -> overlay canvas text
 ```
-slice-2d.js: draw2DCanvas()
-  -> computeSliceLabels(annotationData, W, H, brainDict, ctx)   [slice-labels.js]
-  -> drawSliceLabels(ctx, labels, options)                      [slice-labels.js]
-```
 
-## 二、算法流程
+The backend `backend/core/slice_rendering.py:label_components()` returns component metadata only:
 
-```
-computeSliceLabels()
-  ├- Step 1: 八邻域 BFS 洪水填充
-  │    提取每个脑区 ID 的连通分量
-  │    记录: regionId, area, sumX/sumY, minX/maxX/minY/maxY, anchorX/anchorY
-  │
-  ├- Step 2: 分量过滤 + 字号适配
-  │    面积 < LABEL_MIN_AREA_PX (900px) -> 丢弃
-  │    三档字号: 14px(area>=3200) / 12px(area>=1800) / 10px(area>=900)
-  │    每档检查文本是否超出 bbox -> 不满足则降档 -> 全不满足则丢弃
-  │
-  ├- Step 3: 锚点选择
-  │    选取离质心最近且标签不超出画布边界的像素
-  │
-  ├- Step 4: 碰撞避免
-  │    按字号降序 -> 贪心放置，与已放标签重叠则跳过
-  │    上限: LABEL_MAX_COUNT = 56
-  │
-  └- 缓存: WeakMap<annotationData, Map<cacheKey, labels[]>>
-      cacheKey = "WxH|sparse-acronym-v2|brainDictSize"
-```
+- `regionId`
+- `area`
+- `sumX`, `sumY`
+- `minX`, `maxX`, `minY`, `maxY`
+- `anchorX`, `anchorY`
 
-## 三、绘制
+The frontend rebuilds the exact connected-component mask from `annotationData`
+before placing any label.
 
-- 文本颜色: 红色 (`#ff0000`)
-- 文本对齐: center / middle
-- 支持旋转变换: flipX / rotateCW / none
+## Safe Anchor
 
-## 四、已知局限
+For each label candidate:
 
-1. 所有标签同等对待，无层级区分（未利用 `brainDict[id].depth`）
-2. 标签与轮廓独立渲染，无协调
-3. 贪心放置，无引线机制，标签只能放在质心附近
-4. 样式单一（统一红色）
+1. Rebuild the connected component mask by BFS from the backend anchor.
+2. Compute an approximate inward distance from the component boundary.
+3. Try candidate anchors that are farther from boundaries.
+4. Build the text rectangle with the unified atlas label font.
+5. Accept the candidate only if a 5x5 sample grid inside the rectangle remains
+   inside the same connected-component mask.
 
-## 五、关键代码
+This prevents a label for region A from being placed in region B when the
+component is curved, ring-shaped, narrow, or intertwined with neighbors.
 
-| 内容 | 位置 |
-|------|------|
-| 标签计算入口 | [slice-labels.js](../Frontend/js/slice-labels.js) `computeSliceLabels()` |
-| 标签绘制 | [slice-labels.js](../Frontend/js/slice-labels.js) `drawSliceLabels()` |
-| 标签调用点 | [slice-2d.js](../Frontend/js/slice-2d.js) |
-| 脑区字典 | 前端 `app.js` 通过 PapaParse 解析 `/models/structure_tree_safe_2017.csv` |
-| 层级化轮廓参照 | [hierarchical_boundary_design.md](hierarchical_boundary_design.md) |
+## Unified Font
+
+All in-slice labels use the same atlas-style font:
+
+- Font: `10px Arial, Helvetica, sans-serif`
+- Weight: normal
+- Fill: black
+- Padding: fixed small padding for rectangle fit checks
+
+Clean and Dense modes do not change font size or weight. They only change label
+density through area threshold and maximum count.
+
+Focus region keeps priority but must still pass the component-mask rectangle
+check. If the unified label rectangle cannot fit, the label is omitted rather
+than misplaced.
+
+## Layout
+
+After safe-anchor validation, candidates are sorted by:
+
+1. Focus region first.
+2. Shallower Allen ontology depth first.
+3. Larger component area first.
+
+Final labels use greedy collision avoidance with a fixed gap. This step only
+chooses among already-safe labels; it does not move labels outside their
+components.
+
+## Acceptance Criteria
+
+- Template mode shows no brain-region labels.
+- Annotation mode low zoom uses `clean`.
+- Annotation mode high zoom uses `dense`.
+- Interaction hides labels until interaction stops.
+- A label never appears unless its sampled rectangle lies inside the same
+  annotation connected component.
+- Multiple disconnected components with the same region ID are treated
+  independently.
+- Small or narrow regions may have no label; this is preferred over a wrong
+  label.

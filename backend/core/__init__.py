@@ -2,7 +2,7 @@
 后端核心模块包 - 配置、坐标变换、体数据加载、探针采样、切片渲染。
 
 本包不依赖任何 HTTP 框架（FastAPI 等），可脱离 Web 上下文
-独立导入和单元测试。HTTP 路由处理逻辑位于 Backend/routes/ 中。
+独立导入和单元测试。HTTP 路由处理逻辑位于 backend/routes/ 中。
 
 子模块：
     config.py          - 路径与运行参数

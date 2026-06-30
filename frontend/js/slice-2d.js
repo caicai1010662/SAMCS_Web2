@@ -96,7 +96,6 @@ export function applySliceEnhancements(cacheKey, enhancements = {}) {
         currentLabelComponents = enhancements.labelComponents;
         detail.labelsChanged = true;
     }
-
     if (detail.baseChanged) invalidateBaseLayer();
     window.dispatchEvent(new CustomEvent('sliceEnhancementsReady', { detail }));
     return true;
@@ -619,9 +618,15 @@ function drawScreenLabels(ctx, overlayState, measureCtx) {
     if (viewport.isInteracting) return;
     const displayScale = Math.max(0.1, viewport.scale);
     const zoomScale = Math.max(1, viewport.zoom || 1);
-    const minArea = Math.round(clamp(900 / (zoomScale * zoomScale), 80, 900));
-    const maxCount = Math.round(clamp(56 + (zoomScale - 1) * 32, 56, 180));
+    const labelMode = zoomScale >= 2 ? 'dense' : 'clean';
+    const minArea = labelMode === 'dense'
+        ? Math.round(clamp(900 / (zoomScale * zoomScale), 80, 900))
+        : 900;
+    const maxCount = labelMode === 'dense'
+        ? Math.round(clamp(56 + (zoomScale - 1) * 32, 56, 180))
+        : 56;
     const labels = computeSliceLabels(annotationData, W, H, brainDict, measureCtx, {
+        labelMode,
         focusRegionId,
         minArea,
         maxCount,
