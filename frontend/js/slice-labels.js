@@ -6,12 +6,11 @@
 // =============================================================================
 
 const LABEL_FONT_FAMILY = 'Arial, Helvetica, sans-serif';
-
-export const LABEL_MIN_AREA_PX = 900;
-export const LABEL_FONT_SIZE = 10;
-export const LABEL_FONT = `${LABEL_FONT_SIZE}px ${LABEL_FONT_FAMILY}`;
-export const LABEL_MAX_COUNT = 56;
-export const LABEL_PADDING_PX = 3;
+const LABEL_MIN_AREA_PX = 900;
+const LABEL_FONT_SIZE = 10;
+const LABEL_FONT = `${LABEL_FONT_SIZE}px ${LABEL_FONT_FAMILY}`;
+const LABEL_MAX_COUNT = 56;
+const LABEL_PADDING_PX = 3;
 
 const FOCUS_LABEL_MIN_AREA_PX = 80;
 const LABEL_MIN_WIDTH_EXTRA_PX = 4;

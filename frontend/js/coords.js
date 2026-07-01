@@ -14,10 +14,10 @@ import * as THREE from 'three';
 
 // 基准常量
 // Bregma 点在 CCF 体素空间中的坐标 (10μm 分辨率)
-export const BREGMA_CCF = new THREE.Vector3(520, 44, 570.5);
+const BREGMA_CCF = new THREE.Vector3(520, 44, 570.5);
 
 // 各向异性缩放系数 (体素 -> mm)，DV 正值=腹侧
-export const CCF_SCALE_MM = new THREE.Vector3(-1.031 / 100, 0.885 / 100, 0.952 / 100);
+const CCF_SCALE_MM = new THREE.Vector3(-1.031 / 100, 0.885 / 100, 0.952 / 100);
 
 // 标准 C57BL/6J 小鼠 Bregma-Lambda 距离 (mm)
 export const STD_BL_DIST = 4.1;
@@ -52,9 +52,9 @@ export function getTransformMatrices(bl_distance) {
 
     // 缩放——体素→毫米，含各向异性 + B-L 校正
     const matScale = new THREE.Matrix4().makeScale(
-        (-1.031 / 100) * scaleFactor,
-        (0.885 / 100) * scaleFactor,
-        (0.952 / 100) * scaleFactor
+        CCF_SCALE_MM.x * scaleFactor,
+        CCF_SCALE_MM.y * scaleFactor,
+        CCF_SCALE_MM.z * scaleFactor
     );
 
     // 旋转——Z 轴 +5° 解剖学偏转角

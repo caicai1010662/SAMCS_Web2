@@ -54,7 +54,7 @@ function syncControlsFromState(state) {
     });
 }
 
-export function readManualProbeInput() {
+function readManualProbeInput() {
     return {
         bl: readSliderNumber('sliderBL', DEFAULT_PROBE_INPUT.bl),
         ap: readSliderNumber('sliderAP', DEFAULT_PROBE_INPUT.ap),
@@ -70,7 +70,7 @@ export function readProbeInputState() {
     return externalInputActive ? { ...externalProbeInput } : readManualProbeInput();
 }
 
-export function isExternalProbeInputActive() {
+function isExternalProbeInputActive() {
     return externalInputActive;
 }
 
@@ -114,15 +114,15 @@ export function setExternalProbeInput(values = {}) {
     notifyProbeInputChange();
 }
 
-export function setExternalProbePose(values = {}) {
+function setExternalProbePose(values = {}) {
     setExternalProbeInput(values);
 }
 
-export function setExternalDepth(depth) {
+function setExternalDepth(depth) {
     setExternalProbeInput({ depth });
 }
 
-export function clearExternalProbeInput() {
+function clearExternalProbeInput() {
     setMode(false);
     notifyProbeInputChange();
 }
@@ -134,11 +134,11 @@ export function handleManualProbeInput(sliderId, rawValue) {
     if (input && rawValue !== '') input.title = `Manual value: ${value.toFixed(3)}`;
 }
 
-export function setManualProbeInputMode() {
+function setManualProbeInputMode() {
     clearExternalProbeInput();
 }
 
-export function setExternalProbeInputMode() {
+function setExternalProbeInputMode() {
     if (!hasExternalProbeInput) {
         externalProbeInput = readManualProbeInput();
     }
