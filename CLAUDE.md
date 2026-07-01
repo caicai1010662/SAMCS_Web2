@@ -46,21 +46,20 @@ backend/
 frontend/
   index.html           页面骨架
   css/                 8 个样式模块
-  js/                  19 个 ES Module
+  js/                  18 个 ES Module
     app.js             应用编排入口
     coords.js          Bregma/CCF 变换 (前端版)
     probe-state.js     探针位姿派生 (纯函数)
+    probe-input-state.js 探针输入模式 (Manual/External)
     collision-detect.js ContactPoint 检测与标记
-    slice-2d.js        2D 切片渲染管线
-    slice-boundary.js  边界检测+alpha 蒙版
-    slice-contour-path.js 轮廓路径简化
+    slice-2d.js        2D 切片渲染管线 (含内联边界检测)
     slice-labels.js    脑区标签放置
     slice-viewport.js  缩放/平移视口
     slice-3d.js        3D 切片平面 (Canvas→Texture)
     data-fetch.js      数据请求编排 (LRU+AbortController)
     probe-areas.js     探针脑区缓存
     probe-area-strip.js 条带 Canvas 渲染
-    region-tree.js     本体树 LCA 查询
+    probe-axis-cache.js 高频率 Depth O(1) 查表缓存
     brain-model.js     GLB 脑模型加载
     probe-model.js     3D 探针模型
     three-scene.js     场景/相机/光照/坐标轴
