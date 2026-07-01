@@ -21,7 +21,7 @@
     height: calc(100vh - 110px);
     min-height: 200px;
     pointer-events: none;
-    background: var(--bg-glass);
+    background: transparent;
     border-radius: var(--radius-sm);
     box-sizing: border-box;
     image-rendering: auto;
