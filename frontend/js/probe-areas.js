@@ -57,7 +57,7 @@ const probeAreasFetcher = createCachedFetcher({
     limit: PROBE_AREAS_CACHE_LIMIT,
 
     buildRequest: (cacheKey) => {
-        // cacheKey 格式: "probe:1.234:2.345:3.456:0.000:0.000:bl=4.100:start=-3.840:end=1.160"
+        // cacheKey 格式: "probe:1.234:2.345:3.456:0.000:0.000:bl=4.100:start=-3.84:end=1.160"
         const [, ap, ml, dv, pitch, rot, blPart, startPart, endPart] = cacheKey.split(':');
         const bl = blPart ? blPart.replace('bl=', '') : '4.1';
         const axis_start = startPart ? startPart.replace('start=', '') : PROBE_AXIS_START_MM.toFixed(3);

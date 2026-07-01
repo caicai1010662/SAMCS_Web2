@@ -6,12 +6,12 @@
 轴线首次进入脑组织的表面接触点 (ContactPoint) 搜索。
 
 采样轴坐标系统（0 = 针尖，负值 = 杆体方向/针尾，正值 = 引导管方向/脑内）：
-    PROBE_SHAFT_LENGTH_MM = 3.840  探针杆长 (mm)
-    PROBE_GUIDE_LENGTH_MM = 1.160  引导管长度 (mm)
-    PROBE_AXIS_START_MM = -3.840   采样轴起点 (mm)，针尾
-    PROBE_AXIS_END_MM   = +1.160   采样轴终点 (mm)，引导管末端
+    PROBE_SHAFT_LENGTH_MM = 3.84  探针杆长 (mm)
+    PROBE_GUIDE_LENGTH_MM = 1.16  引导管长度 (mm)
+    PROBE_AXIS_START_MM = -3.84   采样轴起点 (mm)，针尾
+    PROBE_AXIS_END_MM   = +1.16   采样轴终点 (mm)，引导管末端
     PROBE_STEP_MM       = 0.001    采样步长 (mm)，1 μm
-    轴总跨 5.0 mm（-3.840 至 +1.160），每 0.001 mm 一点，共约 5000 点
+    轴总跨 5.0 mm（-3.84 至 +1.16），每 0.001 mm 一点，共约 5000 点
 """
 
 import math
@@ -21,8 +21,8 @@ import numpy as np
 from core.coord import AP_SIZE, DV_SIZE, ML_SIZE, bregma_to_ccf, ccf_to_bregma
 
 # 采样总深度：从针尖起沿进针方向的最大采样距离
-PROBE_SHAFT_LENGTH_MM = 3.840
-PROBE_GUIDE_LENGTH_MM = 1.160
+PROBE_SHAFT_LENGTH_MM = 3.84
+PROBE_GUIDE_LENGTH_MM = 1.16
 PROBE_AXIS_START_MM = -PROBE_SHAFT_LENGTH_MM
 PROBE_AXIS_END_MM = PROBE_GUIDE_LENGTH_MM
 PROBE_MAX_DEPTH_MM = PROBE_GUIDE_LENGTH_MM  # mm

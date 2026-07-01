@@ -96,8 +96,8 @@ def register_region_routes(app, annotation_volume):
     def get_probe_areas(ap: float, ml: float, dv: float,
                         pitch: float = 90, rot: float = 0, bl: float = 4.1,
                         depth: float = None,
-                        axis_start: float = -3.840,
-                        axis_end: float = 1.160):
+                        axis_start: float = -3.84,
+                        axis_end: float = 1.16):
         """
         探针轨迹脑区采样。
 
@@ -131,7 +131,7 @@ def register_region_routes(app, annotation_volume):
     @router.get("/prepare_probe_axis")
     def prepare_probe_axis(ap: float, ml: float, dv: float,
                            pitch: float = 90, rot: float = 0, bl: float = 4.1,
-                           axis_start: float = -3.840,
+                           axis_start: float = -3.84,
                            axis_end: float = 6.160,
                            axis_step: float = 0.001):
         """

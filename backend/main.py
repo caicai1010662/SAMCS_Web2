@@ -17,10 +17,10 @@
 #   SCALE_MM    = [-1.031/100, 0.885/100, 0.952/100]  各向异性缩放系数
 #   ROTATION_DEG = 5                     CCF -> Bregma 的 Z 轴偏转角
 #   PORT        = 8000                   监听端口
-#   PROBE_SHAFT_LENGTH_MM = 3.840         探针杆长
-#   PROBE_GUIDE_LENGTH_MM = 1.160         引导管长度
-#   PROBE_AXIS_START_MM = -3.840          采样轴起点
-#   PROBE_AXIS_END_MM   = +1.160          采样轴终点
+#   PROBE_SHAFT_LENGTH_MM = 3.84         探针杆长
+#   PROBE_GUIDE_LENGTH_MM = 1.16         引导管长度
+#   PROBE_AXIS_START_MM = -3.84          采样轴起点
+#   PROBE_AXIS_END_MM   = +1.16          采样轴终点
 #   PROBE_STEP_MM       = 0.001           采样步长
 # =============================================================================
 

@@ -72,8 +72,8 @@ function getAxisLabels() {
 
 function formatAxisLabel(value) {
     if (Math.abs(value) < 1e-6) return '0';
-    if (Math.abs(value - AXIS_START) < 1e-6) return AXIS_START.toFixed(3);
-    if (Math.abs(value - AXIS_END) < 1e-6) return `+${AXIS_END.toFixed(3)}`;
+    if (Math.abs(value - AXIS_START) < 1e-6) return AXIS_START.toFixed(2);
+    if (Math.abs(value - AXIS_END) < 1e-6) return `+${AXIS_END.toFixed(2)}`;
     return value > 0 ? `+${value.toFixed(1)}` : value.toFixed(1);
 }
 
