@@ -33,13 +33,12 @@ import {
 } from './slice-2d.js';
 import {
     update3DProbeShaftColors, drawProbeAreaStrip,
-    updateProbeAreaStripSize, abortProbeAreasRequest, clearProbeAreas,
+    updateProbeAreaStripSize, clearProbeAreas,
     useProbeAreaSegments,
 } from './probe-areas.js';
 import {
     loadSliceData, updateRegionInfo, renderRegionInfo, abortActiveRequests,
     currentSliceKey, resetSliceCoord,
-    prefetchAdjacentSlices, abortPrefetch,
 } from './data-fetch.js';
 import {
     projectProbeSlicePoint, AP_SIZE_FULL, DV_SIZE_FULL, ML_SIZE_FULL,
@@ -87,7 +86,6 @@ let kinematicsRunning = false;
 let kinematicsQueued = false;
 let pendingSlicePipelineId = 0;
 const DEPTH_LOOKUP_WINDOW_MM = 5;
-const ENABLE_SLICE_PREFETCH = false;
 
 // --- DOM 引用 ---
 
@@ -229,7 +227,6 @@ async function autoLoadDictionary() {
                     // structure_tree row numbers, matching the MATLAB atlas tools.
                     brainDict[index + 1] = row;
                 });
-                console.log('Brain dictionary loaded:', Object.keys(brainDict).length, 'records');
                 invalidateBaseLayer();
                 updateKinematics();
             },
@@ -293,9 +290,7 @@ function _isProbeOutOfBounds(vAP, vDV, vML) {
  */
 function _onProbeOutOfBounds() {
     abortActiveRequests();
-    abortPrefetch();
     abortProbeAxisRequest();
-    abortProbeAreasRequest();
     clearProbeAreas();
     update3DProbeShaftColors();
     drawProbeAreaStrip(brainDict);
@@ -316,7 +311,7 @@ function _onProbeOutOfBounds() {
  *   2. 计算探针位姿
  *   3. Bregma -> CCF 反算
  *   4. 越界检查
- *   5. 并行请求探针脑区条带
+ *   5. 更新探针轴线查表和脑区条带
  *   6. 请求切片数据
  *   7. 刷新 3D 切片平面
  *   8. 渲染 2D 切片
@@ -382,10 +377,6 @@ async function refreshSlicePipelineLatest(state) {
     );
     syncSliceViewport();
 
-    // 预取邻域切片，提高下次拖动的缓存命中率
-    if (ENABLE_SLICE_PREFETCH) {
-        prefetchAdjacentSlices(tpAP, tpML, tpDV, bl, currentPlane, { pitch, rot });
-    }
 }
 
 // --- 2D 重绘辅助 ---

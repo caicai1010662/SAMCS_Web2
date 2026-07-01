@@ -104,20 +104,6 @@ export function getVoxelKey(vAP, vDV, vML) {
     return `${vAP}:${vDV}:${vML}`;
 }
 
-export function getProbeAreasKey(ap, ml, dv, pitch, rot, bl, axisStart, axisEnd) {
-    return [
-        'probe',
-        _roundCoord(ap),
-        _roundCoord(ml),
-        _roundCoord(dv),
-        _roundCoord(pitch),
-        _roundCoord(rot),
-        `bl=${_roundCoord(bl)}`,
-        `start=${_roundCoord(axisStart)}`,
-        `end=${_roundCoord(axisEnd)}`,
-    ].join(':');
-}
-
 // Bregma 体积边界
 /**
  * 计算整个 CCF 体积在 Bregma 空间中的包围盒。

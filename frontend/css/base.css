@@ -1,13 +1,43 @@
 /* ==========================================================================
-   base.css  -  HTML/body 重置与排版基准
+   base.css  -  设计令牌与 HTML/body 重置
 
-   本文件是全局排版的最小重置，仅设置：
+   本文件包含：
+     - CSS 自定义属性（颜色/圆角）
      - 字体平滑（抗锯齿）
      - body 弹性布局与溢出隐藏（单页应用必需）
      - 默认字体栈与字号
-
-   依赖: tokens.css（CSS 变量）
    ========================================================================== */
+
+:root {
+    /* 背景 */
+    --bg-page:        #f8f8f8;
+    --bg-card:        #ffffff;
+    --bg-hover:       #e8e8e8;
+    --bg-glass:       rgba(255, 255, 255, 0.88);
+
+    /* 边框 */
+    --border-main:    #e0e0e0;
+    --border-light:   #ececec;
+    --border-input:   #cecece;
+    --border-glass:   rgba(0, 0, 0, 0.10);
+
+    /* 文字 */
+    --text-main:      #1f1f1f;
+    --text-muted:     #616161;
+    --text-subtle:    #999999;
+    --text-on-accent: #ffffff;
+
+    /* 强调色 */
+    --accent-blue:        #007acc;
+    --accent-blue-hover:  #106ebe;
+    --accent-contact:     #0052FF;
+
+    /* 滑块 */
+    --slider-track:   #c4c4c4;
+
+    /* 圆角 */
+    --radius-sm:      2px;
+}
 
 html {
     /* 跨平台字体平滑 */

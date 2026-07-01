@@ -74,11 +74,11 @@ app.js
 | 切片增强缓存 | `data-fetch.js` | 写入同一个 `sliceEntry` 的 RGBA 和标签连通域 | 来自同一 annotation 切片 |
 | 标签布局缓存 | `slice-labels.js` | 已接受的标签矩形 | 以 annotation typed array 为 WeakMap key，并包含模式、focus、缩放 |
 | 体素查询缓存 | `data-fetch.js` | `/get_voxel` 返回的 regionId | 精确 CCF 体素坐标 |
-| 探针脑区缓存 | `probe-areas.js` | `/get_probe_areas` JSON | 探针轴线和采样范围 |
+| 探针轴线缓存 | `probe-axis-cache.js` | `/prepare_probe_axis` dense lookup JSON | 探针轴线、Depth 查表和条带分段 |
 | 接触点缓存 | `collision-detect.js` | `/get_surface_contact` JSON | 探针轴线，不随 depth 改变 |
 | 后端切片 artifact 缓存 | `routes/slices.py` | 原始切片、RGBA、连通域 | artifact 类型必须进入 key |
 
-`cache.js` 提供 LRU helper 和可选的 `createCachedFetcher()`。当前只有 `probe-areas.js` 使用 `createCachedFetcher()`；`data-fetch.js` 和 `collision-detect.js` 因为存在并行请求、字节长度校验、延迟派生数据或自定义节流，继续在模块内管理 `AbortController` 和请求时序。
+`cache.js` 提供 LRU helper。`data-fetch.js`、`collision-detect.js` 和 `probe-axis-cache.js` 因为存在并行请求、字节长度校验、延迟派生数据或自定义节流，继续在模块内管理 `AbortController` 和请求时序。
 
 `sliceEntry` 是前端承载切片派生数据的容器：
 
@@ -104,14 +104,20 @@ app.js
 
 ```text
 slider input
-  -> readProbeSliders()
+  -> readProbeInputState()
   -> computeProbeState()
   -> updateProbePose()
   -> updateCollisionDetection()
-  -> fetchProbeAreas()
+      -> /get_surface_contact
+  -> prepareProbeAxis()
+      -> /prepare_probe_axis
+      -> getRegionAtDepth()
+  -> useProbeAreaSegments()
+  -> drawProbeAreaStripView()
   -> loadSliceData()
+      -> slice binary + rendered RGBA + label components
   -> drawSliceForPlane()
-  -> updateRegionInfo()
+  -> refreshSlice3D()
 ```
 
 ContactPoint、探针脑区条带和切片加载相互独立。某一路失败不应阻塞其他模块。

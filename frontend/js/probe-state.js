@@ -2,7 +2,6 @@
 // probe-state.js  -  探针状态读取与派生计算（纯函数模块）
 //
 // 本模块从 app.js 的 updateKinematics 中提取出纯计算逻辑：
-//   - 读取 7 个探针滑块 DOM 值
 //   - 计算进针方向单位向量
 //   - 计算 EntryPoint / TargetPoint 的 Bregma 毫米坐标
 //   - 将 TargetPoint 反算为 CCF 体素坐标
@@ -16,29 +15,7 @@
 import * as THREE from 'three';
 import { getTransformMatrices } from './coords.js';
 
-// 1. 滑块值读取
-
-/**
- * 从 DOM 读取当前所有探针滑块值。
- *
- * 读取 7 个滑块：BL / AP / ML / DV / Pitch / Rot / Depth，
- * 与 index.html 中 #stereotaxicCtrls 的控件一一对应。
- *
- * @returns {{ bl: number, ap: number, ml: number, dv: number, pitch: number, rot: number, depth: number }}
- */
-export function readProbeSliders() {
-    return {
-        bl:    parseFloat(document.getElementById('sliderBL').value),
-        ap:    parseFloat(document.getElementById('sliderAP').value),
-        ml:    parseFloat(document.getElementById('sliderML').value),
-        dv:    parseFloat(document.getElementById('sliderDV').value),
-        pitch: parseFloat(document.getElementById('sliderPitch').value),
-        rot:   parseFloat(document.getElementById('sliderRot').value),
-        depth: parseFloat(document.getElementById('sliderDepth').value),
-    };
-}
-
-// 2. 进针方向计算
+// 1. 进针方向计算
 
 /**
  * 根据 pitch（俯仰角）和 rot（旋转角）计算探针进针方向单位向量。
@@ -67,7 +44,7 @@ export function computeProbeDirection(pitch, rot) {
     return direction;
 }
 
-// 3. TargetPoint 计算
+// 2. TargetPoint 计算
 
 /**
  * 从 EntryPoint 和进针方向计算 TargetPoint 的 Bregma 坐标。
@@ -96,7 +73,7 @@ export function computeTargetPoint(ap, dv, ml, direction, depth) {
     };
 }
 
-// 4. Bregma -> CCF 体素反算
+// 3. Bregma -> CCF 体素反算
 
 /**
  * 将 TargetPoint 的 Bregma 毫米坐标反算为 CCF 体素索引。
@@ -123,16 +100,15 @@ export function computeTargetVoxel(tpAP, tpDV, tpML, bl) {
     };
 }
 
-// 5. 一体化计算（便捷封装）
+// 4. 一体化计算（便捷封装）
 
 /**
  * 一站式计算：从滑块值到完整探针派生状态。
  *
- * 将 readProbeSliders -> computeProbeDirection -> computeTargetPoint ->
- * computeTargetVoxel 串联为单次调用，是 updateKinematics 前半段
- * 的纯计算等价物。
+ * 将输入状态 -> computeProbeDirection -> computeTargetPoint ->
+ * computeTargetVoxel 串联为单次调用，是 updateKinematics 前半段的纯计算等价物。
  *
- * @param {{ bl, ap, ml, dv, pitch, rot, depth }} sliders - readProbeSliders() 的返回值
+ * @param {{ bl, ap, ml, dv, pitch, rot, depth }} sliders - readProbeInputState() 的返回值
  * @returns {{
  *   bl: number, ap: number, ml: number, dv: number,
  *   pitch: number, rot: number, depth: number,

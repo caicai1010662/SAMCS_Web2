@@ -8,7 +8,7 @@
      - 图层切换按钮 (#overlayToggles) — 右下角
      - 脑区信息 (#regionInfo3d) + ContactPoint — 右上角
 
-   依赖: tokens.css, controls.css (.btn-segmented)
+   依赖: base.css, controls.css (.btn-segmented)
    ========================================================================== */
 
 /* ---------------------------------------------------------------------------

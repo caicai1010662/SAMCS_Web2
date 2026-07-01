@@ -34,7 +34,8 @@ import platform
 import subprocess
 import time
 
-from core import HOST, PORT, load_atlas_volumes
+from core.config import HOST, PORT
+from core.volumes import load_atlas_volumes
 from routes import register_region_routes, register_slice_routes, register_static_routes
 
 # --- FastAPI 应用实例 & 中间件 ---
@@ -73,7 +74,7 @@ def _bootstrap():
 
     执行顺序：
         1. load_atlas_volumes() -> 将两份 .npy 体数据全量加载到 RAM
-        2. register_slice_routes() -> 挂载 12 个切片端点（Bregma + 电极 + CCF 三种坐标系）
+        2. register_slice_routes() -> 挂载 10 个切片端点（Bregma + 电极 + CCF 三种坐标系）
         3. register_region_routes() -> 挂载 3 个脑区查询端点（体素 / 探针条带 / ContactPoint）
 
     返回:

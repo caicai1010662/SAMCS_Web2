@@ -40,7 +40,7 @@ const SLICE_CACHE_VERSION = 'slice-entry-v1';
 export let currentSliceKey = '';
 
 /** 最近一次切片的 Bregma 坐标值，供 app.js 在切面切换时重置 */
-export let lastSliceCoord = -1;
+let lastSliceCoord = -1;
 
 /** 重置切片坐标（切面切换时调用） */
 export function resetSliceCoord() {
@@ -54,7 +54,7 @@ let voxelRequestId = 0;
 let currentVoxelKey = '';
 
 // 切片数据获取
-// 本函数未使用 createCachedFetcher：需要并行请求灰度+标注双 URL，
+// 本函数直接管理请求生命周期：需要并行请求灰度+标注双 URL，
 // 合并响应后做字节长度校验再构造 sliceEntry，单 URL 模式的 fetcher 不适用。
 /**
  * 获取 Bregma 对齐切片数据（灰度模板 + 标注矩阵）。
@@ -379,144 +379,6 @@ export async function updateRegionInfo(vAP, vDV, vML, brainDict) {
     }
 }
 
-
-// 邻域预取（内部状态）
-let prefetchAbortController = null;
-
-/**
- * 静默获取切片数据并写入缓存，不更新 UI 状态。
- * 用于预取邻域切片，提高拖动时的缓存命中率。
- */
-async function fetchSliceIntoCache(ap, ml, dv, bl, plane, options = {}) {
-    const pitch = options.pitch ?? 90;
-    const rot = options.rot ?? 0;
-    const renderedMode = layerMode === 'annotation' ? 'annotation' : 'template';
-    const cacheKey = `${getSliceKey(ap, ml, dv, bl, plane, pitch, rot)}:mode=${renderedMode}`;
-
-    // 已在缓存中，跳过
-    if (getLruCache(sliceCache, cacheKey) !== null) return;
-
-    const controller = prefetchAbortController || new AbortController();
-    const params = plane === 'probe'
-        ? new URLSearchParams({ ap, ml, dv, pitch, rot, bl })
-        : new URLSearchParams({ plane, ap, ml, dv, bl });
-    const grayUrl = plane === 'probe'
-        ? `/get_probe_slice?${params}`
-        : `/get_bregma_slice?${params}`;
-    const annoUrl = plane === 'probe'
-        ? `/get_probe_annotation_slice?${params}`
-        : `/get_bregma_annotation_slice?${params}`;
-    const renderedUrl = plane === 'probe'
-        ? `/get_rendered_probe_slice?${params}&mode=${renderedMode}`
-        : `/get_rendered_slice?${params}&mode=${renderedMode}`;
-
-    try {
-        const [resGray, resAnno, resRgba] = await Promise.all([
-            fetch(grayUrl, { signal: controller.signal }),
-            fetch(annoUrl, { signal: controller.signal }),
-            fetch(renderedUrl, { signal: controller.signal }),
-        ]);
-        if (!resGray.ok || !resAnno.ok) return;
-
-        const geom = getSliceGeometry(ap, ml, dv, bl, plane, pitch, rot);
-        const W = geom.W;
-        const H = geom.H;
-        const numPixels = W * H;
-
-        const grayBuffer = await resGray.arrayBuffer();
-        if (grayBuffer.byteLength !== W * H * Uint16Array.BYTES_PER_ELEMENT) return;
-
-        const annoBuffer = await resAnno.arrayBuffer();
-        const validAnnoBytes = [
-            numPixels * Uint32Array.BYTES_PER_ELEMENT,
-            numPixels * Uint16Array.BYTES_PER_ELEMENT,
-            numPixels * Uint8Array.BYTES_PER_ELEMENT,
-        ];
-        if (!validAnnoBytes.includes(annoBuffer.byteLength)) return;
-
-        let rgbaData = null;
-        if (resRgba.ok) {
-            const rgbaBuffer = await resRgba.arrayBuffer();
-            if (rgbaBuffer.byteLength === numPixels * Uint8ClampedArray.BYTES_PER_ELEMENT * 4) {
-                rgbaData = new Uint8ClampedArray(rgbaBuffer);
-            }
-        }
-
-        const planeCoord = plane === 'probe' ? 0 : getBregmaPlaneCoord(ap, ml, dv, plane);
-        const sliceEntry = {
-            cacheVersion: SLICE_CACHE_VERSION,
-            cacheKey,
-            plane,
-            renderedMode,
-            planeCoord,
-            gray: new Uint16Array(grayBuffer),
-            annotation: annoBuffer.byteLength === numPixels * 4
-                ? new Uint32Array(annoBuffer)
-                : (annoBuffer.byteLength === numPixels * 2
-                    ? new Uint16Array(annoBuffer)
-                    : new Uint8Array(annoBuffer)),
-            rgba: rgbaData,
-            rgbaMode: rgbaData ? renderedMode : '',
-            labelComponents: null,
-            derived: {
-                rgba: !!rgbaData,
-                labelComponents: false,
-                boundarySegments: false,
-                labelLayout: false,
-            },
-        };
-        setLruCache(sliceCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
-    } catch (e) {
-        if (e.name !== 'AbortError') {
-            // 预取失败静默忽略
-        }
-    }
-}
-
-/**
- * 在浏览器空闲时预取沿探针方向的邻域切片。
- *
- * Depth 下探时 TargetPoint 沿探针方向移动，AP/ML/DV 同时变化。
- * 预取沿此方向 ±0.1mm 的切片，覆盖慢速下探（10μm/s~100μm/s）的缓存需求。
- * 应在 updateKinematics 完成后调用。
- */
-export function prefetchAdjacentSlices(ap, ml, dv, bl, plane, options = {}) {
-    if (typeof requestIdleCallback === 'undefined') return;
-
-    // 取消上一批预取
-    if (prefetchAbortController) {
-        prefetchAbortController.abort();
-    }
-    prefetchAbortController = new AbortController();
-
-    const pitch = (options.pitch ?? 90) * Math.PI / 180;
-    const rot = (options.rot ?? 0) * Math.PI / 180;
-    // 探针方向（Bregma 空间）：cos(pitch) 的水平投影 + sin(pitch) 的 DV 分量
-    const dAP = Math.cos(pitch) * Math.cos(rot);
-    const dML = Math.cos(pitch) * Math.sin(rot);
-    const dDV = Math.sin(pitch);
-
-    const deltas = [-0.05, -0.03, -0.01, 0.01, 0.03, 0.05];
-
-    requestIdleCallback(() => {
-        for (const delta of deltas) {
-            const nextAP = ap + delta * dAP;
-            const nextML = ml + delta * dML;
-            const nextDV = dv + delta * dDV;
-            fetchSliceIntoCache(nextAP, nextML, nextDV, bl, plane, options);
-        }
-    }, { timeout: 300 });
-}
-
-/**
- * 取消进行中的预取请求（越界或视图切换时调用）。
- */
-export function abortPrefetch() {
-    if (prefetchAbortController) {
-        prefetchAbortController.abort();
-        prefetchAbortController = null;
-    }
-}
 
 // 请求取消（越界或视图切换时调用）
 /**

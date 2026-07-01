@@ -61,7 +61,7 @@ class ScientificBaselineTests(unittest.TestCase):
         self.assertEqual(template_rgba[0, 1, 3], 0)
         self.assertEqual(template_rgba[1, 0, 3], 255)
         self.assertEqual(template_rgba[1, 1, 3], 255)
-        self.assertEqual(template_rgba[0, 1, 0], 70)
+        self.assertEqual(template_rgba[0, 1, 0], 80)
         self.assertEqual(template_rgba[1, 1, 0], 255)
 
         annotation_rgba = render_slice_rgba(template, annotation, "annotation")

@@ -3,7 +3,7 @@ from collections import OrderedDict
 # =============================================================================
 # routes/slices.py  -  切片 API 路由
 #
-# 本模块提供 12 个切片相关 HTTP 端点，分为三组坐标系：
+# 本模块提供 10 个切片相关 HTTP 端点，分为三组坐标系：
 #
 #   Bregma 对齐切片（用户坐标系，含渲染与轮廓增强）：
 #     GET /get_bregma_slice             灰度切片 (Nissl 模板 uint16)

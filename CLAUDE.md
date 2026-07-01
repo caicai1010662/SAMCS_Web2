@@ -40,12 +40,12 @@ backend/
     slice_rendering.py 切片 RGBA 渲染与轮廓提取
   routes/
     static.py          静态资源
-    slices.py          切片 API (12 端点)
-    regions.py         脑区查询 API (3 端点)
+    slices.py          切片 API (10 个业务端点)
+    regions.py         脑区/探针 API (4 个业务端点)
 
 frontend/
   index.html           页面骨架
-  css/                 8 个样式模块
+  css/                 7 个样式模块
   js/                  18 个 ES Module
     app.js             应用编排入口
     coords.js          Bregma/CCF 变换 (前端版)
@@ -57,7 +57,7 @@ frontend/
     slice-viewport.js  缩放/平移视口
     slice-3d.js        3D 切片平面 (Canvas→Texture)
     data-fetch.js      数据请求编排 (LRU+AbortController)
-    probe-areas.js     探针脑区缓存
+    probe-areas.js     探针脑区条带状态与绘制调度
     probe-area-strip.js 条带 Canvas 渲染
     probe-axis-cache.js 高频率 Depth O(1) 查表缓存
     brain-model.js     GLB 脑模型加载
