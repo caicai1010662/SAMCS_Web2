@@ -89,32 +89,6 @@
 {"status": "success", "region_id": 315}
 ```
 
-### `GET /get_probe_areas`
-
-参数：
-
-- `ap`、`ml`、`dv`：探针尖端 Bregma 毫米坐标
-- `pitch`：默认 `90`
-- `rot`：默认 `0`
-- `bl`：默认 `4.1`
-- `depth`：可选的简化深度模式
-- `axis_start`：默认 `-3.84`
-- `axis_end`：默认 `1.16`
-
-返回：
-
-```json
-{
-  "segments": [
-    {"depth_start": 0.0, "depth_end": 0.15, "region_id": 315}
-  ],
-  "insertion_depth": 0.05,
-  "max_depth": 1.16,
-  "axis_start": -3.84,
-  "axis_end": 1.16
-}
-```
-
 ### `GET /get_surface_contact`
 
 参数：

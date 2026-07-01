@@ -39,11 +39,11 @@ SAMCS_Web2/
 ├── backend/                  FastAPI 后端
 │   ├── main.py               启动入口、端口管理
 │   ├── core/                 坐标变换、体数据、探针采样、切片渲染
-│   └── routes/               静态资源、切片 API (12 端点)、脑区查询 API (3 端点)
+│   └── routes/               静态资源、切片 API (10 端点)、脑区/探针 API (3 端点)
 ├── frontend/
 │   ├── index.html            应用页面
-│   ├── js/                   19 个 ES Module (Three.js + Canvas 2D)
-│   └── css/                  8 个样式模块
+│   ├── js/                   18 个 ES Module (Three.js + Canvas 2D)
+│   └── css/                  7 个样式模块
 ├── data/                     GLB 模型、CSV 字典（.npy 忽略）
 ├── docs/                     核心文档与外部参考脚本
 │   └── references/           MATLAB/外部工具参考材料
@@ -58,7 +58,7 @@ SAMCS_Web2/
 |------|------|
 | [架构](docs/architecture.md) | 模块职责、数据流、设计决策 |
 | [坐标系统](docs/coordinate_system.md) | Bregma ↔ CCF 变换公式与常量 |
-| [API](docs/api.md) | 全部 15 个端点，参数与返回格式 |
+| [API](docs/api.md) | 业务 API、静态路由、参数与返回格式 |
 | [数据准备](docs/data_preparation.md) | 体数据来源、加载模式对比 |
 | [层级化轮廓](docs/hierarchical_boundary_design.md) | 脑区边界渲染设计与当前状态 |
 | [标签设计](docs/slice_labels_design.md) | 切片脑区缩写标签放置策略 |
@@ -75,7 +75,7 @@ git diff --check
 # 后端快速测试
 curl http://127.0.0.1:8000/
 curl "http://127.0.0.1:8000/get_voxel?x=520&y=44&z=570"
-curl "http://127.0.0.1:8000/get_probe_areas?ap=0&ml=0&dv=0&pitch=90&rot=0&bl=4.1&depth=2.0"
+curl "http://127.0.0.1:8000/prepare_probe_axis?ap=0&ml=0&dv=0&pitch=90&rot=0&bl=4.1"
 ```
 
 完整验收流程见 [docs/validation_checklist.md](docs/validation_checklist.md)。

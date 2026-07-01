@@ -197,9 +197,9 @@ rg "from core import|import core" backend tests -n
 - 实时 Depth 更新已由 `probe-axis-cache.js` 的 `/prepare_probe_axis` dense lookup 覆盖。
 - `useProbeAreaSegments()` 继续负责条带显示调度。
 
-保留项：
+后续决策：
 
-- 后端 `GET /get_probe_areas` 暂时保留。它是公开业务 API，删除前需要单独确认外部调用方和文档兼容性。
+- 后端 `GET /get_probe_areas` 已按产品决策删除。当前前端实时条带只保留 `/prepare_probe_axis` dense lookup 路径。
 
 ### 5.6 GLB LOD 模型
 

@@ -1,11 +1,10 @@
 # =============================================================================
 # routes/regions.py  -  脑区查询 API 路由
 #
-# 本模块提供 3 个脑区查询 HTTP 端点：
+# 本模块提供 3 个脑区/探针 HTTP 端点：
 #
 #   GET /get_voxel           - 单点查询：输入 CCF 体素坐标，返回该点脑区 ID
-#   GET /get_probe_areas     - 探针轨迹采样：输入针尖 Bregma 坐标与角度，
-#                             沿探针轴线采样，返回压缩后的脑区分段列表
+#   GET /prepare_probe_axis  - 预计算探针轴线 dense lookup，支持前端高频 Depth 查表
 #   GET /get_surface_contact - 脑表面接触点检测：沿进针方向搜索首个脑组织体素，
 #                             返回 ContactPoint 的 Bregma 与 CCF 坐标
 #
@@ -23,7 +22,7 @@ from collections import OrderedDict
 from fastapi import APIRouter, HTTPException
 from core.coord import validate_voxel_coords, AP_SIZE, DV_SIZE, ML_SIZE
 from core.probe_sampling import (
-    find_surface_contact, sample_probe_areas, sample_probe_axis_lookup,
+    find_surface_contact, sample_probe_axis_lookup,
 )
 
 router = APIRouter()
@@ -42,7 +41,8 @@ def register_region_routes(app, annotation_volume):
 
     注册后可用端点:
         GET /get_voxel
-        GET /get_probe_areas
+        GET /prepare_probe_axis
+        GET /get_surface_contact
     """
     probe_axis_cache = OrderedDict()
 
@@ -91,42 +91,6 @@ def register_region_routes(app, annotation_volume):
             raise HTTPException(status_code=400, detail=str(e))
         region_id = int(annotation_volume[x, y, z])
         return {"status": "success", "region_id": region_id}
-
-    @router.get("/get_probe_areas")
-    def get_probe_areas(ap: float, ml: float, dv: float,
-                        pitch: float = 90, rot: float = 0, bl: float = 4.1,
-                        depth: float = None,
-                        axis_start: float = -3.84,
-                        axis_end: float = 1.16):
-        """
-        探针轨迹脑区采样。
-
-        沿探针轴线等距采样，在标注矩阵中查询每个点的
-        脑区 ID，然后将连续相同脑区合并为分段。
-
-        查询参数:
-            ap:    针尖 Bregma AP 坐标 (mm)
-            ml:    针尖 Bregma ML 坐标 (mm)
-            dv:    针尖 Bregma DV 坐标 (mm)
-            pitch: 进针俯仰角 (度), 90°=垂直向下, 0°=水平
-            rot:   进针旋转角 (度), 0°=水平分量指向 AP
-            bl:    B-L 距离 (mm)
-
-        返回:
-            {
-                "segments": [
-                    {
-                        "depth_start": 0.0,       # 分段起始深度 (mm)
-                        "depth_end":   0.15,      # 分段终止深度 (mm)
-                        "region_id":   315,       # 脑区 ID
-                    },
-                    ...
-                ],
-                "insertion_depth": 0.05,          # 针尖到脑表面的深度 (mm)
-                "max_depth": 1.160                # 本次采样的总深度 (mm)
-            }
-        """
-        return sample_probe_areas(annotation_volume, ap, ml, dv, pitch, rot, bl, depth, axis_start, axis_end)
 
     @router.get("/prepare_probe_axis")
     def prepare_probe_axis(ap: float, ml: float, dv: float,
