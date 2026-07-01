@@ -1,36 +1,20 @@
 /* ==========================================================================
-   probe-strip.css  -  探针脑区条带面板
+   probe-strip.css - persistent probe area strip
 
-   条带内容由前端 Canvas 2D 动态绘制（见 probe-area-strip.js），
-   本文件仅负责容器定位与尺寸。
-
-   依赖: tokens.css (CSS 变量)
+   The strip is a realtime readout. It is always visible and has no collapse
+   control, so it is not affected by view or panel toggles.
    ========================================================================== */
-
-/* ---------------------------------------------------------------------------
-   条带容器  -  可折叠面板
-   --------------------------------------------------------------------------- */
 
 #probeStripPanel {
     position: absolute;
     top: 25px;
     left: 0;
     z-index: 5;
-    display: flex;
-    flex-direction: row;
-    overflow: hidden;                         /* 收起时裁掉条带内容 */
-    transform: translateX(0);                 /* 默认展开 */
-    transition: transform 0.15s;
+    display: block;
+    overflow: visible;
+    transform: none;
+    transition: none;
 }
-
-/* 收起：向左推出，仅显示 20px 折叠箭头 */
-#probeStripPanel:not(.open) {
-    transform: translateX(calc(-100% + 20px));
-}
-
-/* ---------------------------------------------------------------------------
-   Canvas  -  条带本体
-   --------------------------------------------------------------------------- */
 
 #probeAreaStrip {
     width: 200px;
@@ -43,45 +27,6 @@
     box-sizing: border-box;
     image-rendering: auto;
 }
-
-/* ---------------------------------------------------------------------------
-   折叠箭头  -  复用 #stereoToggle 视觉语言
-   --------------------------------------------------------------------------- */
-
-#probeStripToggle {
-    flex-shrink: 0;
-    width: 20px;
-    height: 60px;
-    align-self: center;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;             /* 确保 20px = 含边框的最终宽度 */
-    background: var(--bg-glass);
-    border: 1px solid var(--border-light);
-    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-    margin-left: 0;  /* 无重叠，收起时无残留 */
-    cursor: pointer;
-    font-size: 12px;
-    color: var(--text-muted);
-    -webkit-user-select: none;
-    user-select: none;
-    pointer-events: auto;
-}
-
-#probeStripToggle:hover {
-    background: var(--bg-hover);
-    color: var(--text-main);
-}
-
-/* 展开时箭头指向左 */
-#probeStripPanel.open #probeStripToggle {
-    transform: rotate(180deg);
-}
-
-/* ---------------------------------------------------------------------------
-   响应式
-   --------------------------------------------------------------------------- */
 
 @media (max-width: 1100px) {
     #probeStripPanel {
