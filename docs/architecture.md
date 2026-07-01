@@ -1,6 +1,6 @@
 # SAMCS Web 项目架构
 
-> 最后更新：2026-06-30  
+> 最后更新：2026-07-02
 > 面向维护者，说明模块职责、缓存归属和科研语义边界。
 
 ## 总览
@@ -37,7 +37,7 @@ FastAPI
 | `core/probe_sampling.py` | 探针轴线脑区采样和脑表面 ContactPoint 搜索 |
 | `core/slice_rendering.py` | 忠实 RGBA 渲染和标签连通域元数据 |
 | `routes/slices.py` | 切片 API 和后端切片 artifact 内存缓存 |
-| `routes/regions.py` | 体素、探针脑区条带、脑表面接触点 API |
+| `routes/regions.py` | 体素查询、探针轴线查表、脑表面接触点 API |
 
 路由层只做参数校验、调用 `core`、返回数据。科研算法应放在 `core` 中，而不是写在路由函数里。
 
@@ -90,6 +90,10 @@ app.js
 - `derived` 元数据标记
 
 标签和轮廓必须从 `annotation` 派生，不能从渲染颜色反推或创造空间结构。
+
+## 静态数据资产
+
+`/models` 挂载项目内 `data/` 目录，提供 GLB 脑模型和脑区 CSV 字典。当前前端默认加载 `brain_50um.glb`，`brain_10um.glb` 到 `brain_100um.glb` 作为同一套离线生成的 LOD 资产保留，用于性能、质量和部署诊断对比。
 
 ## 科研不变量
 

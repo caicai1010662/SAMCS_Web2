@@ -23,7 +23,7 @@
 | `data/structure_tree_safe_2017.csv` | 脑区字典，包含 ID、缩写、名称和颜色 |
 | `frontend/BlackCatSheriff.ico` | 网站图标 |
 
-GLB 模型由 `backend/make_3d_model.py` 离线生成。
+GLB 模型由 `backend/make_3d_model.py` 离线生成。当前前端默认加载 `brain_50um.glb`，但 `brain_10um.glb` 到 `brain_100um.glb` 是同一套 3D 脑表面 LOD 资产，并通过 `/models` 静态挂载对外提供。其他档位可用于性能、质量和部署诊断对比，因此作为数据资产保留。
 
 ## 数据来源
 

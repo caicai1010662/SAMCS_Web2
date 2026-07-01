@@ -41,7 +41,7 @@ backend/
   routes/
     static.py          静态资源
     slices.py          切片 API (10 个业务端点)
-    regions.py         脑区/探针 API (4 个业务端点)
+    regions.py         脑区/探针 API (3 个业务端点)
 
 frontend/
   index.html           页面骨架

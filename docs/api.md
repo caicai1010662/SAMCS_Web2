@@ -121,6 +121,40 @@
 }
 ```
 
+### `GET /prepare_probe_axis`
+
+参数：
+
+- `ap`、`ml`、`dv`：TargetPoint 的 Bregma 毫米坐标
+- `pitch`：默认 `90`
+- `rot`：默认 `0`
+- `bl`：默认 `4.1`
+- `axis_start`：轴线采样起点，默认 `-3.84`
+- `axis_end`：轴线采样终点，默认 `6.160`
+- `axis_step`：轴线采样步长，默认 `0.001`
+
+返回探针轴线 dense lookup 数据，用于前端高频 Depth 查表、脑区条带分段和当前脑区显示。`region_ids` 与 `axis_start`、`axis_step` 对齐，前端用当前 depth 计算数组下标。
+
+返回结构：
+
+```json
+{
+  "axis_start": -3.84,
+  "axis_end": 6.16,
+  "axis_step": 0.001,
+  "region_ids": [0, 0, 315],
+  "segments": [
+    {
+      "depth_start": 0.42,
+      "depth_end": 1.23,
+      "region_id": 315
+    }
+  ],
+  "insertion_depth": 0.42,
+  "max_depth": 6.16
+}
+```
+
 ## 错误规则
 
 用户参数非法时返回 HTTP 400。常见原因：
