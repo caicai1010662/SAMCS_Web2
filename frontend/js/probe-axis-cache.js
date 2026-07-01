@@ -144,8 +144,8 @@ export function getProbeSegmentsAtDepth(depth) {
 
     return {
         segments,
-        // Absolute first-brain depth on this prepared axis. The current strip
-        // renderer only consumes segments, but legacy callers may inspect it.
+        // Absolute first-brain depth on this prepared axis. The strip renderer
+        // currently consumes segments, while diagnostics may inspect this value.
         insertion_depth: currentAxis.insertion_depth ?? 0,
         max_depth: PROBE_AXIS_END_MM,
         axis_start: PROBE_AXIS_START_MM,

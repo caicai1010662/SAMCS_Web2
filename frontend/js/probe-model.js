@@ -21,9 +21,6 @@ import { PROBE_SHAFT_LENGTH_MM, PROBE_GUIDE_LENGTH_MM } from './coords.js';
 const shaftLength = PROBE_SHAFT_LENGTH_MM;      // [可调] 探针轴长 (mm)
 const shaftRadius = 0.03;     // [可调] 探针轴半径 (mm)
 
-/** 分段着色环的半径（略大于探针杆，避免 z-fighting） */
-export const SHAFT_SEG_RADIUS = 0.035;
-
 /** 探针组件的渲染顺序（高于脑模型，确保可见） */
 export const PROBE_RENDER_ORDER = 100;
 
@@ -32,7 +29,7 @@ const LOCAL_SHAFT_DIRECTION = new THREE.Vector3(0, 1, 0);
 
 // 模型构建
 /** 探针总成——包含杆、分段容器、引导线 */
-export const probeGroup = new THREE.Group();
+const probeGroup = new THREE.Group();
 
 export const probeShaftCylinder = new THREE.Mesh(
     new THREE.CylinderGeometry(shaftRadius, shaftRadius, shaftLength, 8),

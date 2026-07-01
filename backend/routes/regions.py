@@ -20,7 +20,7 @@
 from collections import OrderedDict
 
 from fastapi import APIRouter, HTTPException
-from core.coord import validate_voxel_coords, AP_SIZE, DV_SIZE, ML_SIZE
+from core.coord import validate_voxel_coords
 from core.probe_sampling import (
     find_surface_contact, sample_probe_axis_lookup,
 )

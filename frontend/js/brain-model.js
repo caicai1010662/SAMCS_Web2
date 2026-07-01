@@ -21,7 +21,7 @@ gltfLoader.setDRACOLoader(dracoLoader);
 
 // 模型状态
 export let brainMesh = null;
-export const brainCenter = new THREE.Vector3(0, -3.5, 0);  // 加载后自动更新
+const brainCenter = new THREE.Vector3(0, -3.5, 0);  // 加载后自动更新
 
 /**
  * 加载指定精度的脑模型 GLB 文件。

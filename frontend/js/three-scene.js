@@ -12,13 +12,13 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 // 场景 & 渲染器
 
-export const threeContainer = document.getElementById('threejs-container');
+const threeContainer = document.getElementById('threejs-container');
 
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xffffff);  // [可调]: 场景背景色
 
 // 透视相机: 55° 视场角, 近裁面 0.1, 远裁面 1000
-export const camera = new THREE.PerspectiveCamera(
+const camera = new THREE.PerspectiveCamera(
     55,
     threeContainer.clientWidth / threeContainer.clientHeight,
     0.1,
@@ -27,27 +27,13 @@ export const camera = new THREE.PerspectiveCamera(
 camera.position.set(9, 0, 9);  // 相机初始位置
 
 // WebGL 渲染器: 开启抗锯齿
-export const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
 renderer.setSize(threeContainer.clientWidth, threeContainer.clientHeight);
 threeContainer.appendChild(renderer.domElement);
 
 // OrbitControls: 鼠标旋转/缩放/平移
-export const controls = new OrbitControls(camera, renderer.domElement);
+const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(-3, -3, 0);  // 聚焦 Bregma 原点
-
-// controls.update();
-
-// const targetMarker = new THREE.Mesh(
-//     new THREE.SphereGeometry(0.08, 16, 16),
-//     new THREE.MeshBasicMaterial({ color: 0xff0000 })
-// );
-
-// targetMarker.position.copy(controls.target);
-// scene.add(targetMarker);
-
-// const targetAxes = new THREE.AxesHelper(0.5);
-// targetAxes.position.copy(controls.target);
-// scene.add(targetAxes);
 
 controls.mouseButtons.RIGHT = -1;   // 禁用右键
 controls.mouseButtons.MIDDLE = THREE.MOUSE.PAN;  // 中键拖动平移
@@ -57,7 +43,7 @@ controls.update();
 // 光照
 
 scene.add(new THREE.AmbientLight(0xffffff, 1.0));       // [可调]: 环境光强度
-export const headLight = new THREE.DirectionalLight(0xffffff, 0);  // [可调]: 方向光强度
+const headLight = new THREE.DirectionalLight(0xffffff, 0);  // [可调]: 方向光强度
 scene.add(headLight);
 
 // ----------------------------------------------------------

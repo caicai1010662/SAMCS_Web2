@@ -19,9 +19,9 @@
 // =============================================================================
 
 import * as THREE from 'three';
-import { scene, camera, threeContainer, axesGroup, animate, resizeThreeView } from './three-scene.js';
-import { brainCenter, brainMesh, loadBrainModel, applyBrainScale } from './brain-model.js';
-import { probeGroup, updateProbePose } from './probe-model.js';
+import { axesGroup, animate, resizeThreeView } from './three-scene.js';
+import { brainMesh, loadBrainModel, applyBrainScale } from './brain-model.js';
+import { updateProbePose } from './probe-model.js';
 import {
     slice3dMesh, slice3dPlane, isSlice3dActive, setSlice3dPlane, refreshSlice3D,
 } from './slice-3d.js';
