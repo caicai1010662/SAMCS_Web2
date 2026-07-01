@@ -69,7 +69,6 @@ export function setBoundaryCanvas(canvas) {
 export function useSliceData(cacheKey, sliceEntry, _sliceW, _sliceH, setState) {
     currentSliceEntryKey = cacheKey;
     setState('currentSliceKey', cacheKey);
-    setState('lastSliceCoord', sliceEntry.planeCoord);
     currentSliceData = sliceEntry.gray;
     currentAnnotationData = sliceEntry.annotation;
     currentRenderedRgba = sliceEntry.rgba || null;

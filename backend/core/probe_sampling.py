@@ -25,7 +25,6 @@ PROBE_SHAFT_LENGTH_MM = 3.84
 PROBE_GUIDE_LENGTH_MM = 1.16
 PROBE_AXIS_START_MM = -PROBE_SHAFT_LENGTH_MM
 PROBE_AXIS_END_MM = PROBE_GUIDE_LENGTH_MM
-PROBE_MAX_DEPTH_MM = PROBE_GUIDE_LENGTH_MM  # mm
 
 # 采样步长：相邻采样点的间距，1 μm 避免 Nyquist 极限下 10 μm 薄区漏检
 PROBE_STEP_MM = 0.001     # mm
@@ -62,7 +61,7 @@ def _compute_probe_direction(pitch: float, rot: float):
 def sample_probe_axis_lookup(annotation_volume, ap: float, ml: float, dv: float,
                              pitch: float = 90, rot: float = 0, bl: float = 4.1,
                              axis_start: float = -PROBE_SHAFT_LENGTH_MM,
-                             axis_end: float = PROBE_MAX_DEPTH_MM,
+                             axis_end: float = PROBE_AXIS_END_MM,
                              axis_step: float = PROBE_STEP_MM):
     """
     Precompute an absolute depth -> region_id lookup table for one probe axis.
@@ -154,10 +153,8 @@ def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
     在标注矩阵中查找首个真实脑组织体素 (region_id > 1)。
     找到后立即停止并返回该点的 Bregma + CCF 坐标。
 
-    与 sample_probe_areas 的区别：
-        - 仅查找第一个接触点，不继续深入采样
-        - 步长可更密（0.01 mm），确保找到精确边界
-        - 返回接触点坐标而非脑区分段
+    本函数只返回第一个接触点坐标；探针脑区条带由
+    sample_probe_axis_lookup() 预计算的 dense lookup 驱动。
 
     方向向量定义（与前端完全一致）：
         - pitch = 90° -> 探针沿 DV 轴垂直向下

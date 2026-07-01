@@ -18,7 +18,7 @@
 import {
     getLruCache, setLruCache, SLICE_CACHE_LIMIT, VOXEL_CACHE_LIMIT,
 } from './cache.js';
-import { getSliceKey, getVoxelKey, getSliceGeometry, getBregmaPlaneCoord } from './coords.js';
+import { getSliceKey, getVoxelKey, getSliceGeometry } from './coords.js';
 import { applySliceEnhancements, layerMode, useSliceData } from './slice-2d.js';
 
 // DOM 引用（本模块内部使用）
@@ -39,12 +39,9 @@ const SLICE_CACHE_VERSION = 'slice-entry-v1';
 /** 当前切片缓存键，供 app.js 判断是否需要重新请求 */
 export let currentSliceKey = '';
 
-/** 最近一次切片的 Bregma 坐标值，供 app.js 在切面切换时重置 */
-let lastSliceCoord = -1;
-
 /** 重置切片坐标（切面切换时调用） */
 export function resetSliceCoord() {
-    lastSliceCoord = -1;
+    currentSliceKey = '';
 }
 
 // 脑区查询（内部状态）
@@ -91,7 +88,6 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
             const cachedH = cached.H || 0;
             useSliceData(cacheKey, cached, cachedW, cachedH, (prop, val) => {
                 if (prop === 'currentSliceKey') currentSliceKey = val;
-                if (prop === 'lastSliceCoord') lastSliceCoord = val;
             });
         }
         return true;
@@ -173,14 +169,11 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
             }
         }
 
-        const planeCoord = currentPlane === 'probe' ? 0 : getBregmaPlaneCoord(ap, ml, dv, currentPlane);
-
         const sliceEntry = {
             cacheVersion: SLICE_CACHE_VERSION,
             cacheKey,
             plane: currentPlane,
             renderedMode,
-            planeCoord,
             W,
             H,
             gray: new Uint16Array(grayBuffer),
@@ -204,7 +197,6 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
         setLruCache(sliceCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
         useSliceData(cacheKey, sliceEntry, W, H, (prop, val) => {
             if (prop === 'currentSliceKey') currentSliceKey = val;
-            if (prop === 'lastSliceCoord') lastSliceCoord = val;
         });
 
         sliceStatusEl.innerText = '';
