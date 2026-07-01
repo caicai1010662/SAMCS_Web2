@@ -59,6 +59,89 @@ def _compute_probe_direction(pitch: float, rot: float):
     return dx_ap, dy_dv, dz_ml
 
 
+def sample_probe_axis_lookup(annotation_volume, ap: float, ml: float, dv: float,
+                             pitch: float = 90, rot: float = 0, bl: float = 4.1,
+                             axis_start: float = -PROBE_SHAFT_LENGTH_MM,
+                             axis_end: float = PROBE_MAX_DEPTH_MM,
+                             axis_step: float = PROBE_STEP_MM):
+    """
+    Precompute an absolute depth -> region_id lookup table for one probe axis.
+
+    The input ap/ml/dv is the fixed entry/reference point used by the frontend
+    Depth slider. A lookup depth d samples:
+
+        entry + probe_direction * d
+
+    This is intentionally a dense, small table. With the default 0.001 mm step,
+    even a 10 mm span is only about 10k integer labels, which is cheap to keep
+    in browser memory and turns high-frequency Depth updates into O(1) lookup.
+    """
+    axis_start = float(axis_start)
+    axis_end = float(axis_end)
+    axis_step = float(axis_step)
+    if axis_step <= 0:
+        raise ValueError("axis_step must be positive")
+    if axis_end < axis_start:
+        axis_start, axis_end = axis_end, axis_start
+
+    dx_ap, dy_dv, dz_ml = _compute_probe_direction(pitch, rot)
+    depths = np.arange(axis_start, axis_end + axis_step / 2, axis_step)
+
+    samples_ap = ap + dx_ap * depths
+    samples_dv = dv + dy_dv * depths
+    samples_ml = ml + dz_ml * depths
+
+    ccf_ap, ccf_dv, ccf_ml = bregma_to_ccf(samples_ap, samples_dv, samples_ml, bl)
+
+    region_ids = np.zeros(depths.shape, dtype=np.int32)
+    valid = (
+        (ccf_ap >= 0) & (ccf_ap < AP_SIZE) &
+        (ccf_dv >= 0) & (ccf_dv < DV_SIZE) &
+        (ccf_ml >= 0) & (ccf_ml < ML_SIZE)
+    )
+    region_ids[valid] = annotation_volume[ccf_ap[valid], ccf_dv[valid], ccf_ml[valid]].astype(np.int32)
+
+    in_brain = region_ids > 1
+    insertion_depth = float(depths[int(np.argmax(in_brain))]) if in_brain.any() else 0.0
+
+    segments = []
+    if len(region_ids):
+        curr_id = int(region_ids[0])
+        curr_start = float(depths[0])
+        curr_end = curr_start
+        for i in range(1, len(region_ids)):
+            rid = int(region_ids[i])
+            d = float(depths[i])
+            if rid == curr_id:
+                curr_end = d
+            else:
+                if curr_id > 1:
+                    segments.append({
+                        "depth_start": round(curr_start, 3),
+                        "depth_end": round(curr_end, 3),
+                        "region_id": curr_id,
+                    })
+                curr_id = rid
+                curr_start = d
+                curr_end = d
+        if curr_id > 1:
+            segments.append({
+                "depth_start": round(curr_start, 3),
+                "depth_end": round(curr_end, 3),
+                "region_id": curr_id,
+            })
+
+    return {
+        "axis_start": axis_start,
+        "axis_end": axis_end,
+        "axis_step": axis_step,
+        "region_ids": region_ids.tolist(),
+        "segments": segments,
+        "insertion_depth": insertion_depth,
+        "max_depth": axis_end,
+    }
+
+
 def sample_probe_areas(annotation_volume, ap: float, ml: float, dv: float,
                        pitch: float = 90, rot: float = 0, bl: float = 4.1,
                        depth: float = None,

@@ -18,11 +18,16 @@
 #   - 脑区标签含义见 data/structure_tree_safe_2017.csv
 # =============================================================================
 
+from collections import OrderedDict
+
 from fastapi import APIRouter, HTTPException
 from core.coord import validate_voxel_coords, AP_SIZE, DV_SIZE, ML_SIZE
-from core.probe_sampling import find_surface_contact, sample_probe_areas
+from core.probe_sampling import (
+    find_surface_contact, sample_probe_areas, sample_probe_axis_lookup,
+)
 
 router = APIRouter()
+PROBE_AXIS_CACHE_LIMIT = 32
 
 
 # --- 路由注册入口 ---
@@ -39,6 +44,30 @@ def register_region_routes(app, annotation_volume):
         GET /get_voxel
         GET /get_probe_areas
     """
+    probe_axis_cache = OrderedDict()
+
+    def _round_key(value, digits=3):
+        return round(float(value), digits)
+
+    def _probe_axis_key(ap, ml, dv, pitch, rot, bl, axis_start, axis_end, axis_step):
+        return (
+            _round_key(ap), _round_key(ml), _round_key(dv),
+            _round_key(pitch), _round_key(rot), _round_key(bl),
+            _round_key(axis_start), _round_key(axis_end), _round_key(axis_step, 4),
+        )
+
+    def _probe_axis_get_or_set(key, factory):
+        cached = probe_axis_cache.get(key)
+        if cached is not None:
+            probe_axis_cache.move_to_end(key)
+            return cached
+
+        value = factory()
+        probe_axis_cache[key] = value
+        probe_axis_cache.move_to_end(key)
+        while len(probe_axis_cache) > PROBE_AXIS_CACHE_LIMIT:
+            probe_axis_cache.popitem(last=False)
+        return value
 
     @router.get("/get_voxel")
     def get_voxel(x: int, y: int, z: int):
@@ -98,6 +127,41 @@ def register_region_routes(app, annotation_volume):
             }
         """
         return sample_probe_areas(annotation_volume, ap, ml, dv, pitch, rot, bl, depth, axis_start, axis_end)
+
+    @router.get("/prepare_probe_axis")
+    def prepare_probe_axis(ap: float, ml: float, dv: float,
+                           pitch: float = 90, rot: float = 0, bl: float = 4.1,
+                           axis_start: float = -3.840,
+                           axis_end: float = 6.160,
+                           axis_step: float = 0.001):
+        """
+        Precompute a dense absolute-depth lookup for one fixed probe axis.
+
+        The frontend uses this during high-frequency motor Depth updates:
+        it maps the current Depth to region_id locally, and slices this same
+        lookup into physical probe strip segments without issuing per-frame
+        HTTP requests.
+        """
+        if not (3.0 <= bl <= 5.5):
+            raise HTTPException(status_code=400, detail="B-L 距离超出合理范围")
+        if not (0.0 <= pitch <= 90.0):
+            raise HTTPException(status_code=400, detail="Pitch 超出合理范围")
+        if not (-180.0 <= rot <= 180.0):
+            raise HTTPException(status_code=400, detail="Rot 超出合理范围")
+        if not (0.0005 <= axis_step <= 0.05):
+            raise HTTPException(status_code=400, detail="axis_step 超出合理范围")
+        if abs(axis_end - axis_start) / axis_step > 50000:
+            raise HTTPException(status_code=400, detail="axis lookup 采样点过多")
+
+        key = _probe_axis_key(ap, ml, dv, pitch, rot, bl, axis_start, axis_end, axis_step)
+        axis = _probe_axis_get_or_set(
+            key,
+            lambda: sample_probe_axis_lookup(
+                annotation_volume, ap, ml, dv, pitch, rot, bl,
+                axis_start, axis_end, axis_step,
+            ),
+        )
+        return axis
 
     @router.get("/get_surface_contact")
     def get_surface_contact(ap: float = 0, ml: float = 0, dv: float = 0,

@@ -307,7 +307,7 @@ async function loadSliceEnhancements({
  * @param {number} regionId - Allen CCF v3 脑区 ID
  * @param {Object} brainDict - 脑区字典（由 PapaParse 加载）
  */
-function renderRegionInfo(regionId, brainDict) {
+export function renderRegionInfo(regionId, brainDict) {
     const info = brainDict[regionId];
     if (info) {
         regionAcronym3dEl.innerText = info.acronym;

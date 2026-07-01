@@ -17,9 +17,9 @@ export const threeContainer = document.getElementById('threejs-container');
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xffffff);  // [可调]: 场景背景色
 
-// 透视相机: 50° 视场角, 近裁面 0.1, 远裁面 1000
+// 透视相机: 55° 视场角, 近裁面 0.1, 远裁面 1000
 export const camera = new THREE.PerspectiveCamera(
-    45,
+    55,
     threeContainer.clientWidth / threeContainer.clientHeight,
     0.1,
     1000

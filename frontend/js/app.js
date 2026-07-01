@@ -32,23 +32,36 @@ import {
     renderSliceBoundaryLayer, setBoundaryCanvas,
 } from './slice-2d.js';
 import {
-    probeAreaSegments, fetchProbeAreas,
     update3DProbeShaftColors, drawProbeAreaStrip,
     updateProbeAreaStripSize, abortProbeAreasRequest, clearProbeAreas,
+    useProbeAreaSegments,
 } from './probe-areas.js';
 import {
-    loadSliceData, updateRegionInfo, abortActiveRequests,
+    loadSliceData, updateRegionInfo, renderRegionInfo, abortActiveRequests,
     currentSliceKey, resetSliceCoord,
     prefetchAdjacentSlices, abortPrefetch,
 } from './data-fetch.js';
 import {
     projectProbeSlicePoint, AP_SIZE_FULL, DV_SIZE_FULL, ML_SIZE_FULL,
     PROBE_SHAFT_LENGTH_MM, PROBE_GUIDE_LENGTH_MM,
-    PROBE_AXIS_START_MM, PROBE_AXIS_END_MM,
 } from './coords.js';
 import { contactPoint, updateCollisionDetection, hideContactMarker, setContactPointChangeCallback } from './collision-detect.js';
-import { readProbeSliders, computeProbeState } from './probe-state.js';
-import { updateSliderValueDisplay, updateTargetPointDisplay, updateContactPointText, showProbeOutOfBounds } from './ui-state.js';
+import { computeProbeState } from './probe-state.js';
+import {
+    abortProbeAxisRequest,
+    getProbeAxisKey,
+    getProbeSegmentsAtDepth,
+    getRegionAtDepth,
+    hasPreparedAxis,
+    prepareProbeAxis,
+} from './probe-axis-cache.js';
+import {
+    handleManualProbeInput,
+    installProbeInputDebugApi,
+    readProbeInputState,
+    setProbeInputChangeCallback,
+} from './probe-input-state.js';
+import { updateTargetPointDisplay, updateContactPointText, showProbeOutOfBounds } from './ui-state.js';
 import { initSliceViewport, resetSliceViewport, syncSliceViewport } from './slice-viewport.js';
 
 // --- 全局状态 ---
@@ -70,9 +83,9 @@ let currentPlane = 'coronal';
 let pendingKinematicsFrame = 0;
 let kinematicsRunning = false;
 let kinematicsQueued = false;
-let pendingProbeAreasTimer = 0;
-let pendingProbeAreasArgs = null;
-const PROBE_AREAS_DEBOUNCE_MS = 120;
+let pendingSlicePipelineId = 0;
+const DEPTH_LOOKUP_WINDOW_MM = 5;
+const ENABLE_SLICE_PREFETCH = false;
 
 // --- DOM 引用 ---
 
@@ -136,22 +149,46 @@ async function runScheduledKinematics() {
     }
 }
 
-function scheduleProbeAreas(...args) {
-    pendingProbeAreasArgs = args;
-    if (pendingProbeAreasTimer) clearTimeout(pendingProbeAreasTimer);
-    pendingProbeAreasTimer = window.setTimeout(() => {
-        pendingProbeAreasTimer = 0;
-        if (pendingProbeAreasArgs) fetchProbeAreas(...pendingProbeAreasArgs);
-        pendingProbeAreasArgs = null;
-    }, PROBE_AREAS_DEBOUNCE_MS);
+function getDepthLookupWindow(depth) {
+    const depthEl = document.getElementById('sliderDepth');
+    const sliderMin = parseFloat(depthEl.min);
+    const min = Number.isFinite(sliderMin) ? sliderMin : 0;
+    const trueDepth = Number.isFinite(depth) ? depth : min;
+    const windowIndex = Math.floor((trueDepth - min) / DEPTH_LOOKUP_WINDOW_MM);
+    const windowMin = min + windowIndex * DEPTH_LOOKUP_WINDOW_MM;
+    return {
+        min: windowMin,
+        max: windowMin + DEPTH_LOOKUP_WINDOW_MM,
+    };
 }
 
-function cancelScheduledProbeAreas() {
-    if (pendingProbeAreasTimer) {
-        clearTimeout(pendingProbeAreasTimer);
-        pendingProbeAreasTimer = 0;
+function applyRealtimeAxisLookup(state) {
+    const { bl, ap, ml, dv, pitch, rot, depth, vAP, vDV, vML } = state;
+    const limits = getDepthLookupWindow(depth);
+    const axisKey = getProbeAxisKey(ap, ml, dv, pitch, rot, bl, limits.min, limits.max);
+
+    if (hasPreparedAxis(axisKey)) {
+        const regionId = getRegionAtDepth(depth);
+        if (regionId !== null) renderRegionInfo(regionId, brainDict);
+        useProbeAreaSegments(getProbeSegmentsAtDepth(depth), brainDict);
+        return;
     }
-    pendingProbeAreasArgs = null;
+
+    prepareProbeAxis(ap, ml, dv, pitch, rot, bl, limits.min, limits.max).then((ready) => {
+        if (!ready) return;
+        const latest = readProbeInputState();
+        const latestKey = getProbeAxisKey(
+            latest.ap, latest.ml, latest.dv, latest.pitch, latest.rot, latest.bl,
+            limits.min, limits.max,
+        );
+        if (latestKey !== axisKey) return;
+        const regionId = getRegionAtDepth(latest.depth);
+        if (regionId !== null) renderRegionInfo(regionId, brainDict);
+        useProbeAreaSegments(getProbeSegmentsAtDepth(latest.depth), brainDict);
+    });
+
+    // Fallback only while the axis table is warming up.
+    updateRegionInfo(vAP, vDV, vML, brainDict);
 }
 
 /**
@@ -247,7 +284,7 @@ function _isProbeOutOfBounds(vAP, vDV, vML) {
 function _onProbeOutOfBounds() {
     abortActiveRequests();
     abortPrefetch();
-    cancelScheduledProbeAreas();
+    abortProbeAxisRequest();
     abortProbeAreasRequest();
     clearProbeAreas();
     update3DProbeShaftColors();
@@ -276,7 +313,7 @@ function _onProbeOutOfBounds() {
  *   9. 查询体素脑区名称
  */
 async function updateKinematics() {
-    const sliders = readProbeSliders();
+    const sliders = readProbeInputState();
     const { bl, ap, ml, dv, pitch, rot, depth } = sliders;
 
     applyBrainScale(bl);
@@ -287,7 +324,6 @@ async function updateKinematics() {
 
     // TargetPoint Bregma 坐标（用于显示 + 后端采样）
     updateTargetPointDisplay(tpAP, tpDV, tpML);
-    updateRegionInfo(vAP, vDV, vML, brainDict);
 
     updateProbePose(targetPoint, direction);
 
@@ -307,9 +343,17 @@ async function updateKinematics() {
         hideContactMarker();
     }
 
-    scheduleProbeAreas(tpAP, tpML, tpDV, pitch, rot, bl, PROBE_AXIS_START_MM, PROBE_AXIS_END_MM, brainDict);
+    applyRealtimeAxisLookup(state);
+
+    refreshSlicePipelineLatest(state);
+}
+
+async function refreshSlicePipelineLatest(state) {
+    const pipelineId = ++pendingSlicePipelineId;
+    const { tpAP, tpML, tpDV, bl, pitch, rot } = state;
 
     const sliceReady = await loadSliceData(tpAP, tpML, tpDV, bl, currentPlane, { pitch, rot });
+    if (pipelineId !== pendingSlicePipelineId) return;
     if (!sliceReady) return;
 
     const renderOptions = getCurrentSliceRenderOptions(tpAP, tpML, tpDV, bl);
@@ -329,7 +373,9 @@ async function updateKinematics() {
     syncSliceViewport();
 
     // 预取邻域切片，提高下次拖动的缓存命中率
-    prefetchAdjacentSlices(tpAP, tpML, tpDV, bl, currentPlane, { pitch, rot });
+    if (ENABLE_SLICE_PREFETCH) {
+        prefetchAdjacentSlices(tpAP, tpML, tpDV, bl, currentPlane, { pitch, rot });
+    }
 }
 
 // --- 2D 重绘辅助 ---
@@ -507,7 +553,7 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
 ['sliderBL', 'sliderAP', 'sliderML', 'sliderDV', 'sliderPitch', 'sliderRot', 'sliderDepth'].forEach(id => {
     document.getElementById(id).addEventListener('input', (e) => {
         // 同步更新数值显示
-        updateSliderValueDisplay(id, e.target.value);
+        handleManualProbeInput(id, e.target.value);
         scheduleKinematics();
     });
 });
@@ -588,6 +634,8 @@ document.getElementById('probeStripToggle').addEventListener('click', () => {
 // --- 启动 ---
 
 autoLoadDictionary();
+setProbeInputChangeCallback(scheduleKinematics);
+installProbeInputDebugApi();
 const initialBL = parseFloat(document.getElementById('sliderBL').value) || 4.1;
 loadBrainModel('50um', initialBL);
 setBoundaryCanvas(boundaryCanvas2d);

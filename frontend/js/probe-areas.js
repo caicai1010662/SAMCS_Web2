@@ -28,6 +28,22 @@ export let probeAreaSegments = { segments: [], insertion_depth: 0 };
 /** 脑区字典引用（由 fetchProbeAreas 首次调用时缓存） */
 let _brainDict = null;
 let currentProbeAreasKey = '';
+let pendingStripDrawFrame = 0;
+let pendingStripDrawBrainDict = null;
+let pendingStripDrawSegments = null;
+
+function scheduleProbeAreaStripDraw(brainDict, segments) {
+    pendingStripDrawBrainDict = brainDict;
+    pendingStripDrawSegments = segments;
+    if (pendingStripDrawFrame) return;
+
+    pendingStripDrawFrame = requestAnimationFrame(() => {
+        pendingStripDrawFrame = 0;
+        drawProbeAreaStripView(pendingStripDrawBrainDict, pendingStripDrawSegments);
+        pendingStripDrawBrainDict = null;
+        pendingStripDrawSegments = null;
+    });
+}
 
 function _onProbeAreasData(data, cacheKey) {
     currentProbeAreasKey = cacheKey;
@@ -77,10 +93,19 @@ const probeAreasFetcher = createCachedFetcher({
  * @param {number} axisEnd - 相对针尖的采样终点 (mm)
  * @param {Object} brainDict - 脑区字典
  */
+// Legacy fallback/debug path. Realtime Depth updates use probe-axis-cache.js.
 export function fetchProbeAreas(ap, ml, dv, pitch, rot, bl, axisStart, axisEnd, brainDict) {
     _brainDict = brainDict;
     const cacheKey = getProbeAreasKey(ap, ml, dv, pitch, rot, bl, axisStart, axisEnd);
     probeAreasFetcher.fetch(cacheKey);
+}
+
+export function useProbeAreaSegments(data, brainDict) {
+    _brainDict = brainDict;
+    currentProbeAreasKey = data && data.cacheKey ? data.cacheKey : 'local-axis';
+    probeAreaSegments = data || { segments: [], insertion_depth: 0 };
+    update3DProbeShaftColors();
+    scheduleProbeAreaStripDraw(_brainDict, probeAreaSegments);
 }
 
 /**
