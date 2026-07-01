@@ -42,6 +42,41 @@ input[type="checkbox"] {
     flex-shrink: 0;
 }
 
+.probe-number-input {
+    width: 100%;
+    min-width: 0;
+    height: 26px;
+    box-sizing: border-box;
+    padding: 2px 7px;
+    border: 1px solid var(--border-input);
+    border-radius: var(--radius-sm);
+    background: var(--bg-card);
+    color: var(--text-main);
+    font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 20px;
+    text-align: left;
+    outline: none;
+}
+
+.probe-number-input:focus {
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 0 1px var(--accent-blue);
+}
+
+.probe-number-input[readonly] {
+    cursor: default;
+    background: #f3f3f3;
+    color: var(--text-muted);
+}
+
+.probe-number-input::-webkit-inner-spin-button,
+.probe-number-input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
 /* ---------------------------------------------------------------------------
    滑块 (range input)  -  WebKit + Firefox
    --------------------------------------------------------------------------- */

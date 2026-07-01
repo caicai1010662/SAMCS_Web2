@@ -291,3 +291,59 @@
     color: var(--accent-contact);
     white-space: pre-line;
 }
+
+/* VS Code Light style overrides for the probe parameter inspector. */
+#stereotaxicCtrls {
+    gap: 0;
+    width: 330px;
+    padding: 14px 16px 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-main);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+#stereotaxicCtrls .ctrl-section + .ctrl-section {
+    margin-top: 14px;
+}
+
+#stereotaxicCtrls .ctrl-section-title {
+    margin-bottom: 8px;
+    padding: 0 0 6px;
+    color: var(--accent-blue);
+    border-bottom: 1px solid var(--border-light);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+}
+
+#stereotaxicCtrls .ctrl-group {
+    gap: 7px;
+}
+
+#stereotaxicCtrls label,
+#stereotaxicCtrls .tp-row {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    min-height: 26px;
+    margin: 0;
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: default;
+}
+
+#stereotaxicCtrls .val {
+    min-width: 72px;
+    color: var(--text-main);
+    font-family: "Consolas", "Cascadia Code", "Courier New", monospace;
+    font-size: 13px;
+    font-weight: 400;
+    text-align: right;
+}
+
+#stereotaxicCtrls .tp-readonly {
+    justify-content: flex-start;
+}

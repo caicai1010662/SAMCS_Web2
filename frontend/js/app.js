@@ -60,6 +60,8 @@ import {
     installProbeInputDebugApi,
     readProbeInputState,
     setProbeInputChangeCallback,
+    setProbeInputModeChangeCallback,
+    toggleProbeInputMode,
 } from './probe-input-state.js';
 import { updateTargetPointDisplay, updateContactPointText, showProbeOutOfBounds } from './ui-state.js';
 import { initSliceViewport, resetSliceViewport, syncSliceViewport } from './slice-viewport.js';
@@ -101,6 +103,7 @@ const threePane = document.getElementById('threePane');
 const slicePane = document.getElementById('slicePane');
 const btnBrain = document.getElementById('btnBrain');
 const btnSlice3D = document.getElementById('btnSlice3D');
+const btnInputMode = document.getElementById('btnInputMode');
 const stereotaxicPanel = document.getElementById('stereotaxicPanel');
 const probeStripPanel = document.getElementById('probeStripPanel');
 const SLICE_3D_STATES = [
@@ -118,6 +121,14 @@ function getCurrentSlice3DStateIndex() {
 function syncSlice3DButton(state = SLICE_3D_STATES[getCurrentSlice3DStateIndex()]) {
     btnSlice3D.textContent = state.label;
     btnSlice3D.classList.add('active');
+}
+
+function syncInputModeButton(mode) {
+    if (!btnInputMode) return;
+    const external = mode === 'external';
+    btnInputMode.textContent = external ? 'External' : 'Manual';
+    btnInputMode.dataset.mode = external ? 'external' : 'manual';
+    btnInputMode.classList.add('active');
 }
 
 function selectSlice3DState(state) {
@@ -549,13 +560,16 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
     switchToSlice(e.target.dataset.plane);
 });
 
-// 滑块 input 事件
+// 探针参数数值输入
 ['sliderBL', 'sliderAP', 'sliderML', 'sliderDV', 'sliderPitch', 'sliderRot', 'sliderDepth'].forEach(id => {
-    document.getElementById(id).addEventListener('input', (e) => {
+    const input = document.getElementById(id);
+    const onManualInput = (e) => {
         // 同步更新数值显示
         handleManualProbeInput(id, e.target.value);
         scheduleKinematics();
-    });
+    };
+    input.addEventListener('input', onManualInput);
+    input.addEventListener('change', onManualInput);
 });
 
 // 右下角图层切换（灰度模板 <-> 脑区着色）
@@ -594,6 +608,13 @@ btnSlice3D.addEventListener('click', () => {
     const nextState = SLICE_3D_STATES[(currentIndex + 1) % SLICE_3D_STATES.length];
     selectSlice3DState(nextState);
 });
+
+// Manual / External 数据源切换
+if (btnInputMode) {
+    btnInputMode.addEventListener('click', () => {
+        toggleProbeInputMode();
+    });
+}
 
 // 窗口缩放
 window.addEventListener('resize', () => {
@@ -635,7 +656,9 @@ document.getElementById('probeStripToggle').addEventListener('click', () => {
 
 autoLoadDictionary();
 setProbeInputChangeCallback(scheduleKinematics);
+setProbeInputModeChangeCallback(syncInputModeButton);
 installProbeInputDebugApi();
+syncInputModeButton('manual');
 const initialBL = parseFloat(document.getElementById('sliderBL').value) || 4.1;
 loadBrainModel('50um', initialBL);
 setBoundaryCanvas(boundaryCanvas2d);

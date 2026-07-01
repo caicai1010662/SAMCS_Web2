@@ -1,8 +1,8 @@
 // =============================================================================
 // probe-input-state.js - source of truth for probe parameters
 //
-// Manual mode reads the existing range sliders. External mode stores values
-// received from an upper computer/SDK and never lets slider min/max clamp the
+// Manual mode reads editable numeric inputs. External mode stores values
+// received from an upper computer/SDK and never lets HTML control ranges clamp the
 // values used for kinematics.
 // =============================================================================
 
@@ -28,7 +28,9 @@ const DEFAULT_PROBE_INPUT = {
 
 let externalInputActive = false;
 let externalProbeInput = { ...DEFAULT_PROBE_INPUT };
+let hasExternalProbeInput = false;
 let onProbeInputChange = null;
+let onProbeInputModeChange = null;
 
 function finiteOrFallback(value, fallback) {
     const n = Number(value);
@@ -40,29 +42,15 @@ function readSliderNumber(sliderId, fallback) {
     return finiteOrFallback(el ? el.value : NaN, fallback);
 }
 
-function valueElementForSlider(sliderId) {
-    return document.getElementById(sliderId.replace('slider', 'val'));
-}
-
-function clampToSliderRange(slider, value) {
-    const min = Number(slider.min);
-    const max = Number(slider.max);
-    let clamped = value;
-    if (Number.isFinite(min)) clamped = Math.max(min, clamped);
-    if (Number.isFinite(max)) clamped = Math.min(max, clamped);
-    return clamped;
-}
-
 function syncControlsFromState(state) {
     Object.entries(FIELD_TO_SLIDER).forEach(([field, sliderId]) => {
         const value = finiteOrFallback(state[field], DEFAULT_PROBE_INPUT[field]);
-        const slider = document.getElementById(sliderId);
-        if (slider) {
-            slider.value = String(clampToSliderRange(slider, value));
-            slider.title = externalInputActive ? `External value: ${value.toFixed(3)}` : '';
+        const input = document.getElementById(sliderId);
+        if (input) {
+            input.value = value.toFixed(3);
+            input.readOnly = externalInputActive;
+            input.title = externalInputActive ? `External value: ${value.toFixed(3)}` : '';
         }
-        const valueEl = valueElementForSlider(sliderId);
-        if (valueEl) valueEl.textContent = value.toFixed(3);
     });
 }
 
@@ -90,12 +78,29 @@ export function setProbeInputChangeCallback(callback) {
     onProbeInputChange = typeof callback === 'function' ? callback : null;
 }
 
+export function setProbeInputModeChangeCallback(callback) {
+    onProbeInputModeChange = typeof callback === 'function' ? callback : null;
+}
+
 function notifyProbeInputChange() {
     if (onProbeInputChange) onProbeInputChange(readProbeInputState());
 }
 
+function notifyProbeInputModeChange() {
+    if (onProbeInputModeChange) onProbeInputModeChange(externalInputActive ? 'external' : 'manual');
+}
+
+function setMode(nextExternalActive) {
+    const changed = externalInputActive !== nextExternalActive;
+    externalInputActive = nextExternalActive;
+    syncControlsFromState(readProbeInputState());
+    if (changed) notifyProbeInputModeChange();
+}
+
 export function setExternalProbeInput(values = {}) {
+    const wasExternal = externalInputActive;
     externalInputActive = true;
+    hasExternalProbeInput = true;
     externalProbeInput = {
         ...externalProbeInput,
         ...Object.fromEntries(
@@ -105,6 +110,7 @@ export function setExternalProbeInput(values = {}) {
         ),
     };
     syncControlsFromState(externalProbeInput);
+    if (!wasExternal) notifyProbeInputModeChange();
     notifyProbeInputChange();
 }
 
@@ -117,16 +123,32 @@ export function setExternalDepth(depth) {
 }
 
 export function clearExternalProbeInput() {
-    externalInputActive = false;
-    syncControlsFromState(readManualProbeInput());
+    setMode(false);
     notifyProbeInputChange();
 }
 
 export function handleManualProbeInput(sliderId, rawValue) {
-    externalInputActive = false;
-    const valueEl = valueElementForSlider(sliderId);
+    if (externalInputActive) setMode(false);
     const value = finiteOrFallback(rawValue, 0);
-    if (valueEl) valueEl.textContent = value.toFixed(3);
+    const input = document.getElementById(sliderId);
+    if (input && rawValue !== '') input.title = `Manual value: ${value.toFixed(3)}`;
+}
+
+export function setManualProbeInputMode() {
+    clearExternalProbeInput();
+}
+
+export function setExternalProbeInputMode() {
+    if (!hasExternalProbeInput) {
+        externalProbeInput = readManualProbeInput();
+    }
+    setMode(true);
+    notifyProbeInputChange();
+}
+
+export function toggleProbeInputMode() {
+    if (externalInputActive) setManualProbeInputMode();
+    else setExternalProbeInputMode();
 }
 
 export function installProbeInputDebugApi() {
@@ -134,6 +156,9 @@ export function installProbeInputDebugApi() {
         setState: setExternalProbeInput,
         setPose: setExternalProbePose,
         setDepth: setExternalDepth,
+        setManual: setManualProbeInputMode,
+        setExternal: setExternalProbeInputMode,
+        toggleMode: toggleProbeInputMode,
         clearExternal: clearExternalProbeInput,
         read: readProbeInputState,
         isExternal: isExternalProbeInputActive,
