@@ -102,6 +102,10 @@ function drawProbeModel(ctx, padTop, usableH, modelX) {
 function drawStripScaleFrame(ctx, padTop, usableH, stripX, stripW) {
     const labelX = stripX + stripW + 6;
 
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 1.0;
+    ctx.strokeRect(stripX, padTop, stripW, usableH);
+
     drawKeyLabel(ctx, padTop - 25, 'Unit:mm', stripX + stripW - 10);
 
     getAxisLabels().forEach(value => {
