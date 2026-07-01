@@ -29,9 +29,9 @@
 
 #stereotaxicPanel {
     position: absolute;
-    top: 15%;
+    top: 20%;
     right: 0;
-    bottom: 15%;
+    bottom: 20%;
     z-index: 18;
     display: flex;
     flex-direction: row;
@@ -102,7 +102,6 @@
     font-size: 11px;
     font-weight: 700;
     color: var(--accent-blue);
-    text-transform: uppercase;
     letter-spacing: 0.5px;
     padding: 2px 0;
     border-bottom: 1px solid var(--border-light);
@@ -295,7 +294,7 @@
 /* VS Code Light style overrides for the probe parameter inspector. */
 #stereotaxicCtrls {
     gap: 0;
-    width: 330px;
+    width: 120px;
     padding: 14px 16px 16px;
     background: var(--bg-card);
     border: 1px solid var(--border-main);
@@ -323,9 +322,9 @@
 #stereotaxicCtrls label,
 #stereotaxicCtrls .tp-row {
     display: grid;
-    grid-template-columns: 72px minmax(0, 1fr);
+    grid-template-columns: 25% minmax(0, 1fr);
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     min-height: 26px;
     margin: 0;
     color: var(--text-main);
@@ -341,7 +340,7 @@
     font-family: "Consolas", "Cascadia Code", "Courier New", monospace;
     font-size: 13px;
     font-weight: 400;
-    text-align: right;
+    text-align: left;
 }
 
 #stereotaxicCtrls .tp-readonly {
