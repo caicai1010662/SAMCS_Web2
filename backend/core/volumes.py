@@ -42,19 +42,19 @@ def load_atlas_volumes():
 
     try:
         # ---- 全量加载模式：将两份体数据完整读入物理内存 ----
-        annotation = np.load(str(ANNOTATION_PATH))
-        template = np.load(str(TEMPLATE_PATH))
-        total_mb = (annotation.nbytes + template.nbytes) / (1024 * 1024)
-        print(f">>> 全量加载成功！小鼠脑图谱维度: {template.shape}")
-        print(f">>> 内存占用: {total_mb:.0f} MB ({total_mb/1024:.1f} GB)，零磁盘 I/O 模式")
-        return template, annotation
+        # annotation = np.load(str(ANNOTATION_PATH))
+        # template = np.load(str(TEMPLATE_PATH))
+        # total_mb = (annotation.nbytes + template.nbytes) / (1024 * 1024)
+        # print(f">>> 全量加载成功！小鼠脑图谱维度: {template.shape}")
+        # print(f">>> 内存占用: {total_mb:.0f} MB ({total_mb/1024:.1f} GB)，零磁盘 I/O 模式")
+        # return template, annotation
 
         # ---- mmap 内存映射模式：按需分页加载，降低内存占用 ----
         # 如需切换至此模式，注释上方全量加载区块，恢复以下代码：
-        # annotation = np.load(str(ANNOTATION_PATH), mmap_mode='r')
-        # template = np.load(str(TEMPLATE_PATH), mmap_mode='r')
-        # print(f">>> 映射成功！小鼠脑图谱维度: {template.shape}")
-        # return template, annotation
+        annotation = np.load(str(ANNOTATION_PATH), mmap_mode='r')
+        template = np.load(str(TEMPLATE_PATH), mmap_mode='r')
+        print(f">>> 映射成功！小鼠脑图谱维度: {template.shape}")
+        return template, annotation
 
     except Exception as exc:
         print(f">>> 致命错误：读取大文件失败！报错详情: {exc}")
