@@ -643,7 +643,7 @@ setProbeInputModeChangeCallback(syncInputModeButton);
 installProbeInputDebugApi();
 syncInputModeButton('manual');
 const initialBL = parseFloat(document.getElementById('sliderBL').value) || 4.1;
-loadBrainModel('50um', initialBL);
+loadBrainModel('100um', initialBL);
 setBoundaryCanvas(boundaryCanvas2d);
 initSliceViewport(canvasWrapper, canvas2d, {
     onViewportChange: () => {
