@@ -33,15 +33,10 @@ const probeGroup = new THREE.Group();
 
 export const probeShaftCylinder = new THREE.Mesh(
     new THREE.CylinderGeometry(shaftRadius, shaftRadius, shaftLength, 8),
-    new THREE.MeshStandardMaterial({
-        color: 0x0052FF,
-        roughness: 0.3,
-        metalness: 0.5,
-        emissive: 0x001133,
-        emissiveIntensity: 0.3,
+    new THREE.MeshBasicMaterial({
+        color: 0x0052FF,       // 与条带探针蓝一致
         transparent: true,
-        opacity: 1.0,
-        depthTest: false,      // 始终渲染在脑模型之上
+        depthTest: false,
         depthWrite: false,
     }),
 );
@@ -63,7 +58,6 @@ const guideMat = new THREE.LineDashedMaterial({
     dashSize: 0.05,
     gapSize: 0.05,
     transparent: true,
-    opacity: 1.0,
     depthTest: false,
     depthWrite: false,
 });

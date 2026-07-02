@@ -37,12 +37,10 @@ export function loadBrainModel(resolution, initialBregmaLambdaDistance, onLoaded
         (gltf) => {
             if (brainMesh) scene.remove(brainMesh);
 
-            const material = new THREE.MeshStandardMaterial({
+            const material = new THREE.MeshBasicMaterial({
                 color: 0x808080,
-                roughness: 0.7,
-                metalness: 0.05,
                 transparent: true,
-                opacity: 0.10,        // 脑模型透明度 (0~1)
+                opacity: 0.10,
                 depthWrite: false,
                 side: THREE.FrontSide,
             });

@@ -31,16 +31,11 @@ export const contactPoint = {
 
 // 可视化标记
 const markerGeom = new THREE.SphereGeometry(0.08, 12, 12);
-const markerMat = new THREE.MeshStandardMaterial({
+const markerMat = new THREE.MeshBasicMaterial({
     color: 0x0052FF,
-    roughness: 0.2,
-    metalness: 0.1,
-    emissive: 0x0052FF,
-    emissiveIntensity: 0.8,
+    transparent: true,
     depthTest: false,
     depthWrite: false,
-    transparent: true,
-    opacity: 1.0,
 });
 const contactMarker = new THREE.Mesh(markerGeom, markerMat);
 contactMarker.renderOrder = PROBE_RENDER_ORDER;
@@ -56,10 +51,9 @@ const contactLineMat = new THREE.LineDashedMaterial({
     dashSize: 0.08,
     gapSize: 0.05,
     linewidth: 1,
+    transparent: true,
     depthTest: false,
     depthWrite: false,
-    transparent: true,
-    opacity: 1.0,
 });
 const contactLine = new THREE.Line(contactLineGeom, contactLineMat);
 contactLine.renderOrder = PROBE_RENDER_ORDER;
