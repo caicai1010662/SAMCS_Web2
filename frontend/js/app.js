@@ -86,6 +86,11 @@ let kinematicsRunning = false;
 let kinematicsQueued = false;
 let pendingSlicePipelineId = 0;
 const DEPTH_LOOKUP_WINDOW_MM = 5;
+const PROBE_SLICE_REFRESH_INTERVAL_MS = 300;
+let latestProbeSliceState = null;
+let pendingProbeSliceRefreshTimer = 0;
+let lastProbeSliceRefreshAt = 0;
+let lastProbeSlicePoseKey = '';
 
 // --- DOM 引用 ---
 
@@ -134,6 +139,7 @@ function selectSlice3DState(state) {
     currentPlane = state.plane;
     syncSlice3DButton(state);
     resetSliceCoord();
+    resetProbeSliceThrottle();
     updateKinematics();
 }
 
@@ -295,6 +301,7 @@ function _isProbeOutOfBounds(vAP, vDV, vML) {
 function _onProbeOutOfBounds() {
     abortActiveRequests();
     abortProbeAxisRequest();
+    resetProbeSliceThrottle();
     clearProbeAreas();
     update3DProbeShaftColors();
     drawProbeAreaStrip(brainDict);
@@ -354,7 +361,65 @@ async function updateKinematics() {
 
     applyRealtimeAxisLookup(state);
 
-    refreshSlicePipelineLatest(state);
+    requestSlicePipelineRefresh(state);
+}
+
+function getProbeSlicePoseKey(state) {
+    const {
+        bregmaLambdaDistance, ap, ml, dv, pitch, rotation,
+    } = state;
+    return [
+        bregmaLambdaDistance, ap, ml, dv, pitch, rotation,
+    ].map(value => Number.isFinite(value) ? value.toFixed(3) : 'nan').join('|');
+}
+
+function clearPendingProbeSliceRefresh() {
+    if (!pendingProbeSliceRefreshTimer) return;
+    window.clearTimeout(pendingProbeSliceRefreshTimer);
+    pendingProbeSliceRefreshTimer = 0;
+}
+
+function resetProbeSliceThrottle() {
+    clearPendingProbeSliceRefresh();
+    latestProbeSliceState = null;
+    lastProbeSliceRefreshAt = 0;
+    lastProbeSlicePoseKey = '';
+}
+
+function requestSlicePipelineRefresh(state) {
+    if (currentPlane !== 'probe') {
+        resetProbeSliceThrottle();
+        refreshSlicePipelineLatest(state);
+        return;
+    }
+
+    latestProbeSliceState = state;
+    const poseKey = getProbeSlicePoseKey(state);
+    const poseChanged = poseKey !== lastProbeSlicePoseKey;
+    const needsInitialSlice = !currentSliceKey || !currentSliceData;
+    const now = performance.now();
+    const elapsed = now - lastProbeSliceRefreshAt;
+
+    // Depth-only updates keep the overlay responsive while the heavier probe
+    // slice image requests are throttled.
+    triggerDraw2D();
+
+    if (poseChanged || needsInitialSlice || elapsed >= PROBE_SLICE_REFRESH_INTERVAL_MS) {
+        clearPendingProbeSliceRefresh();
+        lastProbeSlicePoseKey = poseKey;
+        lastProbeSliceRefreshAt = now;
+        refreshSlicePipelineLatest(state);
+        return;
+    }
+
+    if (pendingProbeSliceRefreshTimer) return;
+    pendingProbeSliceRefreshTimer = window.setTimeout(() => {
+        pendingProbeSliceRefreshTimer = 0;
+        if (currentPlane !== 'probe' || !latestProbeSliceState) return;
+        lastProbeSlicePoseKey = getProbeSlicePoseKey(latestProbeSliceState);
+        lastProbeSliceRefreshAt = performance.now();
+        refreshSlicePipelineLatest(latestProbeSliceState);
+    }, Math.max(0, PROBE_SLICE_REFRESH_INTERVAL_MS - elapsed));
 }
 
 async function refreshSlicePipelineLatest(state) {
@@ -537,6 +602,7 @@ function switchToSlice(plane) {
     if (slice3dMesh) slice3dMesh.visible = false;
 
     resetSliceCoord();
+    resetProbeSliceThrottle();
     updateKinematics();
 }
 
