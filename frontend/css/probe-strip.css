@@ -12,6 +12,7 @@
     z-index: 5;
     display: block;
     overflow: visible;
+    background: transparent;
     transform: none;
     transition: none;
 }
