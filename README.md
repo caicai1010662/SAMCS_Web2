@@ -71,7 +71,7 @@ taskkill /PID <PID> /F
 ## 参考文献
 
 1. Allen Institute for Brain Science. (2011). *Allen Mouse Brain Atlas*. <https://atlas.brain-map.org/>
-2. Rothbart, S. B., & Baylin, S. B. (2020). Epigenetic therapy for epithelioid sarcoma. *Cell*, 181(4), 920–933. <https://doi.org/10.1016/j.cell.2020.03.042>
+2. Wang Q, Ding S, Li Y ...The Allen Mouse Brain Common Coordinate Framework: A 3D Reference Atlas Cell, 2020; 181, 936-953.e20 <https://www.cell.com/cell/fulltext/S0092-8674(20)30402-5>
 3. Peters, A. J. (2024). *neuropixels_trajectory_explorer* [Computer software]. GitHub. <https://github.com/petersaj/neuropixels_trajectory_explorer>
 4. Steinmetz, N. (2024). *Modified Allen CCF 2017 for cortex-lab/allenCCF* [Data set]. Figshare. <https://doi.org/10.6084/m9.figshare.25365829>
 5. Peters, A. (2023). *Allen CCF atlas* [Data set]. OSF. <https://osf.io/fv7ed/>
