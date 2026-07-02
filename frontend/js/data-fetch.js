@@ -32,9 +32,9 @@ let activeSliceAbortController = null;
 let activeEnhancementAbortController = null;
 let enhancementTimer = 0;
 let sliceRequestId = 0;
-const SLICE_ENHANCEMENT_DELAY_MS = 180;
+const SLICE_ENHANCEMENT_DELAY_MS = 100;
 
-const SLICE_CACHE_VERSION = 'slice-entry-v1';
+const SLICE_CACHE_VERSION = 'slice-entry-v2';
 
 /** 当前切片缓存键，供 app.js 判断是否需要重新请求 */
 export let currentSliceKey = '';
@@ -42,6 +42,16 @@ export let currentSliceKey = '';
 /** 重置切片坐标（切面切换时调用） */
 export function resetSliceCoord() {
     currentSliceKey = '';
+}
+
+function materializeSliceEntry(rawEntry, renderedMode) {
+    const rgba = rawEntry.rgbaByMode?.[renderedMode] || null;
+    return {
+        ...rawEntry,
+        renderedMode,
+        rgba,
+        rgbaMode: rgba ? renderedMode : '',
+    };
 }
 
 // 脑区查询（内部状态）
@@ -68,7 +78,7 @@ export async function loadSliceData(ap, ml, dv, bregmaLambdaDistance, currentPla
     const pitch = options.pitch ?? 90;
     const rotation = options.rotation ?? 0;
     const renderedMode = layerMode === 'annotation' ? 'annotation' : 'template';
-    const cacheKey = `${getSliceKey(ap, ml, dv, bregmaLambdaDistance, currentPlane, pitch, rotation)}:mode=${renderedMode}`;
+    const cacheKey = getSliceKey(ap, ml, dv, bregmaLambdaDistance, currentPlane, pitch, rotation);
 
     // 缓存键变化时 abort 旧请求
     if (currentSliceKey !== cacheKey) {
@@ -81,13 +91,24 @@ export async function loadSliceData(ap, ml, dv, bregmaLambdaDistance, currentPla
     }
 
     // 缓存命中
-    const cached = getLruCache(sliceCache, cacheKey);
-    if (cached) {
+    const cachedRawEntry = getLruCache(sliceCache, cacheKey);
+    if (cachedRawEntry) {
         if (currentSliceKey !== cacheKey) {
-            const cachedW = cached.W || 0;
-            const cachedH = cached.H || 0;
-            useSliceData(cacheKey, cached, cachedW, cachedH, (prop, val) => {
+            const cachedW = cachedRawEntry.W || 0;
+            const cachedH = cachedRawEntry.H || 0;
+            useSliceData(cacheKey, materializeSliceEntry(cachedRawEntry, renderedMode), cachedW, cachedH, (prop, val) => {
                 if (prop === 'currentSliceKey') currentSliceKey = val;
+            });
+        }
+        if (!cachedRawEntry.labelComponents) {
+            scheduleSliceEnhancements({
+                cacheKey,
+                rawEntry: cachedRawEntry,
+                numPixels: (cachedRawEntry.W || 0) * (cachedRawEntry.H || 0),
+                requestId: sliceRequestId,
+                labelComponentsUrl: currentPlane === 'probe'
+                    ? `/get_probe_slice_label_components?${new URLSearchParams({ ap, ml, dv, pitch, rotation, bregma_lambda_distance: bregmaLambdaDistance })}&min_area=80`
+                    : `/get_slice_label_components?${new URLSearchParams({ plane: currentPlane, ap, ml, dv, bregma_lambda_distance: bregmaLambdaDistance })}&min_area=80`,
             });
         }
         return true;
@@ -169,11 +190,10 @@ export async function loadSliceData(ap, ml, dv, bregmaLambdaDistance, currentPla
             }
         }
 
-        const sliceEntry = {
+        const rawEntry = {
             cacheVersion: SLICE_CACHE_VERSION,
             cacheKey,
             plane: currentPlane,
-            renderedMode,
             W,
             H,
             gray: new Uint16Array(grayBuffer),
@@ -182,8 +202,7 @@ export async function loadSliceData(ap, ml, dv, bregmaLambdaDistance, currentPla
                 : (annoBuffer.byteLength === numPixels * 2
                     ? new Uint16Array(annoBuffer)
                     : new Uint8Array(annoBuffer)),
-            rgba: rgbaData,
-            rgbaMode: rgbaData ? renderedMode : '',
+            rgbaByMode: rgbaData ? { [renderedMode]: rgbaData } : {},
             labelComponents: null,
             derived: {
                 rgba: !!rgbaData,
@@ -194,15 +213,15 @@ export async function loadSliceData(ap, ml, dv, bregmaLambdaDistance, currentPla
         };
 
         window.clearTimeout(loadingTimer);
-        setLruCache(sliceCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
-        useSliceData(cacheKey, sliceEntry, W, H, (prop, val) => {
+        setLruCache(sliceCache, cacheKey, rawEntry, SLICE_CACHE_LIMIT);
+        useSliceData(cacheKey, materializeSliceEntry(rawEntry, renderedMode), W, H, (prop, val) => {
             if (prop === 'currentSliceKey') currentSliceKey = val;
         });
 
         sliceStatusEl.innerText = '';
         scheduleSliceEnhancements({
             cacheKey,
-            sliceEntry,
+            rawEntry,
             numPixels,
             requestId,
             labelComponentsUrl,
@@ -221,11 +240,12 @@ export async function loadSliceData(ap, ml, dv, bregmaLambdaDistance, currentPla
 
 function scheduleSliceEnhancements({
     cacheKey,
-    sliceEntry,
+    rawEntry,
     numPixels,
     requestId,
     labelComponentsUrl,
 }) {
+    if (rawEntry?.labelComponents) return;
     abortSliceEnhancements();
     enhancementTimer = window.setTimeout(() => {
         enhancementTimer = 0;
@@ -233,7 +253,7 @@ function scheduleSliceEnhancements({
         activeEnhancementAbortController = controller;
         loadSliceEnhancements({
             cacheKey,
-            sliceEntry,
+            rawEntry,
             numPixels,
             requestId,
             controller,
@@ -259,7 +279,7 @@ function abortSliceEnhancements() {
 
 async function loadSliceEnhancements({
     cacheKey,
-    sliceEntry,
+    rawEntry,
     numPixels,
     requestId,
     controller,
@@ -283,12 +303,12 @@ async function loadSliceEnhancements({
 
     if (enhancements.derived) {
         enhancements.derived = {
-            ...(sliceEntry.derived || {}),
+            ...(rawEntry.derived || {}),
             ...enhancements.derived,
         };
     }
-    Object.assign(sliceEntry, enhancements);
-    setLruCache(sliceCache, cacheKey, sliceEntry, SLICE_CACHE_LIMIT);
+    Object.assign(rawEntry, enhancements);
+    setLruCache(sliceCache, cacheKey, rawEntry, SLICE_CACHE_LIMIT);
     applySliceEnhancements(cacheKey, enhancements);
 }
 
