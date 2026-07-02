@@ -26,7 +26,7 @@ powershell -ExecutionPolicy Bypass -File scripts/check.ps1
 
 - Bregma 原点能映射到配置的 CCF Bregma 点。
 - Bregma 切片网格保持冠状、矢状、水平三个切面的稳定尺寸。
-- 探针方向公式保持 `pitch` / `rot` 语义。
+- 探针方向公式保持 `pitch` / `rotation` 语义。
 - annotation 渲染 alpha 基于 `annotation > 1`。
 - template 渲染不改变 annotation 身份。
 - 标签连通域只暴露连通分量元数据。
@@ -47,7 +47,7 @@ python backend/main.py
 ### 3D 视图
 
 - 脑模型显示正常，可以旋转和平移。
-- 探针位姿跟随 AP、ML、DV、pitch、rot、depth 控件。
+- 探针位姿跟随 AP、ML、DV、pitch、rotation、depth 控件。
 - ContactPoint 只在存在有效脑表面接触点时显示。
 - 快速拖动后，脑区信息不会被过期响应覆盖。
 

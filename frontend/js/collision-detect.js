@@ -78,11 +78,11 @@ const CONTACT_SEARCH_DEPTH_MM = 20;
  * 生成接触点查询的缓存键。
  * 精确到 0.01 mm，覆盖相邻滑块位置的查询。
  */
-function _contactKey(ap, ml, dv, pitch, rot, bl) {
-    if (![ap, ml, dv, pitch, rot, bl].every(Number.isFinite)) return null;
+function _contactKey(ap, ml, dv, pitch, rotation, bregmaLambdaDistance) {
+    if (![ap, ml, dv, pitch, rotation, bregmaLambdaDistance].every(Number.isFinite)) return null;
     return [
         ap.toFixed(2), ml.toFixed(2), dv.toFixed(2),
-        pitch.toFixed(1), rot.toFixed(1), bl.toFixed(3),
+        pitch.toFixed(1), rotation.toFixed(1), bregmaLambdaDistance.toFixed(3),
     ].join('|');
 }
 
@@ -145,19 +145,19 @@ function _abortPendingRequest() {
  * 接触脑表面的位置——这是轴线和脑表面的几何属性。
  *
  * 内置 LRU 缓存 + AbortController 去重。
- * 缓存键基于轴线的空间参数（entryPoint + pitch/rot + bl），
+ * 缓存键基于轴线的空间参数（entryPoint + pitch/rotation + bregmaLambdaDistance），
  * 与 Depth 无关——同一条轴线上的接触点始终相同。
  *
  * @param {THREE.Vector3} tipPoint - 探针尖端世界坐标，仅用于计算搜索起点
  * @param {THREE.Vector3} entryPoint - 轴线基准点世界坐标 (ap, -dv, ml)
  * @param {THREE.Vector3} direction - 进针方向单位向量
- * @param {number} bl - 当前 B-L 距离 (mm)
+ * @param {number} bregmaLambdaDistance - Bregma-Lambda distance (mm)
  * @param {number} pitch - 进针俯仰角 (度)
- * @param {number} rot - 进针旋转角 (度)
+ * @param {number} rotation - 进针旋转角 (度)
  */
-export function updateCollisionDetection(tipPoint, entryPoint, direction, bl, pitch, rot) {
+export function updateCollisionDetection(tipPoint, entryPoint, direction, bregmaLambdaDistance, pitch, rotation) {
     if (!tipPoint || !entryPoint || !direction ||
-        ![bl, pitch, rot].every(Number.isFinite)) {
+        ![bregmaLambdaDistance, pitch, rotation].every(Number.isFinite)) {
         _latestCacheKey = null;
         _setNoContact();
         return;
@@ -173,7 +173,7 @@ export function updateCollisionDetection(tipPoint, entryPoint, direction, bl, pi
     const axisAP = entryPoint.x;
     const axisDV = -entryPoint.y;
     const axisML = entryPoint.z;
-    const cacheKey = _contactKey(axisAP, axisML, axisDV, pitch, rot, bl);
+    const cacheKey = _contactKey(axisAP, axisML, axisDV, pitch, rotation, bregmaLambdaDistance);
     if (!cacheKey) {
         _latestCacheKey = null;
         _setNoContact();
@@ -199,7 +199,7 @@ export function updateCollisionDetection(tipPoint, entryPoint, direction, bl, pi
     }
 
     // 发起网络请求
-    const url = `/get_surface_contact?ap=${searchAP.toFixed(4)}&ml=${searchML.toFixed(4)}&dv=${searchDV.toFixed(4)}&pitch=${pitch}&rot=${rot}&bl=${bl}&depth=${CONTACT_SEARCH_DEPTH_MM}`;
+    const url = `/get_surface_contact?ap=${searchAP.toFixed(4)}&ml=${searchML.toFixed(4)}&dv=${searchDV.toFixed(4)}&pitch=${pitch}&rotation=${rotation}&bregma_lambda_distance=${bregmaLambdaDistance}&depth=${CONTACT_SEARCH_DEPTH_MM}`;
 
     _scheduleFetch(url, cacheKey);
 }

@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { scene } from './three-scene.js';
-import { STD_BL_DIST } from './coords.js';
+import { STD_BREGMA_LAMBDA_DISTANCE } from './coords.js';
 
 // GLTF + Draco 加载器
 const dracoLoader = new DRACOLoader();
@@ -28,10 +28,10 @@ const brainCenter = new THREE.Vector3(0, -3.5, 0);  // 加载后自动更新
  * 切换精度时自动移除旧模型。
  *
  * @param {string} resolution - 精度标签: '10um' ~ '100um'
- * @param {number} initialBL - 初始 B-L 距离 (mm)，由调用方从滑块读取
+ * @param {number} initialBregmaLambdaDistance - 初始 Bregma-Lambda distance (mm)
  * @param {Function} [onLoaded] - 加载完成回调
  */
-export function loadBrainModel(resolution, initialBL, onLoaded) {
+export function loadBrainModel(resolution, initialBregmaLambdaDistance, onLoaded) {
     gltfLoader.load(
         `/models/brain_${resolution}.glb`,
         (gltf) => {
@@ -61,7 +61,7 @@ export function loadBrainModel(resolution, initialBL, onLoaded) {
             const box = new THREE.Box3().setFromObject(brainMesh);
             brainCenter.copy(box.getCenter(new THREE.Vector3()));
 
-            applyBrainScale(initialBL);
+            applyBrainScale(initialBregmaLambdaDistance);
             scene.add(brainMesh);
 
             if (onLoaded) onLoaded();
@@ -79,10 +79,10 @@ export function loadBrainModel(resolution, initialBL, onLoaded) {
  * 脑模型顶点已在 Python 端预变换为标准 B-L=4.1mm 下的 Bregma 毫米坐标。
  * 前端仅需对个体差异做围绕原点的均匀缩放，无需重新计算顶点位置。
  *
- * @param {number} bl - 当前 B-L 距离 (mm)，从滑块读取
+ * @param {number} bregmaLambdaDistance - Bregma-Lambda distance (mm)
  */
-export function applyBrainScale(bl) {
+export function applyBrainScale(bregmaLambdaDistance) {
     if (!brainMesh) return;
-    const scaleFactor = bl / STD_BL_DIST;
+    const scaleFactor = bregmaLambdaDistance / STD_BREGMA_LAMBDA_DISTANCE;
     brainMesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
 }

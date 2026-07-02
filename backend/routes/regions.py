@@ -26,7 +26,7 @@ from core.probe_sampling import (
 )
 
 router = APIRouter()
-PROBE_AXIS_CACHE_LIMIT = 32
+PROBE_AXIS_CACHE_LIMIT = 8
 
 
 # --- 路由注册入口 ---
@@ -49,10 +49,10 @@ def register_region_routes(app, annotation_volume):
     def _round_key(value, digits=3):
         return round(float(value), digits)
 
-    def _probe_axis_key(ap, ml, dv, pitch, rot, bl, axis_start, axis_end, axis_step):
+    def _probe_axis_key(ap, ml, dv, pitch, rotation, bregma_lambda_distance, axis_start, axis_end, axis_step):
         return (
             _round_key(ap), _round_key(ml), _round_key(dv),
-            _round_key(pitch), _round_key(rot), _round_key(bl),
+            _round_key(pitch), _round_key(rotation), _round_key(bregma_lambda_distance),
             _round_key(axis_start), _round_key(axis_end), _round_key(axis_step, 4),
         )
 
@@ -94,7 +94,8 @@ def register_region_routes(app, annotation_volume):
 
     @router.get("/prepare_probe_axis")
     def prepare_probe_axis(ap: float, ml: float, dv: float,
-                           pitch: float = 90, rot: float = 0, bl: float = 4.1,
+                           pitch: float = 90, rotation: float = 0,
+                           bregma_lambda_distance: float = 4.1,
                            axis_start: float = -3.84,
                            axis_end: float = 6.160,
                            axis_step: float = 0.001):
@@ -106,22 +107,22 @@ def register_region_routes(app, annotation_volume):
         lookup into physical probe strip segments without issuing per-frame
         HTTP requests.
         """
-        if not (3.0 <= bl <= 5.5):
+        if not (3.0 <= bregma_lambda_distance <= 5.5):
             raise HTTPException(status_code=400, detail="B-L 距离超出合理范围")
         if not (0.0 <= pitch <= 90.0):
             raise HTTPException(status_code=400, detail="Pitch 超出合理范围")
-        if not (-180.0 <= rot <= 180.0):
-            raise HTTPException(status_code=400, detail="Rot 超出合理范围")
+        if not (-180.0 <= rotation <= 180.0):
+            raise HTTPException(status_code=400, detail="Rotation 超出合理范围")
         if not (0.0005 <= axis_step <= 0.05):
             raise HTTPException(status_code=400, detail="axis_step 超出合理范围")
         if abs(axis_end - axis_start) / axis_step > 50000:
             raise HTTPException(status_code=400, detail="axis lookup 采样点过多")
 
-        key = _probe_axis_key(ap, ml, dv, pitch, rot, bl, axis_start, axis_end, axis_step)
+        key = _probe_axis_key(ap, ml, dv, pitch, rotation, bregma_lambda_distance, axis_start, axis_end, axis_step)
         axis = _probe_axis_get_or_set(
             key,
             lambda: sample_probe_axis_lookup(
-                annotation_volume, ap, ml, dv, pitch, rot, bl,
+                annotation_volume, ap, ml, dv, pitch, rotation, bregma_lambda_distance,
                 axis_start, axis_end, axis_step,
             ),
         )
@@ -129,7 +130,8 @@ def register_region_routes(app, annotation_volume):
 
     @router.get("/get_surface_contact")
     def get_surface_contact(ap: float = 0, ml: float = 0, dv: float = 0,
-                            pitch: float = 90, rot: float = 0, bl: float = 4.1,
+                            pitch: float = 90, rotation: float = 0,
+                            bregma_lambda_distance: float = 4.1,
                             depth: float = 5.0):
         """
         探针-脑表面接触点检测。
@@ -139,8 +141,8 @@ def register_region_routes(app, annotation_volume):
 
         查询参数:
             ap, ml, dv: 针尖 Bregma 坐标 (mm)
-            pitch, rot: 进针角度 (度)
-            bl: B-L 距离 (mm)
+            pitch, rotation: 进针角度 (度)
+            bregma_lambda_distance: Bregma-Lambda distance (mm)
             depth: 最大搜索深度 (mm)，默认 5.0
 
         返回:
@@ -151,6 +153,6 @@ def register_region_routes(app, annotation_volume):
                 "distance_from_tip": 1.234
             }
         """
-        return find_surface_contact(annotation_volume, ap, ml, dv, pitch, rot, bl, depth)
+        return find_surface_contact(annotation_volume, ap, ml, dv, pitch, rotation, bregma_lambda_distance, depth)
 
     app.include_router(router)

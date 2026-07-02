@@ -35,20 +35,28 @@ class ScientificBaselineTests(unittest.TestCase):
         self.assertLessEqual(abs(int(ccf_ml[0]) - int(round(BREGMA_CCF[2]))), 1)
 
     def test_bregma_slice_grid_shapes_are_stable(self):
-        coronal = bregma_slice_grid("coronal", ap_mm=0, ml_mm=0, dv_mm=0, bl_mm=4.1)
+        coronal = bregma_slice_grid(
+            "coronal", ap_mm=0, ml_mm=0, dv_mm=0, bregma_lambda_distance_mm=4.1
+        )
         self.assertEqual(coronal[0].shape, (DV_SIZE, ML_SIZE))
 
-        sagittal = bregma_slice_grid("sagittal", ap_mm=0, ml_mm=0, dv_mm=0, bl_mm=4.1)
+        sagittal = bregma_slice_grid(
+            "sagittal", ap_mm=0, ml_mm=0, dv_mm=0, bregma_lambda_distance_mm=4.1
+        )
         self.assertEqual(sagittal[0].shape, (DV_SIZE, AP_SIZE))
 
-        horizontal = bregma_slice_grid("horizontal", ap_mm=0, ml_mm=0, dv_mm=0, bl_mm=4.1)
+        horizontal = bregma_slice_grid(
+            "horizontal", ap_mm=0, ml_mm=0, dv_mm=0, bregma_lambda_distance_mm=4.1
+        )
         self.assertEqual(horizontal[0].shape, (AP_SIZE, ML_SIZE))
 
     def test_probe_geometry_baseline(self):
         self.assertTrue(np.allclose(_compute_probe_direction(90, 0), (0.0, 1.0, 0.0), atol=1e-12))
         self.assertTrue(np.allclose(_compute_probe_direction(0, 0), (1.0, 0.0, 0.0), atol=1e-12))
 
-        probe_grid = probe_aligned_slice_grid(0, 0, 0, pitch_deg=90, rot_deg=0, bl_mm=4.1)
+        probe_grid = probe_aligned_slice_grid(
+            0, 0, 0, pitch_deg=90, rotation_deg=0, bregma_lambda_distance_mm=4.1
+        )
         self.assertEqual(probe_grid[0].shape, (DV_SIZE, ML_SIZE))
 
     def test_render_slice_rgba_preserves_annotation_alpha_and_template_gray(self):
@@ -104,14 +112,14 @@ class ScientificBaselineTests(unittest.TestCase):
         annotation = np.zeros((4, 3, 5), dtype=np.uint16)
         annotation[1:3, 1:3, 1:4] = 7
 
-        def fake_bregma_slice(volume, plane, ap, ml, dv, bl):
+        def fake_bregma_slice(volume, plane, ap, ml, dv, bregma_lambda_distance):
             if plane == "coronal":
                 return volume[1, :, :]
             if plane == "sagittal":
                 return volume[:, :, 2].T
             return volume[:, 1, :]
 
-        def fake_probe_slice(volume, ap, ml, dv, pitch, rot, bl):
+        def fake_probe_slice(volume, ap, ml, dv, pitch, rotation, bregma_lambda_distance):
             return volume[1, :, :]
 
         with patch("routes.slices.get_bregma_aligned_slice", fake_bregma_slice), \
@@ -143,7 +151,7 @@ class ScientificBaselineTests(unittest.TestCase):
             self.assertEqual(rendered.status_code, 200)
             self.assertEqual(len(rendered.content), template[1, :, :].size * 4)
 
-            probe = client.get("/get_probe_slice?ap=0&ml=0&dv=0&pitch=45&rot=30")
+            probe = client.get("/get_probe_slice?ap=0&ml=0&dv=0&pitch=45&rotation=30")
             self.assertEqual(probe.status_code, 200)
             self.assertEqual(len(probe.content), template[1, :, :].size * np.dtype(np.uint16).itemsize)
 

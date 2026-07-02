@@ -60,15 +60,15 @@ let currentVoxelKey = '';
  * 对响应做字节长度校验后合并为 sliceEntry 写入 LRU 缓存。
  *
  * @param {number} ap, ml, dv - Bregma 坐标 (mm)
- * @param {number} bl - B-L 距离 (mm)
+ * @param {number} bregmaLambdaDistance - Bregma-Lambda distance (mm)
  * @param {string} currentPlane - 切面类型 ('coronal'|'sagittal'|'horizontal')
  * @returns {Promise<boolean>} 是否成功获取数据
  */
-export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) {
+export async function loadSliceData(ap, ml, dv, bregmaLambdaDistance, currentPlane, options = {}) {
     const pitch = options.pitch ?? 90;
-    const rot = options.rot ?? 0;
+    const rotation = options.rotation ?? 0;
     const renderedMode = layerMode === 'annotation' ? 'annotation' : 'template';
-    const cacheKey = `${getSliceKey(ap, ml, dv, bl, currentPlane, pitch, rot)}:mode=${renderedMode}`;
+    const cacheKey = `${getSliceKey(ap, ml, dv, bregmaLambdaDistance, currentPlane, pitch, rotation)}:mode=${renderedMode}`;
 
     // 缓存键变化时 abort 旧请求
     if (currentSliceKey !== cacheKey) {
@@ -106,8 +106,8 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
 
     try {
         const params = currentPlane === 'probe'
-            ? new URLSearchParams({ ap, ml, dv, pitch, rot, bl })
-            : new URLSearchParams({ plane: currentPlane, ap, ml, dv, bl });
+            ? new URLSearchParams({ ap, ml, dv, pitch, rotation, bregma_lambda_distance: bregmaLambdaDistance })
+            : new URLSearchParams({ plane: currentPlane, ap, ml, dv, bregma_lambda_distance: bregmaLambdaDistance });
         const grayUrl = currentPlane === 'probe'
             ? `/get_probe_slice?${params}`
             : `/get_bregma_slice?${params}`;
@@ -132,7 +132,7 @@ export async function loadSliceData(ap, ml, dv, bl, currentPlane, options = {}) 
             throw new Error(`切片请求失败: gray=${resGray.status}, anno=${resAnno.status}`);
         }
 
-        const geom = getSliceGeometry(ap, ml, dv, bl, currentPlane, pitch, rot);
+        const geom = getSliceGeometry(ap, ml, dv, bregmaLambdaDistance, currentPlane, pitch, rotation);
         const W = geom.W;
         const H = geom.H;
 

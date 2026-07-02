@@ -26,10 +26,10 @@ function roundKey(value, digits = AXIS_KEY_DIGITS) {
     return Number.isFinite(n) ? n.toFixed(digits) : 'nan';
 }
 
-export function getProbeAxisKey(ap, ml, dv, pitch, rot, bl, depthMin, depthMax) {
+export function getProbeAxisKey(ap, ml, dv, pitch, rotation, bregmaLambdaDistance, depthMin, depthMax) {
     return [
         roundKey(ap), roundKey(ml), roundKey(dv),
-        roundKey(pitch), roundKey(rot), roundKey(bl),
+        roundKey(pitch), roundKey(rotation), roundKey(bregmaLambdaDistance),
         roundKey(depthMin), roundKey(depthMax),
         roundKey(AXIS_STEP_MM, 4),
     ].join('|');
@@ -55,8 +55,8 @@ export function abortProbeAxisRequest() {
     requestId++;
 }
 
-export async function prepareProbeAxis(ap, ml, dv, pitch, rot, bl, depthMin, depthMax) {
-    const axisKey = getProbeAxisKey(ap, ml, dv, pitch, rot, bl, depthMin, depthMax);
+export async function prepareProbeAxis(ap, ml, dv, pitch, rotation, bregmaLambdaDistance, depthMin, depthMax) {
+    const axisKey = getProbeAxisKey(ap, ml, dv, pitch, rotation, bregmaLambdaDistance, depthMin, depthMax);
     if (hasPreparedAxis(axisKey)) return true;
     if (pendingAxisKey === axisKey) return false;
 
@@ -77,8 +77,8 @@ export async function prepareProbeAxis(ap, ml, dv, pitch, rot, bl, depthMin, dep
         ml,
         dv,
         pitch,
-        rot,
-        bl,
+        rotation,
+        bregma_lambda_distance: bregmaLambdaDistance,
         axis_start: axisStart,
         axis_end: axisEnd,
         axis_step: AXIS_STEP_MM,

@@ -388,14 +388,14 @@ function hasPoint(point) {
     return point && Number.isFinite(point.x) && Number.isFinite(point.y);
 }
 
-export function requestDrawSlice(ap, ml, dv, bl, drawFn, sliceKey) {
-    pendingDrawArgs = { ap, ml, dv, bl };
+export function requestDrawSlice(ap, ml, dv, bregmaLambdaDistance, drawFn, sliceKey) {
+    pendingDrawArgs = { ap, ml, dv, bregmaLambdaDistance };
     if (pendingDrawFrame) return;
     pendingDrawFrame = requestAnimationFrame(() => {
         pendingDrawFrame = 0;
         const args = pendingDrawArgs;
         pendingDrawArgs = null;
-        if (args) drawFn(args.ap, args.ml, args.dv, args.bl, sliceKey);
+        if (args) drawFn(args.ap, args.ml, args.dv, args.bregmaLambdaDistance, sliceKey);
     });
 }
 
@@ -681,13 +681,13 @@ export function redrawSliceOverlay(overlayCtx, overlayCanvas, measureCtx = null)
     drawScreenLabels(overlayCtx, currentOverlayState, measureCtx || overlayCtx);
 }
 
-export function drawSliceForPlane(ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
+export function drawSliceForPlane(ap, ml, dv, bregmaLambdaDistance, currentPlane, ctx2d, canvas2d,
                                     overlayCtx, overlayCanvas, sliceStatusEl,
                                     currentSliceKey, brainDict, onBaseImageReady,
                                     renderOptions = {}) {
     if (!currentSliceData) return;
 
-    const { pitch = 90, rot = 0 } = renderOptions;
+    const { pitch = 90, rotation = 0 } = renderOptions;
     const displayTransform = currentPlane === 'sagittal'
         ? 'flipX'
         : (currentPlane === 'horizontal' ? 'rotateCW' : 'none');
@@ -696,7 +696,7 @@ export function drawSliceForPlane(ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
         displayTransform,
         currentPlane,
     };
-    const { W, H, crossX, crossY } = getSliceGeometry(ap, ml, dv, bl, currentPlane, pitch, rot);
+    const { W, H, crossX, crossY } = getSliceGeometry(ap, ml, dv, bregmaLambdaDistance, currentPlane, pitch, rotation);
     const displayGeom = getDisplayGeometry(W, H, displayTransform);
     if (canvas2d.width !== displayGeom.W) canvas2d.width = displayGeom.W;
     if (canvas2d.height !== displayGeom.H) canvas2d.height = displayGeom.H;

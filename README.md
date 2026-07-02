@@ -26,7 +26,7 @@ python backend\main.py
 | 功能 | 说明 |
 |------|------|
 | 3D 脑模型 | 半透明表面模型，鼠标旋转/缩放/平移 |
-| 探针位姿 | AP、ML、DV、Pitch、Rot、B-L、Depth 全参数控制 |
+| 探针位姿 | AP、ML、DV、Pitch、Rotation、Bregma-Lambda Distance、Depth 全参数控制（UI 显示 Pit、Rot、B-L 简称） |
 | 2D 切片 | 冠状/矢状/水平 Bregma 对齐切片，含脑区着色、轮廓和标签 |
 | 电极切片 | 沿探针轴线生成斜切面，含 ContactPoint→TargetPoint 蓝色虚线 |
 | 脑区条带 | 探针路径上各脑区的彩色深度分段 |
@@ -75,7 +75,7 @@ git diff --check
 # 后端快速测试
 curl http://127.0.0.1:8000/
 curl "http://127.0.0.1:8000/get_voxel?x=520&y=44&z=570"
-curl "http://127.0.0.1:8000/prepare_probe_axis?ap=0&ml=0&dv=0&pitch=90&rot=0&bl=4.1"
+curl "http://127.0.0.1:8000/prepare_probe_axis?ap=0&ml=0&dv=0&pitch=90&rotation=0&bregma_lambda_distance=4.1"
 ```
 
 完整验收流程见 [docs/validation_checklist.md](docs/validation_checklist.md)。

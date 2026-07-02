@@ -59,8 +59,8 @@ export function setSlice3dPlane(plane) {
  * 更新 3D 切片平面在 Bregma 空间中的位置。
  * 根据当前切面类型计算四个角的坐标。
  */
-export function updateSlice3dMesh(ap, ml, dv, bl, currentPlane, options = {}) {
-    const bounds = getBregmaVolumeBounds(bl);
+export function updateSlice3dMesh(ap, ml, dv, bregmaLambdaDistance, currentPlane, options = {}) {
+    const bounds = getBregmaVolumeBounds(bregmaLambdaDistance);
     const apStart = bounds.apMax, apEnd = bounds.apMin;
     const dvStart = bounds.dvMin, dvEnd = bounds.dvMax;
     const mlStart = bounds.mlMin, mlEnd = bounds.mlMax;
@@ -71,10 +71,10 @@ export function updateSlice3dMesh(ap, ml, dv, bl, currentPlane, options = {}) {
     else if (currentPlane === 'sagittal')
         corners = [[apStart, -dvStart, ml], [apEnd, -dvStart, ml], [apEnd, -dvEnd, ml], [apStart, -dvEnd, ml]];
     else if (currentPlane === 'probe') {
-        const { pitch = 90, rot = 0, probeDirection = null } = options;
+        const { pitch = 90, rotation = 0, probeDirection = null } = options;
         const axes = probeDirection
-            ? getProbeSliceAxesForDirection(bl, ap, ml, probeDirection.x, probeDirection.z)
-            : getProbeSliceAxes(bl, pitch, rot, ap, ml);
+            ? getProbeSliceAxesForDirection(bregmaLambdaDistance, ap, ml, probeDirection.x, probeDirection.z)
+            : getProbeSliceAxes(bregmaLambdaDistance, pitch, rotation, ap, ml);
         const cornerAt = (x, yDv) => [
             ap + x * axes.xAp,
             -yDv,
@@ -108,19 +108,19 @@ export function updateSlice3dMesh(ap, ml, dv, bl, currentPlane, options = {}) {
  * 可见性由调用方管理（switchTo3D / switchToSlice / slice3dPlaneBtns），
  * 本函数只负责纹理更新，不再设置 slice3dMesh.visible。
  *
- * @param {number} ap, ml, dv, bl - Bregma 坐标
+ * @param {number} ap, ml, dv, bregmaLambdaDistance - Bregma coordinates and Bregma-Lambda distance
  * @param {string} currentPlane - 切面类型
  * @param {boolean} hasSliceData - currentSliceData 是否存在
  * @param {ImageData|null} baseImageData - 预渲染的 2D 基底图
  */
-export function refreshSlice3D(ap, ml, dv, bl, currentPlane, hasSliceData, baseImageData, options = {}) {
+export function refreshSlice3D(ap, ml, dv, bregmaLambdaDistance, currentPlane, hasSliceData, baseImageData, options = {}) {
     if (!slice3dPlane || !slice3dMesh || !hasSliceData) {
         if (slice3dMesh) slice3dMesh.visible = false;
         return;
     }
 
     // 3D 切片平面使用独立选择的切面方向
-    updateSlice3dMesh(ap, ml, dv, bl, slice3dPlane, options);
+    updateSlice3dMesh(ap, ml, dv, bregmaLambdaDistance, slice3dPlane, options);
 
     if (baseImageData) {
         const w = baseImageData.width, h = baseImageData.height;

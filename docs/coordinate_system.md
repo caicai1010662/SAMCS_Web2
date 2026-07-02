@@ -19,7 +19,7 @@
 | `BREGMA_CCF` | `(520.0, 44.0, 570.5)` | Bregma 点在 CCF 体素空间中的位置 |
 | `SCALE_MM` | `(-1.031/100, 0.885/100, 0.952/100)` | 各轴体素到 mm 的各向异性缩放 |
 | `ROTATION_DEG` | `5` | CCF 冠状面相对 Bregma 冠状面的偏转角 |
-| `STD_BL_DIST` | `4.1` | 标准 C57BL/6J Bregma-Lambda 距离 |
+| `STD_BREGMA_LAMBDA_DISTANCE` | `4.1` | 标准 C57BL/6J Bregma-Lambda 距离 |
 | `AP_SIZE`、`DV_SIZE`、`ML_SIZE` | `1320`、`800`、`1140` | CCF 体数据尺寸 |
 
 ## 变换公式
@@ -28,7 +28,7 @@
 
 ```text
 t = ccf - BREGMA_CCF
-s = t * SCALE_MM * (bl / STD_BL_DIST)
+s = t * SCALE_MM * (bregma_lambda_distance / STD_BREGMA_LAMBDA_DISTANCE)
 bregma_ap = s.ap * cos(5 deg) - s.dv * sin(5 deg)
 bregma_dv = s.ap * sin(5 deg) + s.dv * cos(5 deg)
 bregma_ml = s.ml
@@ -40,7 +40,7 @@ bregma_ml = s.ml
 r.ap = ap * cos(-5 deg) - dv * sin(-5 deg)
 r.dv = ap * sin(-5 deg) + dv * cos(-5 deg)
 r.ml = ml
-s = r / (SCALE_MM * (bl / STD_BL_DIST))
+s = r / (SCALE_MM * (bregma_lambda_distance / STD_BREGMA_LAMBDA_DISTANCE))
 ccf = round(s + BREGMA_CCF)
 ```
 
@@ -56,9 +56,9 @@ ccf = round(s + BREGMA_CCF)
 
 ## 探针方向
 
-探针方向由 `pitch` 和 `rot` 决定。
+探针方向由 `pitch` 和 `rotation` 决定。
 
-| pitch | rot | AP/DV/ML 方向 | 含义 |
+| pitch | rotation | AP/DV/ML 方向 | 含义 |
 | --- | --- | --- | --- |
 | `90` | `0` | `(0, 1, 0)` | 垂直向腹侧 DV 方向进针 |
 | `0` | `0` | `(1, 0, 0)` | 水平 AP+ 方向 |
@@ -82,5 +82,5 @@ ccf = round(s + BREGMA_CCF)
 
 - 修改坐标逻辑时，必须同步更新前端和后端公式。
 - `B-L=4.1` 是默认 CCF v3 对齐设置。
-- 后端接受 `bl` 范围 `[3.0, 5.5]`；前端滑块可以暴露更窄范围。
+- 后端接受 `bregma_lambda_distance` 范围 `[3.0, 5.5]`；前端滑块可以暴露更窄范围。
 - `tests/` 中的自动化测试会检查关键形状和往返变换不变量。

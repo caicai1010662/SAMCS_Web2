@@ -30,36 +30,37 @@ PROBE_AXIS_END_MM = PROBE_GUIDE_LENGTH_MM
 PROBE_STEP_MM = 0.001     # mm
 
 
-def _compute_probe_direction(pitch: float, rot: float):
+def _compute_probe_direction(pitch: float, rotation: float):
     """
     根据进针角度计算探针方向向量在 Bregma 空间中的三个分量。
 
     与前端 Three.js 的约定一致：
         - 初始方向 (0, -1, 0)，对应 pitch=90° 时的垂直向下植入
-        - 先围绕 Z 轴旋转 (90 - pitch)，再绕 Y 轴旋转 -rot
+        - 先围绕 Z 轴旋转 (90 - pitch)，再绕 Y 轴旋转 -rotation
         - 转换回 Bregma 轴系：pitch=90 -> 垂直向下沿 DV，
-          pitch=0, rot=0 -> 水平沿 AP，rot 将水平分量从 AP 转向 ML
+          pitch=0, rotation=0 -> 水平沿 AP，rotation 将水平分量从 AP 转向 ML
 
     参数:
         pitch: 进针俯仰角 (度)，90°=垂直向下，0°=水平
-        rot:   进针旋转角 (度)，0°=水平分量指向 AP
+        rotation: 进针旋转角 (度)，0°=水平分量指向 AP
 
     返回:
         (dx_ap, dy_dv, dz_ml): 方向向量的 AP/DV/ML 分量
     """
     pitch_rad = math.radians(pitch)
-    rot_rad = math.radians(rot)
+    rotation_rad = math.radians(rotation)
 
     horizontal = math.cos(pitch_rad)
-    dx_ap = horizontal * math.cos(rot_rad)
+    dx_ap = horizontal * math.cos(rotation_rad)
     dy_dv = math.sin(pitch_rad)
-    dz_ml = horizontal * math.sin(rot_rad)
+    dz_ml = horizontal * math.sin(rotation_rad)
 
     return dx_ap, dy_dv, dz_ml
 
 
 def sample_probe_axis_lookup(annotation_volume, ap: float, ml: float, dv: float,
-                             pitch: float = 90, rot: float = 0, bl: float = 4.1,
+                             pitch: float = 90, rotation: float = 0,
+                             bregma_lambda_distance: float = 4.1,
                              axis_start: float = -PROBE_SHAFT_LENGTH_MM,
                              axis_end: float = PROBE_AXIS_END_MM,
                              axis_step: float = PROBE_STEP_MM):
@@ -83,14 +84,16 @@ def sample_probe_axis_lookup(annotation_volume, ap: float, ml: float, dv: float,
     if axis_end < axis_start:
         axis_start, axis_end = axis_end, axis_start
 
-    dx_ap, dy_dv, dz_ml = _compute_probe_direction(pitch, rot)
+    dx_ap, dy_dv, dz_ml = _compute_probe_direction(pitch, rotation)
     depths = np.arange(axis_start, axis_end + axis_step / 2, axis_step)
 
     samples_ap = ap + dx_ap * depths
     samples_dv = dv + dy_dv * depths
     samples_ml = ml + dz_ml * depths
 
-    ccf_ap, ccf_dv, ccf_ml = bregma_to_ccf(samples_ap, samples_dv, samples_ml, bl)
+    ccf_ap, ccf_dv, ccf_ml = bregma_to_ccf(
+        samples_ap, samples_dv, samples_ml, bregma_lambda_distance
+    )
 
     region_ids = np.zeros(depths.shape, dtype=np.int32)
     valid = (
@@ -144,7 +147,8 @@ def sample_probe_axis_lookup(annotation_volume, ap: float, ml: float, dv: float,
 # --- 探针-脑表面接触点检测 ---
 
 def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
-                         pitch: float = 90, rot: float = 0, bl: float = 4.1,
+                         pitch: float = 90, rotation: float = 0,
+                         bregma_lambda_distance: float = 4.1,
                          max_depth: float = 5.0):
     """
     沿进针方向查找脑表面第一个接触点。
@@ -158,14 +162,14 @@ def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
 
     方向向量定义（与前端完全一致）：
         - pitch = 90° -> 探针沿 DV 轴垂直向下
-        - pitch = 0°, rot = 0° -> 水平沿 AP 方向
-        - rot 将水平分量从 AP 方向旋转到 ML 方向
+        - pitch = 0°, rotation = 0° -> 水平沿 AP 方向
+        - rotation 将水平分量从 AP 方向旋转到 ML 方向
 
     参数:
         annotation_volume: 标注矩阵 ndarray, shape=(AP_SIZE, DV_SIZE, ML_SIZE)
         ap, ml, dv: 针尖 Bregma 坐标 (mm)
-        pitch, rot: 进针角度 (度)
-        bl: 个体 B-L 距离 (mm)
+        pitch, rotation: 进针角度 (度)
+        bregma_lambda_distance: Bregma-Lambda distance (mm)
         max_depth: 最大搜索深度 (mm)，默认 5.0 覆盖整个脑体积
 
     返回:
@@ -175,7 +179,7 @@ def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
             ccf: {ap, dv, ml} | None      -  接触点 CCF 体素坐标
             distance_from_tip: float      -  从针尖到接触点的距离 (mm)
     """
-    dx_ap, dy_dv, dz_ml = _compute_probe_direction(pitch, rot)
+    dx_ap, dy_dv, dz_ml = _compute_probe_direction(pitch, rotation)
 
     step = 0.01  # mm
     depths = np.arange(0, max_depth + step, step)
@@ -184,7 +188,9 @@ def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
     samples_dv = dv + dy_dv * depths
     samples_ml = ml + dz_ml * depths
 
-    ccf_ap, ccf_dv, ccf_ml = bregma_to_ccf(samples_ap, samples_dv, samples_ml, bl)
+    ccf_ap, ccf_dv, ccf_ml = bregma_to_ccf(
+        samples_ap, samples_dv, samples_ml, bregma_lambda_distance
+    )
 
     valid = (
         (ccf_ap >= 0) & (ccf_ap < AP_SIZE) &
@@ -229,7 +235,7 @@ def find_surface_contact(annotation_volume, ap: float, ml: float, dv: float,
 
     # 命中点 CCF -> Bregma 毫米坐标
     hit_bregma_ap, hit_bregma_dv, hit_bregma_ml = ccf_to_bregma(
-        hit_ccf_ap, hit_ccf_dv, hit_ccf_ml, bl
+        hit_ccf_ap, hit_ccf_dv, hit_ccf_ml, bregma_lambda_distance
     )
 
     return {

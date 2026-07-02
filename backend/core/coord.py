@@ -24,7 +24,7 @@
 #   BREGMA_CCF  = [520.0, 44.0, 570.5]   10μm 分辨率下的 Bregma 点
 #   SCALE_MM    = [-1.031/100, 0.885/100, 0.952/100]
 #   ROTATION_DEG = 5                      Z 轴偏转角（度）
-#   STD_BL_DIST  = 4.1                    C57BL/6J 标准 B-L 距离 (mm)
+#   STD_BREGMA_LAMBDA_DISTANCE = 4.1      C57BL/6J standard Bregma-Lambda distance (mm)
 # =============================================================================
 
 import math
@@ -50,7 +50,7 @@ DV_SIZE = 800    # 背腹轴 (Dorsal-Ventral)
 ML_SIZE = 1140   # 内外轴 (Medial-Lateral)
 
 # C57BL/6J 标准 Bregma-Lambda 距离，用于个体差异缩放校正
-STD_BL_DIST = 4.1  # mm
+STD_BREGMA_LAMBDA_DISTANCE = 4.1  # mm
 
 # 合法切面类型集合  -  由 routes 层共享引用，避免多处硬编码
 VALID_PLANES = {"coronal", "sagittal", "horizontal"}
@@ -74,7 +74,7 @@ def validate_voxel_coords(ap: int, dv: int, ml: int):
 
 # --- 坐标变换 ---
 
-def bregma_to_ccf(points_ap, points_dv, points_ml, bl_mm=4.1):
+def bregma_to_ccf(points_ap, points_dv, points_ml, bregma_lambda_distance_mm=4.1):
     """
     Bregma 毫米坐标 -> CCF 体素坐标（逆向变换）。
 
@@ -83,12 +83,12 @@ def bregma_to_ccf(points_ap, points_dv, points_ml, bl_mm=4.1):
 
     参数:
         points_ap, points_dv, points_ml: 一维数组，Bregma 空间坐标 (mm)
-        bl_mm: 个体 B-L 距离 (mm)，默认 C57BL/6J 标准值 4.1
+        bregma_lambda_distance_mm: Bregma-Lambda distance (mm)，默认 C57BL/6J 标准值 4.1
 
     返回:
         (ccf_ap, ccf_dv, ccf_ml): 四舍五入后的整数体素坐标三元组
     """
-    scale_factor = bl_mm / STD_BL_DIST
+    scale_factor = bregma_lambda_distance_mm / STD_BREGMA_LAMBDA_DISTANCE
     scale = SCALE_MM * scale_factor
 
     # 绕 Z 轴反向旋转（-5°）
@@ -112,7 +112,7 @@ def bregma_to_ccf(points_ap, points_dv, points_ml, bl_mm=4.1):
     return np.round(ccf_ap).astype(int), np.round(ccf_dv).astype(int), np.round(ccf_ml).astype(int)
 
 
-def ccf_to_bregma(ccf_ap, ccf_dv, ccf_ml, bl_mm=4.1):
+def ccf_to_bregma(ccf_ap, ccf_dv, ccf_ml, bregma_lambda_distance_mm=4.1):
     """
     CCF 体素坐标 -> Bregma 毫米坐标（正向变换）。
 
@@ -121,12 +121,12 @@ def ccf_to_bregma(ccf_ap, ccf_dv, ccf_ml, bl_mm=4.1):
 
     参数:
         ccf_ap, ccf_dv, ccf_ml: CCF 体素索引（可为数组或标量）
-        bl_mm: 个体 B-L 距离 (mm)
+        bregma_lambda_distance_mm: Bregma-Lambda distance (mm)
 
     返回:
         (bregma_ap, bregma_dv, bregma_ml): Bregma 毫米坐标（浮点数）
     """
-    scale_factor = bl_mm / STD_BL_DIST
+    scale_factor = bregma_lambda_distance_mm / STD_BREGMA_LAMBDA_DISTANCE
     scale = SCALE_MM * scale_factor
 
     # 平移：减去 Bregma 原点
@@ -151,7 +151,7 @@ def ccf_to_bregma(ccf_ap, ccf_dv, ccf_ml, bl_mm=4.1):
 
 # --- Bregma 空间体积边界 ---
 
-def bregma_volume_bounds(bl_mm: float):
+def bregma_volume_bounds(bregma_lambda_distance_mm: float):
     """
     计算整个 CCF 体积在 Bregma 空间中的轴向包围盒 (AABB)。
 
@@ -159,7 +159,7 @@ def bregma_volume_bounds(bl_mm: float):
     取各轴 min/max，得到 Bregma 坐标系下的可达范围。
 
     参数:
-        bl_mm: 个体 B-L 距离 (mm)
+        bregma_lambda_distance_mm: Bregma-Lambda distance (mm)
 
     返回:
         dict: {"ap_min", "ap_max", "dv_min", "dv_max", "ml_min", "ml_max"}
@@ -175,7 +175,9 @@ def bregma_volume_bounds(bl_mm: float):
         [0, DV_SIZE - 1, ML_SIZE - 1],
         [AP_SIZE - 1, DV_SIZE - 1, ML_SIZE - 1],
     ], dtype=np.float32)
-    b_ap, b_dv, b_ml = ccf_to_bregma(corners[:, 0], corners[:, 1], corners[:, 2], bl_mm)
+    b_ap, b_dv, b_ml = ccf_to_bregma(
+        corners[:, 0], corners[:, 1], corners[:, 2], bregma_lambda_distance_mm
+    )
     return {
         "ap_min": float(np.min(b_ap)), "ap_max": float(np.max(b_ap)),
         "dv_min": float(np.min(b_dv)), "dv_max": float(np.max(b_dv)),
@@ -195,7 +197,10 @@ def _axis_values(start: float, end: float, size: int):
     return np.linspace(start, end, size, dtype=np.float32)
 
 
-def bregma_slice_grid(plane: str, ap_mm: float, ml_mm: float, dv_mm: float, bl_mm: float):
+def bregma_slice_grid(
+    plane: str, ap_mm: float, ml_mm: float, dv_mm: float,
+    bregma_lambda_distance_mm: float,
+):
     """
     在 Bregma 空间中构建切面网格，然后反变换回 CCF 体素坐标。
 
@@ -213,13 +218,13 @@ def bregma_slice_grid(plane: str, ap_mm: float, ml_mm: float, dv_mm: float, bl_m
     参数:
         plane: 切面类型，"coronal" | "sagittal" | "horizontal"
         ap_mm, ml_mm, dv_mm: 切面在 Bregma 空间中的定位坐标 (mm)
-        bl_mm: 个体 B-L 距离 (mm)
+        bregma_lambda_distance_mm: Bregma-Lambda distance (mm)
 
     返回:
         (ccf_ap, ccf_dv, ccf_ml): 三个与输出图像同形状的 2D 数组，
         包含每个像素对应的 CCF 体素坐标（整数）
     """
-    bounds = bregma_volume_bounds(bl_mm)
+    bounds = bregma_volume_bounds(bregma_lambda_distance_mm)
     # AP 轴采用降序 (ap_max -> ap_min)，使图像左侧对应前侧 (anterior)。
     # Allen CCF 中 AP=0 为最后端，AP=max 为最前端；
     # Bregma 空间中 ap_max 为前侧正值，ap_min 为后侧负值，
@@ -241,10 +246,10 @@ def bregma_slice_grid(plane: str, ap_mm: float, ml_mm: float, dv_mm: float, bl_m
         plane_ml, plane_ap = np.meshgrid(ml_axis, ap_axis)
         plane_dv = np.full_like(plane_ap, dv_mm, dtype=np.float32)
 
-    return bregma_to_ccf(plane_ap, plane_dv, plane_ml, bl_mm)
+    return bregma_to_ccf(plane_ap, plane_dv, plane_ml, bregma_lambda_distance_mm)
 
 
-def _probe_horizontal_axis(pitch_deg: float, rot_deg: float):
+def _probe_horizontal_axis(pitch_deg: float, rotation_deg: float):
     """
     计算探针方向在 Bregma AP/ML 平面上的水平投影。
 
@@ -252,9 +257,9 @@ def _probe_horizontal_axis(pitch_deg: float, rot_deg: float):
     确保前后端生成的探针轴线和切片平面几何匹配。
     """
     pitch = math.radians(pitch_deg)
-    rot = math.radians(rot_deg)
-    ap = math.cos(pitch) * math.cos(rot)
-    ml = math.cos(pitch) * math.sin(rot)
+    rotation = math.radians(rotation_deg)
+    ap = math.cos(pitch) * math.cos(rotation)
+    ml = math.cos(pitch) * math.sin(rotation)
     length = math.hypot(ap, ml)
     if length < 1e-6:
         return 0.0, 1.0
@@ -268,13 +273,14 @@ def _probe_slice_width(x_ap: float, x_ml: float):
     宽度取投影 AP/ML 跨度的体素单位总和，使得退化情况下
     探针平面与标准正交平面一致：
         pitch=90（垂直）-> 冠状面宽度 (ML_SIZE)
-        pitch=0, rot=0（水平向前）-> 矢状面宽度 (AP_SIZE)
+        pitch=0, rotation=0（水平向前）-> 矢状面宽度 (AP_SIZE)
     """
     return int(math.ceil(abs(x_ap) * (AP_SIZE - 1) + abs(x_ml) * (ML_SIZE - 1))) + 1
 
 
 def probe_aligned_slice_grid(ap_mm: float, ml_mm: float, dv_mm: float,
-                             pitch_deg: float, rot_deg: float, bl_mm: float):
+                             pitch_deg: float, rotation_deg: float,
+                             bregma_lambda_distance_mm: float):
     """
     在 Bregma 空间中构建探针对齐的斜切面网格。
 
@@ -283,8 +289,8 @@ def probe_aligned_slice_grid(ap_mm: float, ml_mm: float, dv_mm: float,
     中心：当前 TargetPoint。AP/ML 跨度通过将 Bregma 体积包围盒
     投影到 X 轴来确定，确保切片覆盖全脑范围。
     """
-    bounds = bregma_volume_bounds(bl_mm)
-    x_ap, x_ml = _probe_horizontal_axis(pitch_deg, rot_deg)
+    bounds = bregma_volume_bounds(bregma_lambda_distance_mm)
+    x_ap, x_ml = _probe_horizontal_axis(pitch_deg, rotation_deg)
 
     corners = np.array([
         [bounds["ap_min"], bounds["ml_min"]],
@@ -301,7 +307,7 @@ def probe_aligned_slice_grid(ap_mm: float, ml_mm: float, dv_mm: float,
     plane_ap = ap_mm + plane_x * x_ap
     plane_ml = ml_mm + plane_x * x_ml
 
-    return bregma_to_ccf(plane_ap, plane_dv, plane_ml, bl_mm)
+    return bregma_to_ccf(plane_ap, plane_dv, plane_ml, bregma_lambda_distance_mm)
 
 
 def sample_volume_nearest(volume, ccf_ap, ccf_dv, ccf_ml):
@@ -328,7 +334,10 @@ def sample_volume_nearest(volume, ccf_ap, ccf_dv, ccf_ml):
     return out
 
 
-def get_bregma_aligned_slice(volume, plane: str, ap: float, ml: float, dv: float, bl: float):
+def get_bregma_aligned_slice(
+    volume, plane: str, ap: float, ml: float, dv: float,
+    bregma_lambda_distance: float,
+):
     """
     一站式 Bregma 对齐切片接口。
 
@@ -340,22 +349,25 @@ def get_bregma_aligned_slice(volume, plane: str, ap: float, ml: float, dv: float
         volume: 体数据数组, shape=(AP_SIZE, DV_SIZE, ML_SIZE)
         plane: 切面类型，"coronal" | "sagittal" | "horizontal"
         ap, ml, dv: Bregma 空间坐标 (mm)，固定轴取对应值
-        bl: 个体 B-L 距离 (mm)
+        bregma_lambda_distance: Bregma-Lambda distance (mm)
 
     返回:
         2D numpy 数组，dtype 与 volume 一致
     """
-    ccf_ap, ccf_dv, ccf_ml = bregma_slice_grid(plane, ap, ml, dv, bl)
+    ccf_ap, ccf_dv, ccf_ml = bregma_slice_grid(plane, ap, ml, dv, bregma_lambda_distance)
     return sample_volume_nearest(volume, ccf_ap, ccf_dv, ccf_ml)
 
 
 def get_probe_aligned_slice(volume, ap: float, ml: float, dv: float,
-                            pitch: float, rot: float, bl: float):
+                            pitch: float, rotation: float,
+                            bregma_lambda_distance: float):
     """
     一站式探针对齐切片采样接口。
 
     输出宽度跟随投影 AP/ML 轴，与前端探针几何一致。
     当 pitch=90° 时结果与冠状切片完全一致，可作为交叉验证。
     """
-    ccf_ap, ccf_dv, ccf_ml = probe_aligned_slice_grid(ap, ml, dv, pitch, rot, bl)
+    ccf_ap, ccf_dv, ccf_ml = probe_aligned_slice_grid(
+        ap, ml, dv, pitch, rotation, bregma_lambda_distance
+    )
     return sample_volume_nearest(volume, ccf_ap, ccf_dv, ccf_ml)

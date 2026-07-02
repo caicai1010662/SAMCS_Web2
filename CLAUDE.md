@@ -77,7 +77,7 @@ data/                 GLB 模型 + CSV 字典 (.npy 在 C:/SAMCS_Data/)
 | 常量 | 值 |
 |------|-----|
 | `BREGMA_CCF` | `(520, 44, 570.5)` |
-| `STD_BL_DIST` | `4.1` |
+| `STD_BREGMA_LAMBDA_DISTANCE` | `4.1` |
 | 体素尺寸 | `0.01 mm` |
 | 图谱旋转角 | `5°` |
 | Three.js 映射 | `X=AP, Y=-DV, Z=ML` |

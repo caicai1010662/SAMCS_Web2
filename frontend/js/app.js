@@ -74,9 +74,9 @@ let brainDict = {};
 let lastVoxelAP = -1, lastVoxelML = -1, lastVoxelDV = -1;
 
 /** 最近一次 Bregma 坐标（供视图切换和 resize 时重绘） */
-let lastBregmaAP = 0, lastBregmaML = 0, lastBregmaDV = 0, lastBL = 4.1;
+let lastBregmaAP = 0, lastBregmaML = 0, lastBregmaDV = 0, lastBregmaLambdaDistance = 4.1;
 let lastEntryAP = 0, lastEntryML = 0, lastEntryDV = 0;
-let lastPitch = 90, lastRot = 0;
+let lastPitch = 90, lastRotation = 0;
 let lastProbeDirection = new THREE.Vector3(0, -1, 0);
 
 /** 当前切面类型 ('coronal' | 'sagittal' | 'horizontal' | 'probe') */
@@ -172,9 +172,9 @@ function getDepthLookupWindow(depth) {
 }
 
 function applyRealtimeAxisLookup(state) {
-    const { bl, ap, ml, dv, pitch, rot, depth, vAP, vDV, vML } = state;
+    const { bregmaLambdaDistance, ap, ml, dv, pitch, rotation, depth, vAP, vDV, vML } = state;
     const limits = getDepthLookupWindow(depth);
-    const axisKey = getProbeAxisKey(ap, ml, dv, pitch, rot, bl, limits.min, limits.max);
+    const axisKey = getProbeAxisKey(ap, ml, dv, pitch, rotation, bregmaLambdaDistance, limits.min, limits.max);
 
     if (hasPreparedAxis(axisKey)) {
         const regionId = getRegionAtDepth(depth);
@@ -183,11 +183,11 @@ function applyRealtimeAxisLookup(state) {
         return;
     }
 
-    prepareProbeAxis(ap, ml, dv, pitch, rot, bl, limits.min, limits.max).then((ready) => {
+    prepareProbeAxis(ap, ml, dv, pitch, rotation, bregmaLambdaDistance, limits.min, limits.max).then((ready) => {
         if (!ready) return;
         const latest = readProbeInputState();
         const latestKey = getProbeAxisKey(
-            latest.ap, latest.ml, latest.dv, latest.pitch, latest.rot, latest.bl,
+            latest.ap, latest.ml, latest.dv, latest.pitch, latest.rotation, latest.bregmaLambdaDistance,
             limits.min, limits.max,
         );
         if (latestKey !== axisKey) return;
@@ -263,11 +263,14 @@ function updateContactPointDisplay() {
  * @param {Object} state - computeProbeState() 的返回值
  */
 function _recordProbeState(state) {
-    const { bl, ap, ml, dv, pitch, rot, direction, tpAP, tpDV, tpML, vAP, vDV, vML } = state;
+    const {
+        bregmaLambdaDistance, ap, ml, dv, pitch, rotation,
+        direction, tpAP, tpDV, tpML, vAP, vDV, vML,
+    } = state;
     lastVoxelAP = vAP; lastVoxelML = vML; lastVoxelDV = vDV;
-    lastBregmaAP = tpAP; lastBregmaML = tpML; lastBregmaDV = tpDV; lastBL = bl;
+    lastBregmaAP = tpAP; lastBregmaML = tpML; lastBregmaDV = tpDV; lastBregmaLambdaDistance = bregmaLambdaDistance;
     lastEntryAP = ap; lastEntryML = ml; lastEntryDV = dv;
-    lastPitch = pitch; lastRot = rot;
+    lastPitch = pitch; lastRotation = rotation;
     lastProbeDirection.copy(direction);
 }
 
@@ -320,9 +323,9 @@ function _onProbeOutOfBounds() {
  */
 async function updateKinematics() {
     const sliders = readProbeInputState();
-    const { bl, ap, ml, dv, pitch, rot, depth } = sliders;
+    const { bregmaLambdaDistance, pitch, rotation } = sliders;
 
-    applyBrainScale(bl);
+    applyBrainScale(bregmaLambdaDistance);
 
     // computeProbeState 内部: computeProbeDirection -> computeTargetPoint -> computeTargetVoxel
     const state = computeProbeState(sliders);
@@ -343,7 +346,7 @@ async function updateKinematics() {
 
     // 碰撞检测：沿轴线搜索，异常不影响切片
     try {
-        updateCollisionDetection(targetPoint, entryPoint, direction, bl, pitch, rot);
+        updateCollisionDetection(targetPoint, entryPoint, direction, bregmaLambdaDistance, pitch, rotation);
     } catch (err) {
         console.warn('碰撞检测异常（不影响切片）:', err);
         hideContactMarker();
@@ -356,24 +359,24 @@ async function updateKinematics() {
 
 async function refreshSlicePipelineLatest(state) {
     const pipelineId = ++pendingSlicePipelineId;
-    const { tpAP, tpML, tpDV, bl, pitch, rot } = state;
+    const { tpAP, tpML, tpDV, bregmaLambdaDistance, pitch, rotation } = state;
 
-    const sliceReady = await loadSliceData(tpAP, tpML, tpDV, bl, currentPlane, { pitch, rot });
+    const sliceReady = await loadSliceData(tpAP, tpML, tpDV, bregmaLambdaDistance, currentPlane, { pitch, rotation });
     if (pipelineId !== pendingSlicePipelineId) return;
     if (!sliceReady) return;
 
-    const renderOptions = getCurrentSliceRenderOptions(tpAP, tpML, tpDV, bl);
+    const renderOptions = getCurrentSliceRenderOptions(tpAP, tpML, tpDV, bregmaLambdaDistance);
 
     refreshSlice3D(
-        tpAP, tpML, tpDV, bl, currentPlane,
+        tpAP, tpML, tpDV, bregmaLambdaDistance, currentPlane,
         !!currentSliceData, currentBaseImageData,
         renderOptions,
     );
 
     drawSliceForPlane(
-        tpAP, tpML, tpDV, bl, currentPlane, ctx2d, canvas2d,
+        tpAP, tpML, tpDV, bregmaLambdaDistance, currentPlane, ctx2d, canvas2d,
         overlayCtx2d, overlayCanvas2d, sliceStatusEl, currentSliceKey, brainDict,
-        _makeSlice3DRefresher(tpAP, tpML, tpDV, bl),
+        _makeSlice3DRefresher(tpAP, tpML, tpDV, bregmaLambdaDistance),
         renderOptions,
     );
     syncSliceViewport();
@@ -386,11 +389,11 @@ async function refreshSlicePipelineLatest(state) {
  * 创建一个回调，用于在切片数据加载完成后刷新 3D 切片平面纹理。
  * 消除 updateKinematics / triggerDraw2D / resize 三处重复代码。
  */
-function _makeSlice3DRefresher(ap, ml, dv, bl) {
+function _makeSlice3DRefresher(ap, ml, dv, bregmaLambdaDistance) {
     return (imgData) => refreshSlice3D(
-        ap, ml, dv, bl, currentPlane,
+        ap, ml, dv, bregmaLambdaDistance, currentPlane,
         !!currentSliceData, imgData,
-        getCurrentSliceRenderOptions(ap, ml, dv, bl),
+        getCurrentSliceRenderOptions(ap, ml, dv, bregmaLambdaDistance),
     );
 }
 
@@ -398,15 +401,15 @@ function _makeSlice3DRefresher(ap, ml, dv, bl) {
  * 使用最近记录的坐标重绘 2D 切片。
  * 用于图层开关、窗口缩放等场景。
  */
-function getCurrentSliceRenderOptions(ap, ml, dv, bl) {
+function getCurrentSliceRenderOptions(ap, ml, dv, bregmaLambdaDistance) {
     const options = {
         pitch: lastPitch,
-        rot: lastRot,
+        rotation: lastRotation,
         probeDirection: lastProbeDirection.clone(),
     };
     if (currentPlane !== 'probe') return options;
 
-    options.probeModelOverlay = buildProbeModelOverlay(ap, ml, dv, bl);
+    options.probeModelOverlay = buildProbeModelOverlay(ap, ml, dv, bregmaLambdaDistance);
     return options;
 }
 
@@ -418,7 +421,7 @@ function vectorToBregmaPoint(point) {
     };
 }
 
-function buildProbeModelOverlay(ap, ml, dv, bl) {
+function buildProbeModelOverlay(ap, ml, dv, bregmaLambdaDistance) {
     const target = { ap, ml, dv };
     const direction = lastProbeDirection.clone();
     if (direction.lengthSq() < 1e-12) return null;
@@ -433,7 +436,7 @@ function buildProbeModelOverlay(ap, ml, dv, bl) {
         ml: contactPoint.bregma.ml,
         dv: contactPoint.bregma.dv,
     } : null;
-    const project = (point) => projectProbeSlicePoint(point, target, bl, lastPitch, lastRot);
+    const project = (point) => projectProbeSlicePoint(point, target, bregmaLambdaDistance, lastPitch, lastRotation);
 
     return {
         shaftTail: project(vectorToBregmaPoint(shaftTail)),
@@ -447,12 +450,12 @@ function buildProbeModelOverlay(ap, ml, dv, bl) {
 function triggerDraw2D() {
     draw2DFromCurrentCoords(
         lastVoxelAP, lastVoxelML, lastVoxelDV,
-        lastBregmaAP, lastBregmaML, lastBregmaDV, lastBL,
-        (ap, ml, dv, bl) => drawSliceForPlane(
-            ap, ml, dv, bl, currentPlane, ctx2d, canvas2d,
+        lastBregmaAP, lastBregmaML, lastBregmaDV, lastBregmaLambdaDistance,
+        (ap, ml, dv, bregmaLambdaDistance) => drawSliceForPlane(
+            ap, ml, dv, bregmaLambdaDistance, currentPlane, ctx2d, canvas2d,
             overlayCtx2d, overlayCanvas2d, sliceStatusEl, currentSliceKey, brainDict,
-            _makeSlice3DRefresher(ap, ml, dv, bl),
-            getCurrentSliceRenderOptions(ap, ml, dv, bl),
+            _makeSlice3DRefresher(ap, ml, dv, bregmaLambdaDistance),
+            getCurrentSliceRenderOptions(ap, ml, dv, bregmaLambdaDistance),
         ),
         currentSliceKey,
     );
@@ -502,7 +505,7 @@ function switchTo3D() {
  * 若当前已在该切面，则返回 3D 视图（toggle 行为）。
  *
  * Bregma 对齐切面：coronal / sagittal / horizontal。
- * 探针切面 (probe)：依赖当前 pitch/rot 位姿，无有效位姿时可能无意义。
+ * 探针切面 (probe)：依赖当前 pitch/rotation 位姿，无有效位姿时可能无意义。
  *
  * @param {string} plane - 'coronal' | 'sagittal' | 'horizontal' | 'probe'
  */
@@ -546,7 +549,7 @@ document.getElementById('sliceViewBtns').addEventListener('click', (e) => {
 });
 
 // 探针参数数值输入
-['sliderBL', 'sliderAP', 'sliderML', 'sliderDV', 'sliderPitch', 'sliderRot', 'sliderDepth'].forEach(id => {
+['sliderBregmaLambdaDistance', 'sliderAP', 'sliderML', 'sliderDV', 'sliderPitch', 'sliderRotation', 'sliderDepth'].forEach(id => {
     const input = document.getElementById(id);
     const onManualInput = (e) => {
         // 同步更新数值显示
@@ -634,8 +637,8 @@ setProbeInputChangeCallback(scheduleKinematics);
 setProbeInputModeChangeCallback(syncInputModeButton);
 installProbeInputDebugApi();
 syncInputModeButton('manual');
-const initialBL = parseFloat(document.getElementById('sliderBL').value) || 4.1;
-loadBrainModel('100um', initialBL);
+const initialBregmaLambdaDistance = parseFloat(document.getElementById('sliderBregmaLambdaDistance').value) || 4.1;
+loadBrainModel('100um', initialBregmaLambdaDistance);
 setBoundaryCanvas(boundaryCanvas2d);
 initSliceViewport(canvasWrapper, canvas2d, {
     onViewportChange: () => {

@@ -65,7 +65,7 @@ def _validate_slice_request(plane: str, ap: int, ml: int, dv: int):
         raise HTTPException(status_code=400, detail=str(e))
 
 
-def _validate_bregma_slice_request(plane: str, bl: float):
+def _validate_bregma_slice_request(plane: str, bregma_lambda_distance: float):
     """
     校验 Bregma 对齐切片请求参数。
 
@@ -77,17 +77,17 @@ def _validate_bregma_slice_request(plane: str, bl: float):
     """
     if plane not in VALID_PLANES:
         raise HTTPException(status_code=400, detail="非法切面类型")
-    if not (3.0 <= bl <= 5.5):
+    if not (3.0 <= bregma_lambda_distance <= 5.5):
         raise HTTPException(status_code=400, detail="B-L 距离超出合理范围")
 
 
-def _validate_probe_slice_request(bl: float, pitch: float, rot: float):
-    if not (3.0 <= bl <= 5.5):
+def _validate_probe_slice_request(bregma_lambda_distance: float, pitch: float, rotation: float):
+    if not (3.0 <= bregma_lambda_distance <= 5.5):
         raise HTTPException(status_code=400, detail="B-L 距离超出合理范围")
     if not (0.0 <= pitch <= 90.0):
         raise HTTPException(status_code=400, detail="Pitch 超出合理范围")
-    if not (-180.0 <= rot <= 180.0):
-        raise HTTPException(status_code=400, detail="Rot 超出合理范围")
+    if not (-180.0 <= rotation <= 180.0):
+        raise HTTPException(status_code=400, detail="Rotation 超出合理范围")
 
 
 def _validate_render_mode(mode: str):
@@ -138,42 +138,45 @@ def register_slice_routes(app, template_volume, annotation_volume):
             slice_artifact_cache.popitem(last=False)
         return value
 
-    def _bregma_slice_key(kind, plane, ap, ml, dv, bl):
-        return ("bregma", kind, plane, _round_key(ap), _round_key(ml), _round_key(dv), _round_key(bl))
+    def _bregma_slice_key(kind, plane, ap, ml, dv, bregma_lambda_distance):
+        return (
+            "bregma", kind, plane, _round_key(ap), _round_key(ml), _round_key(dv),
+            _round_key(bregma_lambda_distance),
+        )
 
-    def _probe_slice_key(kind, ap, ml, dv, pitch, rot, bl):
+    def _probe_slice_key(kind, ap, ml, dv, pitch, rotation, bregma_lambda_distance):
         return (
             "probe", kind, _round_key(ap), _round_key(ml), _round_key(dv),
-            _round_key(pitch), _round_key(rot), _round_key(bl),
+            _round_key(pitch), _round_key(rotation), _round_key(bregma_lambda_distance),
         )
 
-    def _get_bregma_template(plane, ap, ml, dv, bl):
+    def _get_bregma_template(plane, ap, ml, dv, bregma_lambda_distance):
         return _slice_artifact_get_or_set(
-            _bregma_slice_key(SLICE_CACHE_KIND_TEMPLATE, plane, ap, ml, dv, bl),
-            lambda: get_bregma_aligned_slice(template_volume, plane, ap, ml, dv, bl),
+            _bregma_slice_key(SLICE_CACHE_KIND_TEMPLATE, plane, ap, ml, dv, bregma_lambda_distance),
+            lambda: get_bregma_aligned_slice(template_volume, plane, ap, ml, dv, bregma_lambda_distance),
         )
 
-    def _get_bregma_annotation(plane, ap, ml, dv, bl):
+    def _get_bregma_annotation(plane, ap, ml, dv, bregma_lambda_distance):
         return _slice_artifact_get_or_set(
-            _bregma_slice_key(SLICE_CACHE_KIND_ANNOTATION, plane, ap, ml, dv, bl),
-            lambda: get_bregma_aligned_slice(annotation_volume, plane, ap, ml, dv, bl),
+            _bregma_slice_key(SLICE_CACHE_KIND_ANNOTATION, plane, ap, ml, dv, bregma_lambda_distance),
+            lambda: get_bregma_aligned_slice(annotation_volume, plane, ap, ml, dv, bregma_lambda_distance),
         )
 
-    def _get_probe_template(ap, ml, dv, pitch, rot, bl):
+    def _get_probe_template(ap, ml, dv, pitch, rotation, bregma_lambda_distance):
         return _slice_artifact_get_or_set(
-            _probe_slice_key(SLICE_CACHE_KIND_TEMPLATE, ap, ml, dv, pitch, rot, bl),
-            lambda: get_probe_aligned_slice(template_volume, ap, ml, dv, pitch, rot, bl),
+            _probe_slice_key(SLICE_CACHE_KIND_TEMPLATE, ap, ml, dv, pitch, rotation, bregma_lambda_distance),
+            lambda: get_probe_aligned_slice(template_volume, ap, ml, dv, pitch, rotation, bregma_lambda_distance),
         )
 
-    def _get_probe_annotation(ap, ml, dv, pitch, rot, bl):
+    def _get_probe_annotation(ap, ml, dv, pitch, rotation, bregma_lambda_distance):
         return _slice_artifact_get_or_set(
-            _probe_slice_key(SLICE_CACHE_KIND_ANNOTATION, ap, ml, dv, pitch, rot, bl),
-            lambda: get_probe_aligned_slice(annotation_volume, ap, ml, dv, pitch, rot, bl),
+            _probe_slice_key(SLICE_CACHE_KIND_ANNOTATION, ap, ml, dv, pitch, rotation, bregma_lambda_distance),
+            lambda: get_probe_aligned_slice(annotation_volume, ap, ml, dv, pitch, rotation, bregma_lambda_distance),
         )
 
     @router.get("/get_bregma_slice")
     def get_bregma_slice(plane: str = "coronal", ap: float = 0, ml: float = 0,
-                         dv: float = 0, bl: float = 4.1):
+                         dv: float = 0, bregma_lambda_distance: float = 4.1):
         """
         Bregma 对齐灰度切片。
 
@@ -185,15 +188,15 @@ def register_slice_routes(app, template_volume, annotation_volume):
             ap:    Bregma AP 坐标 (mm)，coronal 时为此值固定
             ml:    Bregma ML 坐标 (mm)，sagittal 时为此值固定
             dv:    Bregma DV 坐标 (mm)，horizontal 时为此值固定
-            bl:    B-L 距离 (mm)，默认 4.1
+            bregma_lambda_distance: Bregma-Lambda distance (mm)，默认 4.1
         """
-        _validate_bregma_slice_request(plane, bl)
-        slice_2d = _get_bregma_template(plane, ap, ml, dv, bl)
+        _validate_bregma_slice_request(plane, bregma_lambda_distance)
+        slice_2d = _get_bregma_template(plane, ap, ml, dv, bregma_lambda_distance)
         return Response(content=slice_2d.tobytes(), media_type="application/octet-stream")
 
     @router.get("/get_bregma_annotation_slice")
     def get_bregma_annotation_slice(plane: str = "coronal", ap: float = 0, ml: float = 0,
-                                    dv: float = 0, bl: float = 4.1):
+                                    dv: float = 0, bregma_lambda_distance: float = 4.1):
         """
         Bregma 对齐标注切片。
 
@@ -202,21 +205,21 @@ def register_slice_routes(app, template_volume, annotation_volume):
 
         查询参数: 同 get_bregma_slice
         """
-        _validate_bregma_slice_request(plane, bl)
-        anno_slice = _get_bregma_annotation(plane, ap, ml, dv, bl)
+        _validate_bregma_slice_request(plane, bregma_lambda_distance)
+        anno_slice = _get_bregma_annotation(plane, ap, ml, dv, bregma_lambda_distance)
         return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
 
     @router.get("/get_rendered_slice")
     def get_rendered_slice(plane: str = "coronal", ap: float = 0, ml: float = 0,
-                           dv: float = 0, bl: float = 4.1, mode: str = "template"):
-        _validate_bregma_slice_request(plane, bl)
+                           dv: float = 0, bregma_lambda_distance: float = 4.1, mode: str = "template"):
+        _validate_bregma_slice_request(plane, bregma_lambda_distance)
         _validate_render_mode(mode)
-        key = (SLICE_CACHE_KIND_RENDERED, mode) + _bregma_slice_key("rgba", plane, ap, ml, dv, bl)
+        key = (SLICE_CACHE_KIND_RENDERED, mode) + _bregma_slice_key("rgba", plane, ap, ml, dv, bregma_lambda_distance)
         rgba = _slice_artifact_get_or_set(
             key,
             lambda: render_slice_rgba(
-                _get_bregma_template(plane, ap, ml, dv, bl),
-                _get_bregma_annotation(plane, ap, ml, dv, bl),
+                _get_bregma_template(plane, ap, ml, dv, bregma_lambda_distance),
+                _get_bregma_annotation(plane, ap, ml, dv, bregma_lambda_distance),
                 mode,
             ),
         )
@@ -224,52 +227,54 @@ def register_slice_routes(app, template_volume, annotation_volume):
 
     @router.get("/get_slice_label_components")
     def get_slice_label_components(plane: str = "coronal", ap: float = 0, ml: float = 0,
-                                   dv: float = 0, bl: float = 4.1, min_area: int = 80):
-        _validate_bregma_slice_request(plane, bl)
+                                   dv: float = 0, bregma_lambda_distance: float = 4.1, min_area: int = 80):
+        _validate_bregma_slice_request(plane, bregma_lambda_distance)
         safe_min_area = max(1, min_area)
         key = (
             SLICE_CACHE_KIND_COMPONENTS,
             safe_min_area,
-        ) + _bregma_slice_key(SLICE_CACHE_KIND_ANNOTATION, plane, ap, ml, dv, bl)
+        ) + _bregma_slice_key(SLICE_CACHE_KIND_ANNOTATION, plane, ap, ml, dv, bregma_lambda_distance)
         return {
             "components": _slice_artifact_get_or_set(
                 key,
-                lambda: label_components(_get_bregma_annotation(plane, ap, ml, dv, bl), safe_min_area),
+                lambda: label_components(_get_bregma_annotation(plane, ap, ml, dv, bregma_lambda_distance), safe_min_area),
             )
         }
 
     @router.get("/get_probe_slice")
     def get_probe_slice(ap: float = 0, ml: float = 0, dv: float = 0,
-                        pitch: float = 90, rot: float = 0, bl: float = 4.1):
+                        pitch: float = 90, rotation: float = 0,
+                        bregma_lambda_distance: float = 4.1):
         """
         电极轴向灰度切片。切面穿过当前 TargetPoint，并沿电极水平投影展开。
         """
-        _validate_probe_slice_request(bl, pitch, rot)
-        slice_2d = _get_probe_template(ap, ml, dv, pitch, rot, bl)
+        _validate_probe_slice_request(bregma_lambda_distance, pitch, rotation)
+        slice_2d = _get_probe_template(ap, ml, dv, pitch, rotation, bregma_lambda_distance)
         return Response(content=slice_2d.tobytes(), media_type="application/octet-stream")
 
     @router.get("/get_probe_annotation_slice")
     def get_probe_annotation_slice(ap: float = 0, ml: float = 0, dv: float = 0,
-                                   pitch: float = 90, rot: float = 0, bl: float = 4.1):
+                                   pitch: float = 90, rotation: float = 0,
+                                   bregma_lambda_distance: float = 4.1):
         """
         电极轴向标注切片。几何定义与 /get_probe_slice 完全一致。
         """
-        _validate_probe_slice_request(bl, pitch, rot)
-        anno_slice = _get_probe_annotation(ap, ml, dv, pitch, rot, bl)
+        _validate_probe_slice_request(bregma_lambda_distance, pitch, rotation)
+        anno_slice = _get_probe_annotation(ap, ml, dv, pitch, rotation, bregma_lambda_distance)
         return Response(content=anno_slice.tobytes(), media_type="application/octet-stream")
 
     @router.get("/get_rendered_probe_slice")
     def get_rendered_probe_slice(ap: float = 0, ml: float = 0, dv: float = 0,
-                                 pitch: float = 90, rot: float = 0, bl: float = 4.1,
-                                 mode: str = "template"):
-        _validate_probe_slice_request(bl, pitch, rot)
+                                 pitch: float = 90, rotation: float = 0,
+                                 bregma_lambda_distance: float = 4.1, mode: str = "template"):
+        _validate_probe_slice_request(bregma_lambda_distance, pitch, rotation)
         _validate_render_mode(mode)
-        key = (SLICE_CACHE_KIND_RENDERED, mode) + _probe_slice_key("rgba", ap, ml, dv, pitch, rot, bl)
+        key = (SLICE_CACHE_KIND_RENDERED, mode) + _probe_slice_key("rgba", ap, ml, dv, pitch, rotation, bregma_lambda_distance)
         rgba = _slice_artifact_get_or_set(
             key,
             lambda: render_slice_rgba(
-                _get_probe_template(ap, ml, dv, pitch, rot, bl),
-                _get_probe_annotation(ap, ml, dv, pitch, rot, bl),
+                _get_probe_template(ap, ml, dv, pitch, rotation, bregma_lambda_distance),
+                _get_probe_annotation(ap, ml, dv, pitch, rotation, bregma_lambda_distance),
                 mode,
             ),
         )
@@ -277,18 +282,18 @@ def register_slice_routes(app, template_volume, annotation_volume):
 
     @router.get("/get_probe_slice_label_components")
     def get_probe_slice_label_components(ap: float = 0, ml: float = 0, dv: float = 0,
-                                         pitch: float = 90, rot: float = 0, bl: float = 4.1,
-                                         min_area: int = 80):
-        _validate_probe_slice_request(bl, pitch, rot)
+                                         pitch: float = 90, rotation: float = 0,
+                                         bregma_lambda_distance: float = 4.1, min_area: int = 80):
+        _validate_probe_slice_request(bregma_lambda_distance, pitch, rotation)
         safe_min_area = max(1, min_area)
         key = (
             SLICE_CACHE_KIND_COMPONENTS,
             safe_min_area,
-        ) + _probe_slice_key(SLICE_CACHE_KIND_ANNOTATION, ap, ml, dv, pitch, rot, bl)
+        ) + _probe_slice_key(SLICE_CACHE_KIND_ANNOTATION, ap, ml, dv, pitch, rotation, bregma_lambda_distance)
         return {
             "components": _slice_artifact_get_or_set(
                 key,
-                lambda: label_components(_get_probe_annotation(ap, ml, dv, pitch, rot, bl), safe_min_area),
+                lambda: label_components(_get_probe_annotation(ap, ml, dv, pitch, rotation, bregma_lambda_distance), safe_min_area),
             )
         }
 

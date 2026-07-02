@@ -7,7 +7,7 @@
 // 关键参数:
 //   BREGMA_CCF  = (520, 44, 570.5)   (10μm分辨率)
 //   CCF_SCALE_MM = (-1.031/100, 0.885/100, 0.952/100)
-//   STD_BL_DIST  = 4.1               (C57BL/6J 标准 B-L 距离)
+//   STD_BREGMA_LAMBDA_DISTANCE = 4.1 (C57BL/6J standard Bregma-Lambda distance)
 // =============================================================================
 
 import * as THREE from 'three';
@@ -20,7 +20,7 @@ const BREGMA_CCF = new THREE.Vector3(520, 44, 570.5);
 const CCF_SCALE_MM = new THREE.Vector3(-1.031 / 100, 0.885 / 100, 0.952 / 100);
 
 // 标准 C57BL/6J 小鼠 Bregma-Lambda 距离 (mm)
-export const STD_BL_DIST = 4.1;
+export const STD_BREGMA_LAMBDA_DISTANCE = 4.1;
 
 // Allen CCF v3 体素矩阵尺寸
 export const AP_SIZE_FULL = 1320;
@@ -42,8 +42,8 @@ export const PROBE_AXIS_END_MM = PROBE_GUIDE_LENGTH_MM;
  * @param {number} bl_distance - 用户实测 Bregma-Lambda 距离 (mm)
  * @returns {{ ccfToBregma: Matrix4, bregmaToCcf: Matrix4 }}
  */
-export function getTransformMatrices(bl_distance) {
-    const scaleFactor = bl_distance / STD_BL_DIST;
+export function getTransformMatrices(bregmaLambdaDistance) {
+    const scaleFactor = bregmaLambdaDistance / STD_BREGMA_LAMBDA_DISTANCE;
 
     // 平移——Bregma 原点移到世界原点
     const matTranslate = new THREE.Matrix4().makeTranslation(
@@ -85,7 +85,7 @@ export function getBregmaPlaneCoord(ap, ml, dv, currentPlane) {
 // 低于体素分辨率的坐标差异不会产生不同的切片数据
 function _roundCoord(v) { return v.toFixed(2); }
 
-export function getSliceKey(ap, ml, dv, bl, currentPlane, pitch = 90, rot = 0) {
+export function getSliceKey(ap, ml, dv, bregmaLambdaDistance, currentPlane, pitch = 90, rotation = 0) {
     if (currentPlane === 'probe') {
         return [
             'bregma:probe',
@@ -93,11 +93,11 @@ export function getSliceKey(ap, ml, dv, bl, currentPlane, pitch = 90, rot = 0) {
             _roundCoord(ml),
             _roundCoord(dv),
             `pitch=${_roundCoord(pitch)}`,
-            `rot=${_roundCoord(rot)}`,
-            `bl=${_roundCoord(bl)}`,
+            `rotation=${_roundCoord(rotation)}`,
+            `bregmaLambdaDistance=${_roundCoord(bregmaLambdaDistance)}`,
         ].join(':');
     }
-    return `bregma:${currentPlane}:${_roundCoord(getBregmaPlaneCoord(ap, ml, dv, currentPlane))}:bl=${_roundCoord(bl)}`;
+    return `bregma:${currentPlane}:${_roundCoord(getBregmaPlaneCoord(ap, ml, dv, currentPlane))}:bregmaLambdaDistance=${_roundCoord(bregmaLambdaDistance)}`;
 }
 
 export function getVoxelKey(vAP, vDV, vML) {
@@ -108,8 +108,8 @@ export function getVoxelKey(vAP, vDV, vML) {
 /**
  * 计算整个 CCF 体积在 Bregma 空间中的包围盒。
  */
-export function getBregmaVolumeBounds(bl) {
-    const { ccfToBregma } = getTransformMatrices(bl);
+export function getBregmaVolumeBounds(bregmaLambdaDistance) {
+    const { ccfToBregma } = getTransformMatrices(bregmaLambdaDistance);
     const corners = [
         [0, 0, 0], [AP_SIZE_FULL - 1, 0, 0],
         [0, DV_SIZE_FULL - 1, 0], [AP_SIZE_FULL - 1, DV_SIZE_FULL - 1, 0],
@@ -141,7 +141,7 @@ export function axisPixel(value, start, end, size) {
     return (value - start) * (size - 1) / (end - start);
 }
 
-export function getProbeSliceAxesForDirection(bl, centerAp, centerMl, xAp, xMl) {
+export function getProbeSliceAxesForDirection(bregmaLambdaDistance, centerAp, centerMl, xAp, xMl) {
     const horizontalLen = Math.hypot(xAp, xMl);
     if (horizontalLen < 1e-6) {
         xAp = 0;
@@ -151,7 +151,7 @@ export function getProbeSliceAxesForDirection(bl, centerAp, centerMl, xAp, xMl) 
         xMl /= horizontalLen;
     }
 
-    const bounds = getBregmaVolumeBounds(bl);
+    const bounds = getBregmaVolumeBounds(bregmaLambdaDistance);
     const corners = [
         [bounds.apMin, bounds.mlMin],
         [bounds.apMin, bounds.mlMax],
@@ -173,20 +173,20 @@ export function getProbeSliceAxesForDirection(bl, centerAp, centerMl, xAp, xMl) 
     };
 }
 
-export function getProbeSliceAxes(bl, pitch, rot, centerAp, centerMl) {
+export function getProbeSliceAxes(bregmaLambdaDistance, pitch, rotation, centerAp, centerMl) {
     const pitchRad = THREE.MathUtils.degToRad(pitch);
-    const rotRad = THREE.MathUtils.degToRad(rot);
+    const rotationRad = THREE.MathUtils.degToRad(rotation);
     return getProbeSliceAxesForDirection(
-        bl,
+        bregmaLambdaDistance,
         centerAp,
         centerMl,
-        Math.cos(pitchRad) * Math.cos(rotRad),
-        Math.cos(pitchRad) * Math.sin(rotRad),
+        Math.cos(pitchRad) * Math.cos(rotationRad),
+        Math.cos(pitchRad) * Math.sin(rotationRad),
     );
 }
 
-export function projectProbeSlicePoint(point, center, bl, pitch, rot) {
-    const axes = getProbeSliceAxes(bl, pitch, rot, center.ap, center.ml);
+export function projectProbeSlicePoint(point, center, bregmaLambdaDistance, pitch, rotation) {
+    const axes = getProbeSliceAxes(bregmaLambdaDistance, pitch, rotation, center.ap, center.ml);
     const projectedX = (point.ap - center.ap) * axes.xAp + (point.ml - center.ml) * axes.xMl;
     return {
         x: axisPixel(projectedX, axes.xStart, axes.xEnd, axes.width),
@@ -197,8 +197,8 @@ export function projectProbeSlicePoint(point, center, bl, pitch, rot) {
 /**
  * 计算切片的几何参数: 宽度、高度、十字线位置。
  */
-export function getSliceGeometry(ap, ml, dv, bl, currentPlane, pitch = 90, rot = 0) {
-    const bounds = getBregmaVolumeBounds(bl);
+export function getSliceGeometry(ap, ml, dv, bregmaLambdaDistance, currentPlane, pitch = 90, rotation = 0) {
+    const bounds = getBregmaVolumeBounds(bregmaLambdaDistance);
     const apStart = bounds.apMax, apEnd = bounds.apMin;
     const dvStart = bounds.dvMin, dvEnd = bounds.dvMax;
     const mlStart = bounds.mlMin, mlEnd = bounds.mlMax;
@@ -217,8 +217,8 @@ export function getSliceGeometry(ap, ml, dv, bl, currentPlane, pitch = 90, rot =
             return { W: ML_SIZE_FULL, H: AP_SIZE_FULL, crossX: mlPixel, crossY: apPixel };
         case 'probe': {
             const center = { ap, ml, dv };
-            const axes = getProbeSliceAxes(bl, pitch, rot, ap, ml);
-            const targetPixel = projectProbeSlicePoint(center, center, bl, pitch, rot);
+            const axes = getProbeSliceAxes(bregmaLambdaDistance, pitch, rotation, ap, ml);
+            const targetPixel = projectProbeSlicePoint(center, center, bregmaLambdaDistance, pitch, rotation);
             return { W: axes.width, H: DV_SIZE_FULL, crossX: targetPixel.x, crossY: targetPixel.y };
         }
     }

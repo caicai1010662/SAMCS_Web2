@@ -18,28 +18,28 @@ import { getTransformMatrices } from './coords.js';
 // 1. 进针方向计算
 
 /**
- * 根据 pitch（俯仰角）和 rot（旋转角）计算探针进针方向单位向量。
+ * 根据 pitch（俯仰角）和 rotation（旋转角）计算探针进针方向单位向量。
  *
  * 公式（与 probe-model.js 的 updateProbePose + 后端 probe_sampling.py 一致）：
  *   - 初始方向 = (0, -1, 0)，即垂直向下（Three.js Y 轴向上，-Y = 腹侧）
  *   - 绕 Z 轴旋转 (90 - pitch)  -> 调整俯仰
- *   - 绕 Y 轴旋转 -rot          -> 调整水平面上的旋转
+ *   - 绕 Y 轴旋转 -rotation     -> 调整水平面上的旋转
  *
  *   pitch = 90° -> direction = (0, -1, 0)  垂直向下
- *   pitch = 0°, rot = 0° -> (1, 0, 0)     水平指向前方 (AP+)
+ *   pitch = 0°, rotation = 0° -> (1, 0, 0)     水平指向前方 (AP+)
  *
  * @param {number} pitch - 进针俯仰角 (度), 90=垂直向下, 0=水平
- * @param {number} rot - 进针旋转角 (度), 0=水平分量指向 AP
+ * @param {number} rotation - 进针旋转角 (度), 0=水平分量指向 AP
  * @returns {THREE.Vector3} 进针方向单位向量
  */
-export function computeProbeDirection(pitch, rot) {
+export function computeProbeDirection(pitch, rotation) {
     const direction = new THREE.Vector3(0, -1, 0);
     const actualPitch = 90 - pitch;
     direction.applyAxisAngle(
         new THREE.Vector3(0, 0, 1), THREE.MathUtils.degToRad(actualPitch),
     );
     direction.applyAxisAngle(
-        new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(-rot),
+        new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(-rotation),
     );
     return direction;
 }
@@ -78,18 +78,18 @@ export function computeTargetPoint(ap, dv, ml, direction, depth) {
 /**
  * 将 TargetPoint 的 Bregma 毫米坐标反算为 CCF 体素索引。
  *
- * 通过 coords.js 的 getTransformMatrices(bl) 获取 bregmaToCcf 矩阵，
+ * 通过 coords.js 的 getTransformMatrices(bregmaLambdaDistance) 获取 bregmaToCcf 矩阵，
  * 将 Bregma 点变换到 CCF 空间后四舍五入为整数体素坐标。
  *
  * @param {number} tpAP - TargetPoint Bregma AP 坐标 (mm)
  * @param {number} tpDV - TargetPoint Bregma DV 坐标 (mm)
  * @param {number} tpML - TargetPoint Bregma ML 坐标 (mm)
- * @param {number} bl - B-L 距离 (mm)
+ * @param {number} bregmaLambdaDistance - Bregma-Lambda distance (mm)
  * @returns {{ vAP: number, vDV: number, vML: number, tipBregma: THREE.Vector3 }}
  *          CCF 体素坐标（四舍五入后的整数）
  */
-export function computeTargetVoxel(tpAP, tpDV, tpML, bl) {
-    const { bregmaToCcf } = getTransformMatrices(bl);
+export function computeTargetVoxel(tpAP, tpDV, tpML, bregmaLambdaDistance) {
+    const { bregmaToCcf } = getTransformMatrices(bregmaLambdaDistance);
     const tipBregma = new THREE.Vector3(tpAP, tpDV, tpML);
     const tipVoxel = tipBregma.clone().applyMatrix4(bregmaToCcf);
     return {
@@ -108,10 +108,10 @@ export function computeTargetVoxel(tpAP, tpDV, tpML, bl) {
  * 将输入状态 -> computeProbeDirection -> computeTargetPoint ->
  * computeTargetVoxel 串联为单次调用，是 updateKinematics 前半段的纯计算等价物。
  *
- * @param {{ bl, ap, ml, dv, pitch, rot, depth }} sliders - readProbeInputState() 的返回值
+ * @param {{ bregmaLambdaDistance, ap, ml, dv, pitch, rotation, depth }} sliders - readProbeInputState() 的返回值
  * @returns {{
- *   bl: number, ap: number, ml: number, dv: number,
- *   pitch: number, rot: number, depth: number,
+ *   bregmaLambdaDistance: number, ap: number, ml: number, dv: number,
+ *   pitch: number, rotation: number, depth: number,
  *   direction: THREE.Vector3,
  *   entryPoint: THREE.Vector3,
  *   targetPoint: THREE.Vector3,
@@ -120,13 +120,13 @@ export function computeTargetVoxel(tpAP, tpDV, tpML, bl) {
  * }}
  */
 export function computeProbeState(sliders) {
-    const { bl, ap, ml, dv, pitch, rot, depth } = sliders;
-    const direction = computeProbeDirection(pitch, rot);
+    const { bregmaLambdaDistance, ap, ml, dv, pitch, rotation, depth } = sliders;
+    const direction = computeProbeDirection(pitch, rotation);
     const { entryPoint, targetPoint, tpAP, tpDV, tpML } =
         computeTargetPoint(ap, dv, ml, direction, depth);
-    const { vAP, vDV, vML } = computeTargetVoxel(tpAP, tpDV, tpML, bl);
+    const { vAP, vDV, vML } = computeTargetVoxel(tpAP, tpDV, tpML, bregmaLambdaDistance);
     return {
-        bl, ap, ml, dv, pitch, rot, depth,
+        bregmaLambdaDistance, ap, ml, dv, pitch, rotation, depth,
         direction,
         entryPoint,
         targetPoint,

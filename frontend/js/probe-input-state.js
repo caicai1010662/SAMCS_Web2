@@ -7,22 +7,22 @@
 // =============================================================================
 
 const FIELD_TO_SLIDER = {
-    bl: 'sliderBL',
+    bregmaLambdaDistance: 'sliderBregmaLambdaDistance',
     ap: 'sliderAP',
     ml: 'sliderML',
     dv: 'sliderDV',
     pitch: 'sliderPitch',
-    rot: 'sliderRot',
+    rotation: 'sliderRotation',
     depth: 'sliderDepth',
 };
 
 const DEFAULT_PROBE_INPUT = {
-    bl: 4.1,
+    bregmaLambdaDistance: 4.1,
     ap: 0,
     ml: 0,
     dv: 0,
     pitch: 90,
-    rot: 0,
+    rotation: 0,
     depth: 0,
 };
 
@@ -56,12 +56,12 @@ function syncControlsFromState(state) {
 
 function readManualProbeInput() {
     return {
-        bl: readSliderNumber('sliderBL', DEFAULT_PROBE_INPUT.bl),
+        bregmaLambdaDistance: readSliderNumber('sliderBregmaLambdaDistance', DEFAULT_PROBE_INPUT.bregmaLambdaDistance),
         ap: readSliderNumber('sliderAP', DEFAULT_PROBE_INPUT.ap),
         ml: readSliderNumber('sliderML', DEFAULT_PROBE_INPUT.ml),
         dv: readSliderNumber('sliderDV', DEFAULT_PROBE_INPUT.dv),
         pitch: readSliderNumber('sliderPitch', DEFAULT_PROBE_INPUT.pitch),
-        rot: readSliderNumber('sliderRot', DEFAULT_PROBE_INPUT.rot),
+        rotation: readSliderNumber('sliderRotation', DEFAULT_PROBE_INPUT.rotation),
         depth: readSliderNumber('sliderDepth', DEFAULT_PROBE_INPUT.depth),
     };
 }

@@ -17,7 +17,7 @@
 
 - `plane`：`coronal`、`sagittal`、`horizontal`
 - `ap`、`ml`、`dv`：Bregma 毫米坐标
-- `bl`：Bregma-Lambda 距离，默认 `4.1`
+- `bregma_lambda_distance`：Bregma-Lambda 距离，默认 `4.1`
 
 | 接口 | 额外参数 | 返回 |
 | --- | --- | --- |
@@ -49,8 +49,8 @@
 
 - `ap`、`ml`、`dv`：TargetPoint 的 Bregma 毫米坐标
 - `pitch`：`0..90`
-- `rot`：`-180..180`
-- `bl`：默认 `4.1`
+- `rotation`：`-180..180`
+- `bregma_lambda_distance`：默认 `4.1`
 
 | 接口 | 额外参数 | 返回 |
 | --- | --- | --- |
@@ -95,8 +95,8 @@
 
 - `ap`、`ml`、`dv`：搜索起点的 Bregma 毫米坐标
 - `pitch`：默认 `90`
-- `rot`：默认 `0`
-- `bl`：默认 `4.1`
+- `rotation`：默认 `0`
+- `bregma_lambda_distance`：默认 `4.1`
 - `depth`：最大搜索深度，默认 `5.0`
 
 有接触时返回：
@@ -127,8 +127,8 @@
 
 - `ap`、`ml`、`dv`：TargetPoint 的 Bregma 毫米坐标
 - `pitch`：默认 `90`
-- `rot`：默认 `0`
-- `bl`：默认 `4.1`
+- `rotation`：默认 `0`
+- `bregma_lambda_distance`：默认 `4.1`
 - `axis_start`：轴线采样起点，默认 `-3.84`
 - `axis_end`：轴线采样终点，默认 `6.160`
 - `axis_step`：轴线采样步长，默认 `0.001`
@@ -161,7 +161,7 @@
 
 - `plane` 非法
 - CCF 体素坐标越界
-- `bl` 超出 `[3.0, 5.5]`
+- `bregma_lambda_distance` 超出 `[3.0, 5.5]`
 - `pitch` 超出 `[0, 90]`
-- `rot` 超出 `[-180, 180]`
+- `rotation` 超出 `[-180, 180]`
 - `mode` 非法
