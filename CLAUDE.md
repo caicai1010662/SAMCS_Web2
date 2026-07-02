@@ -45,7 +45,7 @@ backend/
 
 frontend/
   index.html           页面骨架
-  css/                 7 个样式模块
+  css/                 5 个样式模块
   js/                  18 个 ES Module
     app.js             应用编排入口
     coords.js          Bregma/CCF 变换 (前端版)

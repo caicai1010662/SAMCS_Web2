@@ -17,7 +17,7 @@
 ## 2. 当前数量口径
 
 - `frontend/js/`：18 个 ES Module。
-- `frontend/css/`：7 个 CSS 文件。
+- `frontend/css/`：5 个 CSS 文件。
 - `backend/routes/slices.py`：10 个切片相关业务 API。
 - `backend/routes/regions.py`：3 个脑区/探针相关业务 API。
 - `backend/routes/static.py`：2 个显式页面/资源路由，3 个 `StaticFiles` 挂载。

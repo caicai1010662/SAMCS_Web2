@@ -5,17 +5,13 @@
    编辑具体样式请到对应的子文件中修改。
 
    加载顺序（有意为之，不可调换）：
-     1. base.css        -  CSS 变量 + html/body 重置与排版基准
-     2. layout.css      -  页面骨架：workspace、stage、主视图面板切换
-     3. controls.css    -  表单控件：数字输入、按钮基类
-     4. views-2d.css    -  2D 切片视图：Canvas 渲染区
-     5. views-3d.css    -  3D 视图：渲染容器、立体定位面板、切面/图层按钮、脑区信息
-     6. probe-strip.css  -  探针脑区条带面板
+     1. base.css      -  CSS 变量 + html/body 重置 + 页面骨架
+     2. controls.css  -  表单控件：数字输入、按钮基类
+     3. views-2d.css  -  2D 切片视图：Canvas 渲染区
+     4. views-3d.css  -  3D 视图：渲染容器、面板、切面/图层按钮、脑区信息和条带
    ========================================================================== */
 
 @import url("./base.css");
-@import url("./layout.css");
 @import url("./controls.css");
 @import url("./views-2d.css");
 @import url("./views-3d.css");
-@import url("./probe-strip.css");

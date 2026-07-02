@@ -1,11 +1,12 @@
 /* ==========================================================================
-   base.css  -  设计令牌与 HTML/body 重置
+   base.css  -  设计令牌、HTML/body 重置与页面骨架
 
    本文件包含：
      - CSS 自定义属性（颜色/圆角）
      - 字体平滑（抗锯齿）
      - body 弹性布局与溢出隐藏（单页应用必需）
      - 默认字体栈与字号
+     - 工作区、舞台和主视图面板布局
    ========================================================================== */
 
 :root {
@@ -56,4 +57,37 @@ body {
     display: flex;
     height: 100vh;
     overflow: hidden;
+}
+
+#workspace {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 8px;
+    gap: 6px;
+    background: var(--bg-page);
+    min-width: 0;
+    min-height: 0;
+}
+
+#stage {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+    border: 1px solid var(--border-main);
+    background: transparent;
+    overflow: hidden;
+}
+
+.main-pane {
+    position: absolute;
+    inset: 0;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+}
+
+.main-pane.active {
+    display: flex;
 }

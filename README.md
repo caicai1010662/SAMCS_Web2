@@ -43,7 +43,7 @@ SAMCS_Web2/
 ├── frontend/
 │   ├── index.html            应用页面
 │   ├── js/                   18 个 ES Module (Three.js + Canvas 2D)
-│   └── css/                  7 个样式模块
+│   └── css/                  5 个样式模块
 ├── data/                     GLB 模型、CSV 字典（.npy 忽略）
 ├── docs/                     核心文档与外部参考脚本
 │   └── references/           MATLAB/外部工具参考材料
