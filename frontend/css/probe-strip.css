@@ -12,7 +12,7 @@
     z-index: 5;
     display: block;
     overflow: visible;
-    background: transparent;
+    background: #ffffff;
     transform: none;
     transition: none;
 }
@@ -22,7 +22,7 @@
     height: calc(100vh - 110px);
     min-height: 200px;
     pointer-events: none;
-    background: transparent;
+    background: #ffffff;
     border-radius: var(--radius-sm);
     box-sizing: border-box;
     image-rendering: auto;

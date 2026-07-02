@@ -6,7 +6,7 @@
 //   - 脑区字典加载 (PapaParse)
 //   - 运动学主循环 (updateKinematics)  -  串联所有模块
 //   - 视图切换 (switchTo3D / switchToSlice)  -  左侧竖排按钮驱动
-//   - 事件绑定  -  滑块 / 按钮 / 复选框 / resize
+//   - 事件绑定  -  数字输入 / 按钮 / resize
 //   - 启动  -  加载字典 + 脑模型 + 动画循环
 //
 // 数据获取逻辑已抽出到 data-fetch.js，
@@ -126,6 +126,7 @@ function syncInputModeButton(mode) {
     btnInputMode.textContent = external ? 'External' : 'Manual';
     btnInputMode.dataset.mode = external ? 'external' : 'manual';
     btnInputMode.classList.add('active');
+    if (stereotaxicPanel) stereotaxicPanel.classList.toggle('hidden', external);
 }
 
 function selectSlice3DState(state) {
@@ -474,8 +475,6 @@ function switchTo3D() {
     workspaceEl.classList.add('view-3d');
     workspaceEl.classList.remove('view-2d');
 
-    // 返回 3D 视图时恢复面板展开
-    stereotaxicPanel.classList.add('open');
     btnBrain.disabled = false;
     btnBrain.classList.add('active');
     btnSlice3D.disabled = false;
@@ -526,8 +525,6 @@ function switchToSlice(plane) {
     workspaceEl.classList.remove('view-3d');
     workspaceEl.classList.add('view-2d');
 
-    // 切换到 2D 大图时自动收起右侧和左侧面板，扩宽切片视野
-    stereotaxicPanel.classList.remove('open');
     btnBrain.disabled = true;
     btnBrain.classList.remove('active');
     btnSlice3D.disabled = true;
@@ -629,11 +626,6 @@ function _onSliceEnhancementsReady(event) {
     }
 }
 window.addEventListener('sliceEnhancementsReady', _onSliceEnhancementsReady);
-
-// 立体定位面板折叠/展开
-document.getElementById('stereoToggle').addEventListener('click', () => {
-    stereotaxicPanel.classList.toggle('open');
-});
 
 // --- 启动 ---
 

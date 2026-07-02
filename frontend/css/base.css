@@ -10,9 +10,9 @@
 
 :root {
     /* 背景 */
-    --bg-page:        #f8f8f8;
+    --bg-page:        #ffffff;
     --bg-card:        #ffffff;
-    --bg-hover:       #e8e8e8;
+    --bg-hover:       #ffffff;
     --bg-glass:       rgba(255, 255, 255, 0.88);
 
     /* 边框 */
@@ -29,11 +29,7 @@
 
     /* 强调色 */
     --accent-blue:        #007acc;
-    --accent-blue-hover:  #106ebe;
     --accent-contact:     #0052FF;
-
-    /* 滑块 */
-    --slider-track:   #c4c4c4;
 
     /* 圆角 */
     --radius-sm:      2px;

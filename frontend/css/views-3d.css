@@ -3,7 +3,7 @@
 
    本文件定义 3D 视口及所有叠加控件：
      - 3D 渲染容器 (#threejs-container)
-     - 立体定位面板 (#stereotaxicPanel) — 右侧可折叠
+     - 立体定位面板 (#stereotaxicPanel) — Manual 模式显示，External 模式隐藏
      - 切面切换按钮 (#sliceViewBtns) — 左下方
      - 图层切换按钮 (#overlayToggles) — 右下角
      - 脑区信息 (#regionInfo3d) + ContactPoint — 右上角
@@ -24,7 +24,7 @@
 }
 
 /* ---------------------------------------------------------------------------
-   脑立体定位控件  -  右侧可折叠面板
+   脑立体定位控件  -  由 Manual / External 输入模式控制显隐
    --------------------------------------------------------------------------- */
 
 #stereotaxicPanel {
@@ -34,57 +34,24 @@
     bottom: 20%;
     z-index: 18;
     display: flex;
-    flex-direction: row;
-    overflow: hidden;                         /* 收起时裁掉面板内容 */
-    transform: translateX(calc(100% - 20px));  /* 收起：仅显示 20px 折叠箭头 */
-    transition: transform 0.15s;
+    overflow: hidden;
 }
 
-#stereotaxicPanel.open {
-    transform: translateX(0);
-}
-
-/* 折叠箭头 */
-#stereoToggle {
-    flex-shrink: 0;
-    width: 20px;
-    height: 10%;
-    align-self: center;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;             /* 确保 20px = 含边框的最终宽度 */
-    background: var(--bg-glass);
-    border: 1px solid var(--border-light);
-    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
-    cursor: pointer;
-    font-size: 12px;
-    color: var(--text-muted);
-    -webkit-user-select: none;
-    user-select: none;
-}
-
-#stereoToggle:hover {
-    background: var(--bg-hover);
-    color: var(--text-main);
-}
-
-#stereotaxicPanel.open #stereoToggle {
-    transform: rotate(180deg);  /* 箭头翻转指向右 */
+#stereotaxicPanel.hidden {
+    display: none;
 }
 
 /* 控件面板 */
 #stereotaxicCtrls {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 0;
     pointer-events: auto;
-    background: var(--bg-glass);
-    padding: 6px 10px;
-    border: 1px solid var(--border-light);
-    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-    margin-left: 0;  /* 无重叠，收起时无残留 */
-    width: 300px;
+    background: #ffffff;
+    padding: 14px 16px 16px;
+    border-radius: var(--radius-sm);
+    margin-left: 0;
+    width: 150px;
     overflow-y: auto;
 }
 
@@ -95,82 +62,90 @@
 }
 
 #stereotaxicCtrls .ctrl-section + .ctrl-section {
-    margin-top: 10px;  /* 段间间距 */
+    margin-top: 14px;
 }
 
 #stereotaxicCtrls .ctrl-section-title {
-    font-size: 11px;
-    font-weight: 700;
+    margin-bottom: 8px;
+    padding: 0 0 6px;
     color: var(--accent-blue);
-    letter-spacing: 0.5px;
-    padding: 2px 0;
     border-bottom: 1px solid var(--border-light);
-    margin-bottom: 2px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: uppercase;
 }
 
 #stereotaxicCtrls .ctrl-group {
     display: flex;
     flex-direction: column;
+    gap: 7px;
 }
 
-#stereotaxicCtrls label {
-    font-size: 15px;
-    font-weight: bold;
-    margin-top: 4%;
+#stereotaxicCtrls label,
+#stereotaxicCtrls .tp-row {
+    display: grid;
+    grid-template-columns: 50% minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    min-height: 26px;
+    margin: 0;
+    color: var(--text-main);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: default;
     justify-content: space-between;
 }
 
 #stereotaxicCtrls .val {
-    font-size: 15px;
-    font-weight: bold;
-    min-width: 32px;
-    text-align: right;
-}
-
-#stereotaxicCtrls input[type="range"] {
-    width: 100%;
-    margin: 0;
+    min-width: 72px;
+    color: var(--text-main);
+    font-family: "Consolas", "Cascadia Code", "Courier New", monospace;
+    font-size: 13px;
+    font-weight: 400;
+    text-align: left;
 }
 
 /* TargetPoint 只读行 */
 .tp-readonly {
-    justify-content: space-evenly;
-}
-
-.tp-row {
-    font-size: 15px;
-    font-weight: bold;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+    justify-content: flex-start;
 }
 
 /* ---------------------------------------------------------------------------
    切面切换按钮  -  3D 视图左下方横排，按钮各自独立
    --------------------------------------------------------------------------- */
 
-#sliceViewBtns {
+#sliceViewBtns,
+#overlayToggles {
     position: absolute;
     bottom: 16px;
-    left: 12px;
     z-index: 20;
     display: flex;
-    flex-direction: row;        /* 横排 */
+    flex-direction: row;
     gap: 6px;
-    /* 无共享背景，按钮各自独立 */
 }
 
-#sliceViewBtns button {
+#sliceViewBtns {
+    left: 12px;
+}
+
+#overlayToggles {
+    right: 16px;
+}
+
+#sliceViewBtns button,
+#overlayToggles button {
     padding: 4px 12px;
     font-size: 11px;
     white-space: nowrap;
-    /* 每个按钮有独立的半透底 */
     background: var(--bg-glass);
     border: 1px solid var(--border-light);
     border-radius: var(--radius-sm);
 }
 
-#sliceViewBtns button.active {
+#sliceViewBtns button.active,
+#overlayToggles button.active {
     background: var(--accent-blue);
     color: var(--text-on-accent);
     border-color: var(--accent-blue);
@@ -179,49 +154,6 @@
 /* ---------------------------------------------------------------------------
    图层切换按钮  -  3D 视图右下角，样式与切片按钮一致
    --------------------------------------------------------------------------- */
-
-#overlayToggles {
-    position: absolute;
-    bottom: 16px;
-    right: 16px;
-    z-index: 20;
-    display: flex;
-    flex-direction: row;
-    gap: 6px;
-}
-
-#overlayToggles button {
-    padding: 4px 12px;
-    font-size: 11px;
-    white-space: nowrap;
-    /* 与切片按钮相同的独立白底样式 */
-    background: var(--bg-glass);
-    border: 1px solid var(--border-light);
-    border-radius: var(--radius-sm);
-
-    cursor: pointer;
-    transition: background 0.1s, color 0.1s;
-    font-family: "Microsoft YaHei", "微软雅黑", sans-serif;
-    color: var(--text-muted);
-}
-
-#overlayToggles button:hover {
-    background: var(--bg-hover);
-    color: var(--text-main);
-    border-color: var(--border-light);
-}
-
-#overlayToggles button.active {
-    background: var(--accent-blue);
-    color: var(--text-on-accent);
-    border-color: var(--accent-blue);
-    font-weight: 600;
-}
-
-#overlayToggles button:disabled {
-    cursor: not-allowed;
-    opacity: 0.45;
-}
 
 #overlayToggles button:disabled:hover {
     background: var(--bg-glass);
@@ -251,11 +183,9 @@
     pointer-events: none;
     text-align: right;
     white-space: nowrap;
-    /* 亮色底，匹配 VS Code Light+ 主题 */
-    background: var(--bg-glass);
+    background: #ffffff;
     padding: 6px 12px;
     border-radius: var(--radius-sm);
-    border: 1px solid var(--border-light);
 }
 
 #regionInfo3d .region-name-line {
@@ -289,61 +219,4 @@
     font-weight: 600;
     color: var(--accent-contact);
     white-space: pre-line;
-}
-
-/* VS Code Light style overrides for the probe parameter inspector. */
-#stereotaxicCtrls {
-    gap: 0;
-    width: 150px;
-    padding: 14px 16px 16px;
-    background: var(--bg-card);
-    border: 1px solid var(--border-main);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-}
-
-#stereotaxicCtrls .ctrl-section + .ctrl-section {
-    margin-top: 14px;
-}
-
-#stereotaxicCtrls .ctrl-section-title {
-    margin-bottom: 8px;
-    padding: 0 0 6px;
-    color: var(--accent-blue);
-    border-bottom: 1px solid var(--border-light);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0;
-    text-transform: uppercase;
-}
-
-#stereotaxicCtrls .ctrl-group {
-    gap: 7px;
-}
-
-#stereotaxicCtrls label,
-#stereotaxicCtrls .tp-row {
-    display: grid;
-    grid-template-columns: 50% minmax(0, 1fr);
-    align-items: center;
-    gap: 12px;
-    min-height: 26px;
-    margin: 0;
-    color: var(--text-main);
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.2;
-    cursor: default;
-}
-
-#stereotaxicCtrls .val {
-    min-width: 72px;
-    color: var(--text-main);
-    font-family: "Consolas", "Cascadia Code", "Courier New", monospace;
-    font-size: 13px;
-    font-weight: 400;
-    text-align: left;
-}
-
-#stereotaxicCtrls .tp-readonly {
-    justify-content: flex-start;
 }
