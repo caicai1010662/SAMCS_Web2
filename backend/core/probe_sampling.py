@@ -26,8 +26,8 @@ PROBE_GUIDE_LENGTH_MM = 1.16
 PROBE_AXIS_START_MM = -PROBE_SHAFT_LENGTH_MM
 PROBE_AXIS_END_MM = PROBE_GUIDE_LENGTH_MM
 
-# 采样步长：相邻采样点的间距，1 μm 避免 Nyquist 极限下 10 μm 薄区漏检
-PROBE_STEP_MM = 0.001     # mm
+# 采样步长：相邻采样点的间距，5 μm 避免 Nyquist 极限下 10 μm 薄区漏检
+PROBE_STEP_MM = 0.005     # mm
 
 
 def _compute_probe_direction(pitch: float, rotation: float):

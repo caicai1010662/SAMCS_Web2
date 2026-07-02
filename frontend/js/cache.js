@@ -13,11 +13,11 @@
 
 // 缓存容量常量
 
-/** 切片缓存上限：只保留最近 50 个切面的数据 */
-export const SLICE_CACHE_LIMIT = 50;
+/** 切片缓存上限：4 切面 × 2 邻域，覆盖调参窗口 */
+export const SLICE_CACHE_LIMIT = 8;
 
-/** 体素缓存上限：覆盖一次完整拖拽轨迹（~600 个采样点） */
-export const VOXEL_CACHE_LIMIT = 600;
+/** 体素缓存上限：兜底路径，实际主力为 probe-axis-cache dense lookup */
+export const VOXEL_CACHE_LIMIT = 128;
 
 // Cache ownership map:
 // - slice data cache: data-fetch.js, stores gray/annotation sliceEntry objects.

@@ -101,8 +101,8 @@ ContactPoint、探针脑区条带和切片加载相互独立。某一路失败�
 当前前端默认调用：
 
 ```text
-loadBrainModel('50um', initialBL)
-  -> GET /models/brain_50um.glb
+loadBrainModel('100um', initialBregmaLambdaDistance)
+  -> GET /models/brain_100um.glb
 ```
 
 `data/brain_10um.glb` 到 `data/brain_100um.glb` 是同一套离线生成的 3D 脑表面 LOD 资产，来源于 `backend/make_3d_model.py`。它们通过 `/models` 静态挂载对外提供。
@@ -122,6 +122,7 @@ loadBrainModel('50um', initialBL)
 - 前后端各自拥有切片渲染能力：后端用于预渲染 artifact，前端用于交互绘制和覆盖层。
 - ContactPoint 失败保护、AbortController、过期响应丢弃：用于避免快速交互时旧响应覆盖新状态。
 - `probe-axis-cache.js` 的 dense lookup：用于高频 Depth 查表，避免每次 depth 变化都请求后端。
+- 代码层使用完整参数名 `pitch`、`rotation`、`bregmaLambdaDistance` / `bregma_lambda_distance`；UI 显示层保留 `Pit`、`Rot`、`B-L` 简称。
 
 ## 7. 验证口径
 

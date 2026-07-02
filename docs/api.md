@@ -133,7 +133,9 @@
 - `axis_end`：轴线采样终点，默认 `6.160`
 - `axis_step`：轴线采样步长，默认 `0.001`
 
-返回探针轴线 dense lookup 数据，用于前端高频 Depth 查表、脑区条带分段和当前脑区显示。`region_ids` 与 `axis_start`、`axis_step` 对齐，前端用当前 depth 计算数组下标。
+`axis_start` / `axis_end` 是沿探针 Depth 轴的绝对采样范围，不是沿 DV 轴的空间范围。只有 `pitch=90` 的垂直进针场景下，Depth 正方向才与 Bregma DV 正方向重合。
+
+返回探针轴线 dense lookup 数据，用于前端高频 Depth 查表、脑区条带分段和当前脑区显示。`region_ids` 与 `axis_start`、`axis_step` 对齐，前端用当前 depth 计算数组下标。后端对该 dense lookup 保留 8 条 LRU 运行期缓存。
 
 返回结构：
 

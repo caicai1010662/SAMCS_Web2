@@ -67,6 +67,8 @@ ccf = round(s + BREGMA_CCF)
 前端 `probe-state.js:computeProbeDirection` 与后端
 `core/probe_sampling.py:_compute_probe_direction` 必须匹配。
 
+命名约定：代码和 API 使用完整语义名 `pitch`、`rotation`、`bregma_lambda_distance`；UI 面板显示简称 `Pit`、`Rot`、`B-L`。
+
 ## 切片布局
 
 | 切面 | 固定轴 | 图像宽轴 | 图像高轴 |

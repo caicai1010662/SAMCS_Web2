@@ -75,6 +75,7 @@ app.js
 | 标签布局缓存 | `slice-labels.js` | 已接受的标签矩形 | 以 annotation typed array 为 WeakMap key，并包含模式、focus、缩放 |
 | 体素查询缓存 | `data-fetch.js` | `/get_voxel` 返回的 regionId | 精确 CCF 体素坐标 |
 | 探针轴线缓存 | `probe-axis-cache.js` | `/prepare_probe_axis` dense lookup JSON | 探针轴线、Depth 查表和条带分段 |
+| 后端探针轴线缓存 | `routes/regions.py` | `sample_probe_axis_lookup()` 结果 | 8 条 LRU，key 包含 entry point、pitch、rotation、bregma_lambda_distance 和采样范围 |
 | 接触点缓存 | `collision-detect.js` | `/get_surface_contact` JSON | 探针轴线，不随 depth 改变 |
 | 后端切片 artifact 缓存 | `routes/slices.py` | 原始切片、RGBA、连通域 | artifact 类型必须进入 key |
 
@@ -93,7 +94,7 @@ app.js
 
 ## 静态数据资产
 
-`/models` 挂载项目内 `data/` 目录，提供 GLB 脑模型和脑区 CSV 字典。当前前端默认加载 `brain_50um.glb`，`brain_10um.glb` 到 `brain_100um.glb` 作为同一套离线生成的 LOD 资产保留，用于性能、质量和部署诊断对比。
+`/models` 挂载项目内 `data/` 目录，提供 GLB 脑模型和脑区 CSV 字典。当前前端默认加载 `brain_100um.glb`，`brain_10um.glb` 到 `brain_100um.glb` 作为同一套离线生成的 LOD 资产保留，用于性能、质量和部署诊断对比。
 
 ## 科研不变量
 
@@ -125,6 +126,8 @@ slider input
 ```
 
 ContactPoint、探针脑区条带和切片加载相互独立。某一路失败不应阻塞其他模块。
+
+代码层使用完整参数名：`pitch`、`rotation`、`bregmaLambdaDistance` / `bregma_lambda_distance`。界面层为了节省面板宽度，显示简称 `Pit`、`Rot`、`B-L`。
 
 ## 验证
 
