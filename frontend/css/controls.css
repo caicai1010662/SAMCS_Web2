@@ -3,31 +3,10 @@
 
    本文件定义：
      - 分段按钮基类 (.btn-segmented) — 供各视图复用
-     - 标签与数值 (.val)
+     - 探针参数数字输入 (.probe-number-input)
 
    依赖: base.css（CSS 变量）
    ========================================================================== */
-
-/* 通用 label 排版（stereotaxicCtrls 内数字输入标签使用） */
-label {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 6px;
-    font-size: 12px;
-    font-weight: 400;
-    cursor: pointer;
-    color: var(--text-main);
-}
-label:first-child { margin-top: 0; }
-
-/* 数值显示 */
-.val {
-    color: var(--accent-blue);
-    font-weight: 600;
-    font-size: 12px;
-    font-family: "Consolas", "Cascadia Code", "Courier New", monospace;
-}
 
 .probe-number-input {
     width: 100%;

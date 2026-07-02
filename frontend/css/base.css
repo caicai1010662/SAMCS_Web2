@@ -20,12 +20,10 @@
     --border-main:    #e0e0e0;
     --border-light:   #ececec;
     --border-input:   #cecece;
-    --border-glass:   rgba(0, 0, 0, 0.10);
 
     /* 文字 */
     --text-main:      #1f1f1f;
     --text-muted:     #616161;
-    --text-subtle:    #999999;
     --text-on-accent: #ffffff;
 
     /* 强调色 */
@@ -75,7 +73,6 @@ body {
     position: relative;
     min-height: 0;
     border: 1px solid var(--border-main);
-    background: transparent;
     overflow: hidden;
 }
 
