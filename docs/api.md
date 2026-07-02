@@ -11,6 +11,85 @@
 | `GET /favicon.ico` | 返回网站图标 |
 | `/models/*`、`/css/*`、`/js/*` | 前端静态资源 |
 
+## 上位机 / External 输入接口
+
+当前项目接收上位机位姿数据的入口在浏览器前端，不是后端 HTTP 路由。页面启动后会暴露：
+
+```js
+window.SAMCSProbeInput
+```
+
+上位机软件可以通过嵌入式浏览器、WebView 或浏览器自动化调用该对象，把外部位姿写入前端 External 数据源。写入后项目会自动切换到 External 模式，探针参数面板隐藏，运动学、3D 探针、切片、脑区条带和当前脑区显示随之更新。
+
+### 字段映射
+
+| 上位机字段 | 前端字段 | 单位 | 说明 |
+| --- | --- | --- | --- |
+| `B-L` | `bregmaLambdaDistance` | mm | Bregma-Lambda distance |
+| `Rot` | `rotation` | degree | 水平旋转角 |
+| `Pit` | `pitch` | degree | 俯仰角 |
+| `AP` | `ap` | mm | EntryPoint AP |
+| `ML` | `ml` | mm | EntryPoint ML |
+| `DV` | `dv` | mm | EntryPoint DV |
+| `Dep` | `depth` | mm | 当前 Depth |
+
+代码和 API 使用完整字段名；UI 为节省空间显示 `B-L`、`Rot`、`Pit`、`Dep` 简称。
+
+### 一次性写入完整状态
+
+```js
+window.SAMCSProbeInput.setState({
+  bregmaLambdaDistance: 4.1,
+  rotation: 0,
+  pitch: 90,
+  ap: 0,
+  ml: 0,
+  dv: 0,
+  depth: 0
+});
+```
+
+### 位姿与 Depth 分离写入
+
+如果 `B-L`、`Rot`、`Pit`、`AP`、`ML`、`DV` 低频变化，而 `Dep` 可能以 20 ms 频次更新，推荐只在位姿变化时调用 `setPose()`，Depth 高频变化时调用 `setDepth()`：
+
+```js
+// 低频：轴线参数变化时调用
+window.SAMCSProbeInput.setPose({
+  bregmaLambdaDistance: 4.1,
+  rotation: 12.5,
+  pitch: 87.0,
+  ap: 1.2,
+  ml: -0.8,
+  dv: 0.5
+});
+
+// 高频：Depth 更新时调用，可由上位机约 20 ms 一次触发
+window.SAMCSProbeInput.setDepth(2.345);
+```
+
+这样可以避免上位机在每次 Depth 更新时重复发送固定轴线参数。当前前端会按探针轴线预计算 dense lookup；同一轴线内的 Depth 高频变化主要走本地查表。
+
+### WebView 调用示例
+
+上位机如果使用 WebView2、CEF、Electron 等嵌入式浏览器，只需要在页面加载完成后执行等价 JavaScript：
+
+```js
+const pose = {
+  bregmaLambdaDistance: 4.1,
+  rotation: 12.5,
+  pitch: 87.0,
+  ap: 1.2,
+  ml: -0.8,
+  dv: 0.5
+};
+
+window.SAMCSProbeInput.setPose(pose);
+window.SAMCSProbeInput.setDepth(2.345);
+```
+
+当前项目没有提供“上位机直接 POST 到后端”的位姿写入端点。如果后续需要跨进程 HTTP、WebSocket 或 TCP 接收上位机数据，应新增专门的前后端桥接模块，并保持字段语义与上表一致。
+
 ## Bregma 对齐切片
 
 通用查询参数：

@@ -1,94 +1,77 @@
 # SAMCS Web
 
-小鼠脑立体定位导航 Web 工具。基于 Allen CCF v3 图谱，提供三维脑模型交互、Bregma 坐标二维切片、探针轨迹脑区采样和脑表面 ContactPoint 检测。
+SAMCS Web 是一个面向小鼠脑立体定位导航的科研 Web 工具。项目基于 Allen CCF v3 atlas，提供 3D 脑模型交互、Bregma 坐标切片、探针轴线脑区采样、脑区条带显示和脑表面 ContactPoint 检测。
+
+后端使用 FastAPI + NumPy 处理 atlas 体数据、坐标变换和采样；前端使用 Three.js + Canvas 2D 完成 3D/2D 可视化与交互。
+
+## 项目预览
+
+<img src="./data/image.png" alt="SAMCS Web 运行界面" width="100%">
 
 ## 快速开始
 
-**环境**：Windows 10/11，Python 3.9+，≥16 GB RAM，Chrome/Edge/Firefox。
+环境建议：
 
-**数据**：将 `annotation_volume_10um_by_index.npy` 和 `template_volume_10um.npy` 放入 `C:/SAMCS_Data/`（或修改 `backend/core/config.py` 指向你的路径）。`data/` 下的 GLB 模型和 CSV 字典已随仓库提供。
+- Windows 10/11
+- Python 3.9+
+- 16 GB 以上内存
+- Chrome、Edge 或 Firefox
+
+数据准备：
+
+- 将 `annotation_volume_10um_by_index.npy` 和 `template_volume_10um.npy` 放入 `C:/SAMCS_Data/`
+- 如需使用其他路径，修改 `backend/core/config.py`
+- `data/` 下的 GLB 脑模型和脑区 CSV 字典由项目静态挂载提供
+
+启动：
 
 ```powershell
-# 安装
 pip install -r requirements.txt
-
-# 启动
 python backend\main.py
-
-# 访问
-# http://127.0.0.1:8000
 ```
 
-启动后终端显示 "全量加载成功！维度: (1320, 800, 1140)"，内存占用约 4.5 GB。
-
-## 功能
-
-| 功能 | 说明 |
-|------|------|
-| 3D 脑模型 | 半透明表面模型，鼠标旋转/缩放/平移 |
-| 探针位姿 | AP、ML、DV、Pitch、Rotation、Bregma-Lambda Distance、Depth 全参数控制（UI 显示 Pit、Rot、B-L 简称） |
-| 2D 切片 | 冠状/矢状/水平 Bregma 对齐切片，含脑区着色、轮廓和标签 |
-| 电极切片 | 沿探针轴线生成斜切面，含 ContactPoint→TargetPoint 蓝色虚线 |
-| 脑区条带 | 探针路径上各脑区的彩色深度分段 |
-| ContactPoint | 探针首次接触脑表面的点，蓝色标记+蓝色虚线，显示 Bregma 坐标 |
-
-## 项目结构
+访问：
 
 ```text
-SAMCS_Web2/
-├── backend/                  FastAPI 后端
-│   ├── main.py               启动入口、端口管理
-│   ├── core/                 坐标变换、体数据、探针采样、切片渲染
-│   └── routes/               静态资源、切片 API (10 端点)、脑区/探针 API (3 端点)
-├── frontend/
-│   ├── index.html            应用页面
-│   ├── js/                   18 个 ES Module (Three.js + Canvas 2D)
-│   └── css/                  5 个样式模块
-├── data/                     GLB 模型、CSV 字典（.npy 忽略）
-├── docs/                     核心文档与外部参考脚本
-│   └── references/           MATLAB/外部工具参考材料
-├── scripts/                  项目检查脚本
-├── CLAUDE.md                 AI 编程助手指南
-└── requirements.txt          Python 依赖
+http://127.0.0.1:8000
 ```
 
-## 文档
+启动后后端会全量加载 atlas 体数据，体数据维度为 `(1320, 800, 1140)`，运行时内存占用约 4.5 GB。
+
+## 关键设计
+
+- 坐标系统以 `docs/coordinate_system.md` 为真理源
+- 脑区轮廓、标签和条带均由 annotation 数据驱动
+- 探针轴线预计算使用 5 um 步长，前端基于 dense lookup 做 Depth 查表
+- 切片 raw 数据与 rendered RGBA 分开缓存，避免图层切换重复请求 raw 切片
+- 所有缓存均为运行期内存缓存，不持久化科研数据
+
+## 文档入口
 
 | 文档 | 内容 |
-|------|------|
-| [架构](docs/architecture.md) | 模块职责、数据流、设计决策 |
-| [坐标系统](docs/coordinate_system.md) | Bregma ↔ CCF 变换公式与常量 |
-| [API](docs/api.md) | 业务 API、静态路由、参数与返回格式 |
-| [数据准备](docs/data_preparation.md) | 体数据来源、加载模式对比 |
-| [层级化轮廓](docs/hierarchical_boundary_design.md) | 脑区边界渲染设计与当前状态 |
-| [标签设计](docs/slice_labels_design.md) | 切片脑区缩写标签放置策略 |
-| [验收清单](docs/validation_checklist.md) | 55+ 项手动功能验证 |
-
-## 验证
-
-```powershell
-# 语法检查
-python -m py_compile backend\main.py backend\core\*.py backend\routes\*.py
-node --check frontend\js\*.js
-git diff --check
-
-# 后端快速测试
-curl http://127.0.0.1:8000/
-curl "http://127.0.0.1:8000/get_voxel?x=520&y=44&z=570"
-curl "http://127.0.0.1:8000/prepare_probe_axis?ap=0&ml=0&dv=0&pitch=90&rotation=0&bregma_lambda_distance=4.1"
-```
-
-完整验收流程见 [docs/validation_checklist.md](docs/validation_checklist.md)。
+| --- | --- |
+| [architecture.md](docs/architecture.md) | 模块职责、数据流、缓存归属和设计边界 |
+| [coordinate_system.md](docs/coordinate_system.md) | Bregma、CCF、Three.js 坐标约定 |
+| [api.md](docs/api.md) | 后端 API、External 输入接口、参数和返回格式 |
+| [data_preparation.md](docs/data_preparation.md) | atlas 数据、GLB 资产和字典文件说明 |
+| [slice_labels_design.md](docs/slice_labels_design.md) | 2D 切片脑区标签策略 |
+| [validation_checklist.md](docs/validation_checklist.md) | 自动化检查和浏览器验收口径 |
 
 ## 常见问题
 
-**端口 8000 占用？** `main.py` 启动时自动释放旧进程。手动：`netstat -ano | findstr :8000` → `taskkill /PID <PID> /F`。
+**端口 8000 被占用**
 
-**切片不显示？** 检查后端运行中、浏览器 Console 无错误、`.npy` 路径正确、Network 面板 API 返回 200。
+`backend/main.py` 会尝试释放旧进程。如需手动处理：
 
-**`.npy` Python 2 header 警告？** 无害，旧版 NumPy 生成文件导致，不影响功能。
+```powershell
+netstat -ano | findstr :8000
+taskkill /PID <PID> /F
+```
 
-## 参考
+## 参考文献
 
-- [Allen Mouse Brain Atlas](https://atlas.brain-map.org/)
-- Wang et al., 2020, The Allen Mouse Brain Common Coordinate Framework
+1. Allen Institute for Brain Science. (2011). *Allen Mouse Brain Atlas*. <https://atlas.brain-map.org/>
+2. Rothbart, S. B., & Baylin, S. B. (2020). Epigenetic therapy for epithelioid sarcoma. *Cell*, 181(4), 920–933. <https://doi.org/10.1016/j.cell.2020.03.042>
+3. Peters, A. J. (2024). *neuropixels_trajectory_explorer* [Computer software]. GitHub. <https://github.com/petersaj/neuropixels_trajectory_explorer>
+4. Steinmetz, N. (2024). *Modified Allen CCF 2017 for cortex-lab/allenCCF* [Data set]. Figshare. <https://doi.org/10.6084/m9.figshare.25365829>
+5. Peters, A. (2023). *Allen CCF atlas* [Data set]. OSF. <https://osf.io/fv7ed/>
