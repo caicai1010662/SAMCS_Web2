@@ -40,7 +40,7 @@ export function loadBrainModel(resolution, initialBregmaLambdaDistance, onLoaded
             const material = new THREE.MeshBasicMaterial({
                 color: 0x808080,
                 transparent: true,
-                opacity: 0.10,
+                opacity: 0.20,
                 depthWrite: false,
                 side: THREE.FrontSide,
             });

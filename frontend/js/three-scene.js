@@ -52,27 +52,30 @@ scene.add(headLight);
 // ----------------------------------------------------------
 
 export const axesGroup = new THREE.Group();
+axesGroup.renderOrder = 999;  // 始终渲染在最前
 
 (function () {
     const AXIS_LEN = 1.0;  // [可调]: 轴长 (mm)
 
     const COL_AP = 0xc62828, COL_DV = 0x1565c0, COL_ML = 0x2e7d32;
 
+    const axisMatOpts = { transparent: true, depthTest: false, depthWrite: false };
+
     // AP 轴 (+X)
     axesGroup.add(new THREE.Line(
         new THREE.BufferGeometry().setFromPoints([
             new THREE.Vector3(0, 0, 0), new THREE.Vector3(AXIS_LEN, 0, 0)]),
-        new THREE.LineBasicMaterial({ color: COL_AP })));
+        new THREE.LineBasicMaterial({ color: COL_AP, ...axisMatOpts })));
     // DV 轴 (-Y, 背侧->腹侧)
     axesGroup.add(new THREE.Line(
         new THREE.BufferGeometry().setFromPoints([
             new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -AXIS_LEN, 0)]),
-        new THREE.LineBasicMaterial({ color: COL_DV })));
+        new THREE.LineBasicMaterial({ color: COL_DV, ...axisMatOpts })));
     // ML 轴 (+Z)
     axesGroup.add(new THREE.Line(
         new THREE.BufferGeometry().setFromPoints([
             new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, AXIS_LEN)]),
-        new THREE.LineBasicMaterial({ color: COL_ML })));
+        new THREE.LineBasicMaterial({ color: COL_ML, ...axisMatOpts })));
 
     scene.add(axesGroup);
 })();
