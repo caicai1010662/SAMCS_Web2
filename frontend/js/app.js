@@ -704,7 +704,7 @@ setProbeInputModeChangeCallback(syncInputModeButton);
 installProbeInputDebugApi();
 syncInputModeButton('manual');
 const initialBregmaLambdaDistance = parseFloat(document.getElementById('sliderBregmaLambdaDistance').value) || 4.1;
-loadBrainModel('100um', initialBregmaLambdaDistance);
+loadBrainModel('10um', initialBregmaLambdaDistance);
 setBoundaryCanvas(boundaryCanvas2d);
 initSliceViewport(canvasWrapper, canvas2d, {
     onViewportChange: () => {
