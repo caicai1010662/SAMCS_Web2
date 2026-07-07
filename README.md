@@ -10,19 +10,6 @@ SAMCS Web 是一个面向小鼠脑立体定位导航的科研 Web 工具。项�
 
 ## 快速开始
 
-环境建议：
-
-- Windows 10/11
-- Python 3.9+
-- 16 GB 以上内存
-- Chrome、Edge 或 Firefox
-
-数据准备：
-
-- 将 `annotation_volume_10um_by_index.npy` 和 `template_volume_10um.npy` 放入 `C:/SAMCS_Data/`
-- 如需使用其他路径，修改 `backend/core/config.py`
-- `data/` 下的 GLB 脑模型和脑区 CSV 字典由项目静态挂载提供
-
 启动：
 
 ```powershell
@@ -56,17 +43,6 @@ http://127.0.0.1:8000
 | [data_preparation.md](docs/data_preparation.md) | atlas 数据、GLB 资产和字典文件说明 |
 | [slice_labels_design.md](docs/slice_labels_design.md) | 2D 切片脑区标签策略 |
 | [validation_checklist.md](docs/validation_checklist.md) | 自动化检查和浏览器验收口径 |
-
-## 常见问题
-
-**端口 8000 被占用**
-
-`backend/main.py` 会尝试释放旧进程。如需手动处理：
-
-```powershell
-netstat -ano | findstr :8000
-taskkill /PID <PID> /F
-```
 
 ## 参考文献
 

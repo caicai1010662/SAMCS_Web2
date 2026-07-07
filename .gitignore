@@ -61,7 +61,7 @@ package.json
 package-lock.json
 
 # ---- 数据文件：太大，不适合 Git ----
-# 两个 .npy 脑图谱文件合计约 4.6 GB，远超 GitHub 限制（100 MB）
+# .npy 脑图谱文件合计约 4.6 GB，远超 GitHub 限制（100 MB）
 # 需要从 Allen Institute 下载或由项目组提供
 data/**/*.npy
 Data/*.npy
