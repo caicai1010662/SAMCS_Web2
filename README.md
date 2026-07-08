@@ -1,3 +1,11 @@
+# Archived
+
+This repository is archived. The active integrated SAMCS project is now maintained at:
+
+https://github.com/caicai1010662/SAMCS_WPF
+
+---
+
 # SAMCS Web
 
 SAMCS Web 是一个面向小鼠脑立体定位导航的科研 Web 工具。项目基于 Allen CCF v3 atlas，提供 3D 脑模型交互、Bregma 坐标切片、探针轴线脑区采样、脑区条带显示和脑表面 ContactPoint 检测。
